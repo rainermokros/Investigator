@@ -1,0 +1,24 @@
+BINARY WHEEL TARGET STATISTICS
+======================================================================
+
+Created: 2026-01-08 21:05:28
+Source: features_with_wheel_targets.parquet
+Output: features_with_binary_targets.parquet
+
+Original 3-class Distribution:
+  UP (PUT)              478 ( 41.6%)
+  SIDEWAYS (IC)         317 ( 27.6%)
+  DOWN (CALL)           354 ( 30.8%)
+
+Removed: 317 SIDEWAYS samples
+
+Final Binary Distribution:
+  DOWN (CALL)           354 ( 50.0%)
+  UP (PUT)              354 ( 50.0%)
+
+Total Samples: 708
+Features: 13896
+
+Binary Target Mapping:
+  0 = DOWN (sell CALLs)
+  1 = UP (sell PUTs)

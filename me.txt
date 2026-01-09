@@ -1,0 +1,34 @@
+==================================================
+BEST HYPERPARAMETERS
+==================================================
+  ask_n_blocks: 2
+  ask_initial_filters: 128
+  ask_kernel_size: 7
+  ask_dropout: 0.4
+  ask_n_heads: 2
+  branch_dense_units: 128
+  bid_n_blocks: 2
+  bid_initial_filters: 32
+  bid_kernel_size: 7
+  bid_dropout: 0.4
+  bid_n_heads: 2
+  iv_n_blocks: 2
+  iv_initial_filters: 128
+  iv_kernel_size: 5
+  iv_dropout: 0.30000000000000004
+  iv_n_heads: 2
+  trades_n_blocks: 3
+  trades_initial_filters: 128
+  trades_kernel_size: 3
+  trades_dropout: 0.30000000000000004
+  trades_n_heads: 8
+  embedding_dim: 40
+  cross_attention_heads: 4
+  fusion_type: attention_weighted
+  n_fusion_layers: 4
+  fusion_units: 256
+  fusion_dropout: 0.5
+  learning_rate: 0.01
+  reg1_weight: 1.9436682464280366
+  reg2_weight: 0.85320064486774
+  class_weight: 0.5557626775959903

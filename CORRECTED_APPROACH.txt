@@ -1,0 +1,259 @@
+==============================================================================
+QQQ WHEEL STRATEGY - CORRECTED APPROACH SUMMARY
+==============================================================================
+
+🎯 THE KEY CORRECTION
+==============================================================================
+
+BEFORE (WRONG):
+  TP/SL based on STOCK price movement
+  Example: QQQ $622 → TP $640, SL $603
+  Problem: This is for stock trading, not options!
+
+AFTER (CORRECT):
+  TP/SL based on OPTION premium (theta decay)
+  Example: Sell PUT $1.00 → TP $0.20, SL $2.00
+  Benefit: Time decay works in our favor
+
+==============================================================================
+OPTION-PREMIUM-BASED TP/SL STRATEGY
+==============================================================================
+
+SELL PUT (I'm bullish, time is my friend):
+  Entry:     Collect $1.00 premium
+  Take-Profit: Buy back at $0.10-$0.20 (80-90% profit)
+  Stop-Loss:   Option hits $2.00 OR |delta| > 0.30
+  Stock Move:  +3% for TP, -3% for SL
+  Friday:     Close if > $0.50, else let expire
+
+SELL CALL (I'm bearish, time is my friend):
+  Entry:     Collect $1.00 premium
+  Take-Profit: Buy back at $0.10-$0.20 (80-90% profit)
+  Stop-Loss:   Option hits $2.00 OR delta > 0.30
+  Stock Move:  -3% for TP, +3% for SL
+  Friday:     Close if > $0.50, else let expire
+
+IRON_CONDOR (I'm neutral, time is my friend):
+  Entry:     Collect $1.00 premium total
+  Take-Profit: Buy back at $0.10-$0.20 (80-90% profit)
+  Stop-Loss:   Total debit $2.00 OR |delta| > 0.30
+  Stock Move:  Stay in ±3% range
+  Friday:     Close if > $0.50, else let expire
+
+==============================================================================
+WEEKLY WORKFLOW
+==============================================================================
+
+MONDAY:
+  1. python3 monday_complete_routine.py --auto
+     → Updates database
+     → Generates signal from cluster
+     → Places bracket order (Entry + TP + SL)
+     → Saves order IDs
+
+TUESDAY-THURSDAY:
+  2. python3 daily_monitoring.py
+     → Checks current option prices
+     → Calculates delta and IV
+     → Re-calculates cluster (FOR RESEARCH)
+     → Saves daily metrics
+     → Alerts if TP/SL hit
+
+FRIDAY:
+  3. python3 daily_monitoring.py --exit
+     → Closes position if still open
+     → Records final P/L
+     → Saves to tracking log
+
+==============================================================================
+DAILY METRICS TRACKED (FOR RESEARCH)
+==============================================================================
+
+PRICE METRICS:
+  ✓ Entry price
+  ✓ Current price
+  ✓ Price change (%)
+  ✓ Implied TP/SL stock prices
+
+OPTION METRICS:
+  ✓ Option price (Black-Scholes estimate)
+  ✓ Delta (assignment risk)
+  ✓ IV (volatility regime)
+  ✓ Time decay (theta effect)
+
+CLUSTER METRICS:
+  ✓ Monday cluster (entry signal)
+  ✓ Current cluster (regime check)
+  ✓ Cluster changed? (yes/no)
+
+TRADE METRICS:
+  ✓ Current P/L (%)
+  ✓ Status (OPEN/TP_HIT/SL_HIT)
+  ✓ Action (HOLD/CLOSE)
+
+==============================================================================
+RESEARCH: WHY RE-CLUSTER DAILY?
+==============================================================================
+
+NOT FOR TRADING:
+  → Weekly signal is still the entry decision
+  → Don't change trade mid-week
+
+FOR RESEARCH:
+  → Understand cluster stability
+  → Measure impact on delta/IV
+  → Learn which clusters → which outcomes
+  → Improve strategy over time
+
+EXAMPLE:
+  Monday:    Cluster_7 (SIDEWAYS) → Enter IRON_CONDOR
+  Tuesday:   Cluster_7 (stable) → Delta -0.15, IV 22%
+  Wednesday: Cluster_1 (CHANGED!) → Delta -0.28, IV 30%
+  Thursday:  Cluster_1 (DOWN) → Delta -0.32 (SL!)
+  
+  Insight: "Cluster flip + IV spike = exit early"
+  Result:   Avoided bigger loss by monitoring
+
+==============================================================================
+EXIT TRIGGERS
+==============================================================================
+
+TAKE-PROFIT (80% profit):
+  Option drops to $0.10-$0.20
+  Stock moves in favorable direction
+  → CLOSE IMMEDIATELY, lock in profit
+
+STOP-LOSS (2x credit):
+  Option increases to $2.00
+  → CLOSE IMMEDIATELY, cut losses
+
+DELTA THRESHOLD:
+  |delta| > 0.30 (assignment risk)
+  → CLOSE if approached
+
+IV EXPLOSION:
+  IV spikes > 35%
+  → Consider exit (regime changed)
+
+FRIDAY EXPIRATION:
+  Option < $0.50: Let expire worthless
+  Option > $0.50: Close to avoid assignment
+
+==============================================================================
+CONVERTING OPTION PREMIUM TO IBKR ORDERS
+==============================================================================
+
+CHALLENGE:
+  IBKR needs stock price for orders
+  We want option premium for TP/SL
+
+SOLUTION:
+  1. Define option premium target: $0.20
+  2. Calculate stock price that makes option worth $0.20
+  3. Place IBKR order at that stock price
+
+SIMPLIFIED RULES:
+  SELL_PUT:    +3% stock = TP, -3% stock = SL
+  SELL_CALL:   -3% stock = TP, +3% stock = SL
+  IRON_CONDOR: ±3% range = TP, ±5% breakout = SL
+
+Note: For paper trading, these approximations work well
+      For live trading, use proper option calculator
+
+==============================================================================
+FILES CREATED
+==============================================================================
+
+MONDAY ROUTINE:
+  monday_complete_routine.py     - Full Monday startup
+  ibkr_paper_trading.py          - IBKR order placement
+
+DAILY MONITORING:
+  daily_monitoring.py            - Daily position check
+  daily_metrics_YYYYMM.csv       - Daily tracking data
+
+DOCUMENTATION:
+  DAILY_TRADING_GUIDE.md          - Complete guide
+  CORRECTED_APPROACH.txt          - This file
+
+TRACKING:
+  order_YYYYMMDD.json            - Order details
+  paper_trading_log.csv           - Trade log
+  weekly_signal.json              - Current signal
+
+==============================================================================
+EXPECTED RESULTS
+==============================================================================
+
+OPTIMAL SCENARIO:
+  Monday:    Enter trade, collect $1.00 premium
+  Tuesday:   Option worth $0.80 (theta working)
+  Wednesday: Option worth $0.40 (decaying fast)
+  Thursday:  Option worth $0.15 → CLOSE (85% profit)
+  Result:    4-day hold, 85% profit, delta never exceeded 0.25
+
+TYPICAL SCENARIO:
+  Monday:    Enter trade, collect $1.00 premium
+  Tuesday:   Option worth $0.90 (stable)
+  Wednesday: Option worth $0.70
+  Thursday:  Option worth $0.50
+  Friday:    Option worth $0.30 → CLOSE (70% profit)
+  Result:    5-day hold, 70% profit
+
+STOP-LOSS SCENARIO:
+  Monday:    Enter trade, collect $1.00 premium
+  Tuesday:   Option worth $1.20 (price moving wrong)
+  Wednesday: Option worth $1.60 (delta -0.28)
+  Thursday:  Option worth $2.10 → CLOSE (delta -0.32)
+  Result:    3-day hold, cut loss early (-$1.10)
+
+==============================================================================
+KEY INSIGHTS
+==============================================================================
+
+1. TIME DECAY IS YOUR FRIEND
+   → Options lose value every day (theta)
+   → Even if stock stays flat, you profit
+   → TP often hit before Friday
+
+2. DELTA TELLS YOU WHEN TO EXIT
+   → Delta approaching 0.30 = assignment risk
+   → Don't wait until Friday if delta high
+   → Cut losses early when delta spikes
+
+3. IV INDICATES REGIME CHANGES
+   → IV spike + cluster flip = get out
+   → Low IV + stable cluster = stay in
+   → Monitor IV daily, not just price
+
+4. CLUSTER STABILITY MATTERS
+   → Stable cluster = follow weekly plan
+   → Changing cluster = pay attention
+   → Use cluster changes as early warning
+
+==============================================================================
+NEXT STEPS
+==============================================================================
+
+PAPER TRADING (Months 1-6):
+  1. Run monday_complete_routine.py every Monday
+  2. Run daily_monitoring.py Tue-Fri
+  3. Track all metrics in CSV files
+  4. Learn from each trade
+  5. Refine TP/SL based on data
+
+ANALYSIS (Monthly):
+  1. Review daily_metrics files
+  2. Which clusters have best win rate?
+  3. When is best day to exit? (Tue? Wed? Thu?)
+  4. What IV levels signal danger?
+  5. How does cluster change affect P/L?
+
+OPTIMIZATION (Quarterly):
+  1. Adjust TP/SL based on cluster
+  2. Add IV filters for entry
+  3. Optimize exit day by cluster
+  4. Refine delta thresholds
+  5. Improve model with new data
+
+==============================================================================

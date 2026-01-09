@@ -1,0 +1,45 @@
+{
+  "signal": {
+    "date": "2026-01-08",
+    "cluster": "Cluster_7",
+    "action": "IRON_CONDOR",
+    "confidence": "HIGH",
+    "reason": "SIDEWAYS probability: 38.9% (1.40x global)",
+    "probabilities": {
+      "up": 0.3333333333333333,
+      "sideways": 0.3888888888888889,
+      "down": 0.2777777777777778
+    },
+    "take_profit_pct": 2.8959532772365018,
+    "stop_loss_pct": 3.1061248616945654
+  },
+  "instructions": {
+    "signal_date": "2026-01-08",
+    "cluster": "Cluster_7",
+    "action": "IRON_CONDOR",
+    "confidence": "HIGH",
+    "entry": {
+      "price": 622.53,
+      "date": "2026-01-08"
+    },
+    "exit_levels": {
+      "take_profit": {
+        "range": "$604.50 - $640.56",
+        "pct": 2.8959532772365018,
+        "action": "Let iron condor expire worthless"
+      },
+      "stop_loss": {
+        "upper": 641.8665591015072,
+        "lower": 603.1934408984928,
+        "pct": 3.1061248616945654,
+        "action": "Close if price hits $641.87 or $603.19"
+      },
+      "time_exit": {
+        "date": "Friday",
+        "action": "Close position at market close"
+      }
+    },
+    "position_sizing": null
+  },
+  "generated_at": "2026-01-08T15:22:05.828651"
+}

@@ -1,0 +1,80 @@
+XGBOOST 3-CLASS WHEEL STRATEGY CLASSIFIER - V2
+======================================================================
+
+Training Date: 2026-01-08 20:54:23
+Data Shape: (1149, 13897)
+Features Selected: 50 (from 13896)
+Train Samples: 919
+Test Samples: 230
+
+Model Parameters:
+  n_estimators: 200
+  max_depth: 3
+  learning_rate: 0.05
+  min_child_weight: 3
+  subsample: 0.8
+  colsample_bytree: 0.8
+  objective: multi:softprob
+  num_class: 3
+  split_type: Time-Series (train on past, test on future)
+
+Performance:
+  Test Accuracy: 36.09%
+  CV Accuracy:   100.00% (+/- 0.00%)
+
+Classification Report:
+               precision    recall  f1-score   support
+
+     UP (PUT)       0.35      0.65      0.45        86
+SIDEWAYS (IC)       0.48      0.28      0.35        82
+  DOWN (CALL)       0.19      0.06      0.10        62
+
+     accuracy                           0.36       230
+    macro avg       0.34      0.33      0.30       230
+ weighted avg       0.35      0.36      0.32       230
+
+
+Confusion Matrix:
+                   Pred UP    Pred SW    Pred DN
+--------------------------------------------------
+UP (PUT)                56         17         13
+SIDEWAYS (IC)           55         23          4
+DOWN (CALL)             50          8          4
+
+Top 30 Features:
+    5. MTUM_ask_AskDefense                                0.035131
+    4. LQD_iv_close                                       0.033399
+   37. LIT_trades_WickImbalance                           0.032806
+    9. IWM_ask_AskFailure                                 0.031710
+   34. DBC_trades_open                                    0.028969
+   28. LIT_trades_BodyMidpoint                            0.028446
+   33. QQQ_hv_hv_low                                      0.028210
+   39. ICVT_iv_IVCheapness                                0.025535
+   22. GOVT_hv_hv_low                                     0.025304
+   30. ICVT_iv_IVMeanReversion                            0.024358
+   36. VTV_bid_BidWeakness                                0.023671
+    3. XLU_ask_AskEfficiency                              0.023120
+   15. XLV_iv_IVEfficiency                                0.023054
+   50. TIP_iv_IVPanicRatio                                0.022659
+   19. XLV_iv_IVMeanReversion                             0.022614
+    6. GDX_ask_AskExhaustion                              0.022280
+   18. XLU_ask_LowerWickAsk                               0.021675
+   11. BOTZ_bid_BidUpperPressure                          0.021665
+   13. TLT_ask_AskExhaustion                              0.021572
+   21. VGK_hv_hv_low                                      0.020985
+    1. SPMO_iv_high                                       0.020275
+   17. VUG_trades_VolumePerPrice                          0.020191
+    8. VOX_trades_TradeImpact                             0.019311
+   40. XLU_trades_VolumeRangePressure                     0.018901
+   38. TIP_bid_BuyerDominance                             0.018774
+   45. CARZ_ask_range_plus_eps                            0.018679
+   43. USMV_trades_OpenGap                                0.018376
+   24. XLU_ask_AskPressure                                0.018092
+   16. RSP_ask_AskVolatility                              0.018017
+   12. DBP_iv_PremiumDecayRate                            0.017964
+
+Files Created:
+  1. wheel_classifier_v2.pkl - Trained model
+  2. top_50_features.txt - Top features list
+  3. xgboost_training_analysis_v2.png - Visualization
+  4. training_report_v2.txt - This report

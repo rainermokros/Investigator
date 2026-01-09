@@ -1,0 +1,128 @@
+{
+  "strategy_name": "Cluster-Based Wheel Strategy for QQQ",
+  "created_date": "2026-01-08T15:08:04.354482",
+  "parameters": {
+    "min_cluster_size": 20,
+    "global_distribution": {
+      "up": 0.4157303370786517,
+      "sideways": 0.27715355805243447,
+      "down": 0.30711610486891383
+    }
+  },
+  "rules": {
+    "Cluster_1": {
+      "cluster_id": 1,
+      "action": "SELL_CALL",
+      "confidence": "HIGH",
+      "expected_value": -0.2499999999999999,
+      "probabilities": {
+        "up": 0.25,
+        "sideways": 0.16666666666666666,
+        "down": 0.5833333333333334
+      },
+      "relative_probabilities": {
+        "up": 0.6013513513513513,
+        "sideways": 0.6013513513513513,
+        "down": 1.8993902439024393
+      },
+      "n_weeks": 24,
+      "reason": "DOWN probability: 58.3% (1.90x global)"
+    },
+    "Cluster_3": {
+      "cluster_id": 3,
+      "action": "SELL_CALL",
+      "confidence": "MODERATE",
+      "expected_value": -0.7142857142857142,
+      "probabilities": {
+        "up": 0.42857142857142855,
+        "sideways": 0.17857142857142858,
+        "down": 0.39285714285714285
+      },
+      "relative_probabilities": {
+        "up": 1.0308880308880308,
+        "sideways": 0.6443050193050193,
+        "down": 1.2791811846689896
+      },
+      "n_weeks": 28,
+      "reason": "DOWN probability: 39.3% (1.28x global)"
+    },
+    "Cluster_4": {
+      "cluster_id": 4,
+      "action": "SELL_CALL",
+      "confidence": "HIGH",
+      "expected_value": -0.7586206896551726,
+      "probabilities": {
+        "up": 0.41379310344827586,
+        "sideways": 0.1724137931034483,
+        "down": 0.41379310344827586
+      },
+      "relative_probabilities": {
+        "up": 0.9953401677539608,
+        "sideways": 0.6220876048462256,
+        "down": 1.3473507148864594
+      },
+      "n_weeks": 29,
+      "reason": "DOWN probability: 41.4% (1.35x global)"
+    },
+    "Cluster_5": {
+      "cluster_id": 5,
+      "action": "SELL_PUT",
+      "confidence": "HIGH",
+      "expected_value": -0.4307692307692307,
+      "probabilities": {
+        "up": 0.5230769230769231,
+        "sideways": 0.2153846153846154,
+        "down": 0.26153846153846155
+      },
+      "relative_probabilities": {
+        "up": 1.2582120582120582,
+        "sideways": 0.7771309771309771,
+        "down": 0.8515947467166981
+      },
+      "n_weeks": 65,
+      "reason": "UP probability: 52.3% (1.26x global)"
+    },
+    "Cluster_6": {
+      "cluster_id": 6,
+      "action": "IRON_CONDOR",
+      "confidence": "HIGH",
+      "expected_value": -0.59375,
+      "probabilities": {
+        "up": 0.375,
+        "sideways": 0.46875,
+        "down": 0.15625
+      },
+      "relative_probabilities": {
+        "up": 0.902027027027027,
+        "sideways": 1.6913006756756757,
+        "down": 0.508765243902439
+      },
+      "n_weeks": 32,
+      "reason": "SIDEWAYS probability: 46.9% (1.69x global)"
+    },
+    "Cluster_7": {
+      "cluster_id": 7,
+      "action": "IRON_CONDOR",
+      "confidence": "HIGH",
+      "expected_value": -0.8333333333333335,
+      "probabilities": {
+        "up": 0.3333333333333333,
+        "sideways": 0.3888888888888889,
+        "down": 0.2777777777777778
+      },
+      "relative_probabilities": {
+        "up": 0.8018018018018017,
+        "sideways": 1.4031531531531531,
+        "down": 0.9044715447154473
+      },
+      "n_weeks": 54,
+      "reason": "SIDEWAYS probability: 38.9% (1.40x global)"
+    }
+  },
+  "summary": {
+    "total_rules": 6,
+    "high_confidence": 5,
+    "moderate_confidence": 1,
+    "low_confidence": 0
+  }
+}

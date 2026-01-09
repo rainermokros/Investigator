@@ -1,0 +1,26 @@
+UMAP PRODUCTION DEPLOYMENT SUMMARY
+======================================================================
+
+Original features: 13896
+UMAP components: 20
+Reduction: 99.9%
+
+Transformers saved to: umap_transformers.pkl
+Production features: umap_features_production.parquet
+Analysis features: umap_features_analysis.parquet
+Visualization: umap_production_analysis.png
+Inference script: umap_inference.py
+
+UMAP Parameters:
+  n_components: 20
+  n_neighbors: 30
+  min_dist: 0.5
+  metric: euclidean
+  random_state: 42
+
+Shapes:
+  Input features: (6493, 13896)
+  UMAP output: (6493, 20)
+
+Production usage:
+  python umap_inference.py <new_data.parquet> <output.parquet>

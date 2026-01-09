@@ -1,0 +1,30 @@
+CLUSTER → WHEEL OUTCOME MAPPING
+======================================================================
+
+Best Parameters:
+  min_cluster_size: 30
+  min_samples: 20
+  n_clusters: 8
+
+Global Distribution:
+  UP (PUT):       41.6%
+  SIDEWAYS (IC):  27.6%
+  DOWN (CALL):    30.8%
+
+Pure Clusters (>60% dominant):
+Cluster         Action               Prob   UP%    SW%    DN%   
+----------------------------------------------------------------------
+
+Mixed Clusters (≤60% dominant):
+Cluster_0       UP (PUT)              42.9%  42.9%  42.9%  14.3%
+Cluster_1       DOWN (CALL)           58.8%  24.7%  16.5%  58.8%
+Cluster_2       UP (PUT)              39.3%  39.3%  32.8%  27.9%
+Cluster_3       UP (PUT)              42.0%  42.0%  18.1%  39.9%
+Cluster_4       UP (PUT)              41.4%  41.4%  17.2%  41.4%
+Cluster_5       UP (PUT)              51.9%  51.9%  22.1%  26.0%
+Cluster_6       SIDEWAYS (IC)         46.9%  36.9%  46.9%  16.2%
+Cluster_7       SIDEWAYS (IC)         38.1%  33.8%  38.1%  28.1%
+
+Noise:
+  Points: 56
+  UP: 62.5%, SIDEWAYS: 16.1%, DOWN: 21.4%

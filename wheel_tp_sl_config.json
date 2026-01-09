@@ -1,0 +1,103 @@
+{
+  "symbol": "QQQ",
+  "data_period": {
+    "start": "2019-12-02",
+    "end": "2025-12-04",
+    "total_weeks": 1149
+  },
+  "statistics": {
+    "avg_weekly_range_pct": 4.400091148033418,
+    "median_weekly_range_pct": 3.861271036315336,
+    "std_weekly_range_pct": 2.4272848652599417
+  },
+  "recommended_levels": {
+    "take_profit_pct": 2.8959532772365018,
+    "stop_loss_pct": 3.1061248616945654,
+    "risk_reward_ratio": 0.9323364018459313
+  },
+  "alternative_levels": {
+    "conservative": {
+      "take_profit_pct": 1.930635518157668,
+      "stop_loss_pct": 2.070749907796377
+    },
+    "moderate": {
+      "take_profit_pct": 2.8959532772365018,
+      "stop_loss_pct": 3.1061248616945654
+    },
+    "aggressive": {
+      "take_profit_pct": 3.861271036315336,
+      "stop_loss_pct": 4.141499815592754
+    }
+  },
+  "percentiles": {
+    "50": {
+      "high_pct": 2.021638330757348,
+      "low_pct": -1.42549575070822,
+      "range_pct": 3.861271036315336
+    },
+    "60": {
+      "high_pct": 2.3733216767259315,
+      "low_pct": -1.0570086338242892,
+      "range_pct": 4.378005625623812
+    },
+    "70": {
+      "high_pct": 3.0245996367838757,
+      "low_pct": -0.6794328212969987,
+      "range_pct": 5.011406961278923
+    },
+    "75": {
+      "high_pct": 3.3432009781839382,
+      "low_pct": -0.5351681957186418,
+      "range_pct": 5.436010391957528
+    },
+    "80": {
+      "high_pct": 3.6151603498542357,
+      "low_pct": -0.4065063545717271,
+      "range_pct": 5.808167040909695
+    },
+    "85": {
+      "high_pct": 3.8787878787878824,
+      "low_pct": -0.21358947995945202,
+      "range_pct": 6.245740222112884
+    },
+    "90": {
+      "high_pct": 4.60938208873969,
+      "low_pct": -0.062284152119465676,
+      "range_pct": 7.1071633239672645
+    },
+    "95": {
+      "high_pct": 6.028042753706459,
+      "low_pct": 0.37866006823379106,
+      "range_pct": 8.925281473899702
+    }
+  },
+  "best_configurations": {
+    "SELL_PUT": {
+      "tp_level": "Conservative",
+      "sl_level": "Aggressive",
+      "tp_pct": 1.930635518157668,
+      "sl_pct": 4.141499815592754,
+      "win_rate": 99.581589958159,
+      "wins": 476,
+      "total": 478
+    },
+    "IRON_CONDOR": {
+      "tp_level": "Conservative",
+      "sl_level": "Aggressive",
+      "tp_pct": 1.930635518157668,
+      "sl_pct": 4.141499815592754,
+      "win_rate": 93.37539432176656,
+      "wins": 296,
+      "total": 317
+    },
+    "SELL_CALL": {
+      "tp_level": "Conservative",
+      "sl_level": "Aggressive",
+      "tp_pct": 1.930635518157668,
+      "sl_pct": 4.141499815592754,
+      "win_rate": 98.0225988700565,
+      "wins": 347,
+      "total": 354
+    }
+  }
+}

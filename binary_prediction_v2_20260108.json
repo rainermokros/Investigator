@@ -1,0 +1,16 @@
+{
+  "date": "2026-01-08",
+  "prediction": 1,
+  "prediction_name": "UP (PUT)",
+  "prob_up": 0.6016007661819458,
+  "prob_down": 0.3983992338180542,
+  "zone": "UP",
+  "probabilities": {
+    "DOWN (CALL)": 0.3983992338180542,
+    "UP (PUT)": 0.6016007661819458
+  },
+  "confidence": 0.6016007661819458,
+  "trading_action": "SELL_PUT",
+  "confidence_level": "HIGH",
+  "reason": "UP probability: 60.2% (clear UP signal)"
+}

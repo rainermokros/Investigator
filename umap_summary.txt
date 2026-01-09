@@ -1,0 +1,36 @@
+UMAP DIMENSIONALITY REDUCTION SUMMARY
+============================================================
+
+Original features: 13896
+UMAP components: 20
+Reduction: 99.9%
+n_neighbors: 30
+min_dist: 0.5
+Trustworthiness: 0.9397
+
+Output file: umap_features.parquet
+Shape: (6493, 23)
+
+All tested configurations:
+
+n_components test:
+    2 components: trust=0.9265
+    3 components: trust=0.9335
+    5 components: trust=0.9356
+   10 components: trust=0.9395
+   15 components: trust=0.9391
+   20 components: trust=0.9397
+   30 components: trust=0.9379
+   50 components: trust=0.9389
+
+n_neighbors test:
+  n_neighbors= 5: trust=0.9321
+  n_neighbors=15: trust=0.9395
+  n_neighbors=30: trust=0.9424
+  n_neighbors=50: trust=0.9420
+
+min_dist test:
+  min_dist=0.0: trust=0.9397
+  min_dist=0.1: trust=0.9395
+  min_dist=0.3: trust=0.9453
+  min_dist=0.5: trust=0.9521

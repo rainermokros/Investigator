@@ -1,0 +1,78 @@
+XGBoost BINARY WHEEL STRATEGY CLASSIFIER - V2
+======================================================================
+
+Training Date: 2026-01-08 21:06:28
+Data Shape: (708, 13897)
+Features Selected: 50 (from 13896)
+Train Samples: 566
+Test Samples: 142
+
+Model Parameters:
+  n_estimators: 200
+  max_depth: 3
+  learning_rate: 0.05
+  min_child_weight: 3
+  subsample: 0.8
+  colsample_bytree: 0.8
+  objective: binary:logistic
+  split_type: Time-Series (train on past, test on future)
+
+Performance:
+  Test Accuracy: 55.63%
+  AUC-ROC:       0.553
+  CV Accuracy:   98.94% (+/- 1.72%)
+
+Classification Report:
+              precision    recall  f1-score   support
+
+ DOWN (CALL)       0.51      0.70      0.59        64
+    UP (PUT)       0.64      0.44      0.52        78
+
+    accuracy                           0.56       142
+   macro avg       0.57      0.57      0.55       142
+weighted avg       0.58      0.56      0.55       142
+
+
+Confusion Matrix:
+                   Pred DOWN      Pred UP
+---------------------------------------------
+DOWN (CALL)               45           19
+UP (PUT)                  44           34
+
+Top 30 Features:
+   34. XLY_iv_open                                        0.057845
+   24. XLF_ask_AskStrength                                0.051703
+   22. QYLD_bid_BidRetracement                            0.049387
+   32. VUG_ask_AskTrendConsistency                        0.031803
+   33. XLK_bid_BidRejection                               0.031547
+   31. XLF_trades_BarCountEfficiency                      0.031452
+   16. GLD_trades_OpenEfficiency                          0.031419
+    2. PEJ_trades_VolumeConcentration                     0.029849
+   20. XLK_bid_HighCloseGap                               0.028555
+   10. BCI_trades_OpenEfficiency                          0.027950
+    3. MOO_iv_IVBuyingInterest                            0.026914
+    8. GDX_trades_PriceEfficiencyRatio                    0.025370
+    4. MTUM_ask_LowerWickAsk                              0.025203
+   12. XLP_ask_oc_mid                                     0.024253
+   44. DBC_ask_open                                       0.023999
+    5. LIT_iv_IVAccumulation                              0.021882
+   48. CIBR_iv_PremiumDecayRate                           0.021549
+   15. XLF_ask_AskRejection                               0.021383
+   17. QUAL_trades_TradeDensity                           0.021212
+   43. XRT_bid_low                                        0.020970
+   11. XBI_trades_AverageDeviation                        0.020748
+   49. ARKK_ask_AskRetracement                            0.020488
+   45. VTV_iv_IVExpectationRange                          0.020262
+   30. QYLD_iv_IVRelaxation                               0.020247
+   21. XLF_ask_AskUpperPressure                           0.019648
+   18. ARKF_ask_AskVolatility                             0.018235
+   40. LIT_ask_AskRetracement                             0.017452
+   14. QUAL_ask_AskVolatility                             0.017398
+    1. VGK_ask_BuyerConviction                            0.017353
+   50. XLE_trades_WickBodyRatio                           0.016649
+
+Files Created:
+  1. wheel_binary_classifier_v2.pkl - Trained model
+  2. top_50_binary_features.txt - Top features list
+  3. xgboost_binary_training_analysis_v2.png - Visualization
+  4. binary_training_report_v2.txt - This report

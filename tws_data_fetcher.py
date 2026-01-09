@@ -6,7 +6,7 @@ from dateutil.parser import parse
 from typing import List, Dict, Optional, Tuple
 
 class TWSDataFetcher:
-    def __init__(self, db_path: str, tws_port: int = 7496):
+    def __init__(self, db_path: str, tws_port: int = 4002):
         self.db_path = db_path
         self.tws_port = tws_port
         self.us_east_tz = pytz.timezone('US/Eastern')
@@ -226,7 +226,7 @@ class TWSDataFetcher:
                 )
                 if bars:
                     print(f"Received {len(bars)} bars for {contract.symbol} - {params['whatToShow']}")
-                    # Insert data into historical_data table
+                    # Insert data into market_data table
                     try:
                         with self._get_db_connection() as conn:
                             cursor = conn.cursor()
@@ -239,11 +239,11 @@ class TWSDataFetcher:
                             ]
                             
                             cursor.executemany(
-                                "INSERT OR REPLACE INTO historical_data (symbol, what_to_show, date, open, high, low, close, volume, average, barCount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                "INSERT OR REPLACE INTO market_data (symbol, what_to_show, date, open, high, low, close, volume, average, barCount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                 data_to_insert
                             )
                             conn.commit()
-                            print(f"Inserted {len(data_to_insert)} bars into historical_data for {symbol} - {what_to_show}")
+                            print(f"Inserted {len(data_to_insert)} bars into market_data for {symbol} - {what_to_show}")
 
                     except Exception as e:
                         print(f"Error inserting data for {contract.symbol}: {e}")
