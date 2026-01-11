@@ -19,6 +19,14 @@ import numpy as np
 import joblib
 from datetime import datetime
 import json
+import sys
+import os
+
+# Add v2 directory to path for imports
+sys.path.insert(0, os.path.dirname(__file__))
+
+from price_fetcher import get_current_qqq_price
+from strike_selector import generate_strike_recommendation
 
 
 def predict_binary_optimized(
@@ -182,7 +190,68 @@ def predict_binary_optimized(
         'expected_accuracy': expected_accuracy
     }
 
-    # 7. Display results
+    # 7. Calculate strike prices (if trading zone)
+    if action != "NO_TRADE":
+        print(f"\n7. Calculating strike prices...")
+
+        # Get current QQQ price
+        current_price = get_current_qqq_price(preferred_source='auto')
+
+        if current_price is None:
+            print(f"   ✗ Failed to fetch QQQ price")
+            print(f"   Using fallback price: $500.00")
+            current_price = 500.00
+        else:
+            print(f"   ✓ Current QQQ Price: ${current_price:.2f}")
+
+        # Generate strike recommendation
+        strikes = generate_strike_recommendation(
+            current_price=current_price,
+            prob_up=prob_up_value,
+            zone=zone,
+            action=action
+        )
+
+        # Add strikes to result
+        result['strikes'] = strikes
+        result['current_price'] = current_price
+
+        # Display strike information
+        print(f"\n" + "="*70)
+        print("STRIKE PRICE RECOMMENDATION")
+        print("="*70)
+
+        if strikes.get('strategy') == 'SELL_PUT':
+            print(f"\n📉 SELL PUT STRATEGY")
+            print(f"   Strike Price: ${strikes['strike_price']:.2f}")
+            print(f"   OTM: {strikes['otm_percentage']*100:.1f}%")
+            print(f"   Distance: ${strikes['distance_from_price']:.2f} below current")
+            print(f"   Expected Delta: {strikes['expected_delta']:.2f}")
+            print(f"   Breakeven: ~${strikes['breakeven']:.2f}")
+
+        elif strikes.get('strategy') == 'SELL_CALL':
+            print(f"\n📈 SELL CALL STRATEGY")
+            print(f"   Strike Price: ${strikes['strike_price']:.2f}")
+            print(f"   OTM: {strikes['otm_percentage']*100:.1f}%")
+            print(f"   Distance: ${strikes['distance_from_price']:.2f} above current")
+            print(f"   Expected Delta: {strikes['expected_delta']:.2f}")
+            print(f"   Breakeven: ~${strikes['breakeven']:.2f}")
+
+        elif strikes.get('strategy') == 'IRON_CONDOR':
+            print(f"\n🎯 IRON CONDOR STRATEGY")
+            print(f"   Short Call: ${strikes['short_call']:.2f} (+${strikes['short_call'] - current_price:.2f})")
+            print(f"   Short Put:  ${strikes['short_put']:.2f} (-${current_price - strikes['short_put']:.2f})")
+            print(f"   Long Call Wing: ${strikes['long_call_wing']:.2f} (protection)")
+            print(f"   Long Put Wing:  ${strikes['long_put_wing']:.2f} (protection)")
+            print(f"   Expected Range: ${strikes['expected_range'][0]:.2f} - ${strikes['expected_range'][1]:.2f}")
+            print(f"   Range Width: ${strikes['range_width']:.2f} ({strikes['total_width_pct']*100:.1f}%)")
+            print(f"   Max Profit: Credit collected")
+            print(f"   Max Loss: ${strikes['range_width']:.2f} - credit")
+
+    else:
+        print(f"\n7. Strike calculation skipped (NO_TRADE zone)")
+
+    # 8. Display results
     print(f"\n" + "="*70)
     print("PREDICTION RESULTS (OPTIMIZED ZONES)")
     print("="*70)
@@ -191,6 +260,9 @@ def predict_binary_optimized(
     print(f"Binary Prediction: {result['prediction_name']}")
     print(f"UP Probability: {prob_up_value*100:.1f}%")
     print(f"DOWN Probability: {prob_down*100:.1f}%")
+
+    if action != "NO_TRADE":
+        print(f"\nCurrent QQQ Price: ${result['current_price']:.2f}")
 
     print(f"\n" + "-"*70)
     print("OPTIMIZED PROBABILITY ZONES")
@@ -278,8 +350,8 @@ def predict_binary_optimized(
         print(f"    4 trades/month × 72% win rate = +$880/month")
         print(f"    (based on backtest: 18 winners, 7 losers)")
 
-    # 8. Save prediction
-    print(f"\n8. Saving prediction...")
+    # 9. Save prediction
+    print(f"\n9. Saving prediction...")
 
     output_path = f"binary_optimized_prediction_{datetime.now().strftime('%Y%m%d')}.json"
     with open(output_path, 'w') as f:
@@ -287,7 +359,7 @@ def predict_binary_optimized(
 
     print(f"   ✓ Saved to {output_path}")
 
-    # 9. Summary
+    # 10. Summary
     print(f"\n" + "="*70)
     print("SUMMARY")
     print("="*70)

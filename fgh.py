@@ -1,6 +1,7 @@
 import sqlite3
 import pandas as pd
 import numpy as np
+import argparse
 from typing import List
 
 def find_first_72_symbols(conn) -> List[str]:
@@ -266,27 +267,50 @@ def generate_long_features(conn, base_df: pd.DataFrame, symbol_list: List[str]) 
     return final_df
 
 def main():
+    parser = argparse.ArgumentParser(
+        description='Generate features from database for prediction model'
+    )
+    parser.add_argument(
+        '--full',
+        action='store_true',
+        help='Generate complete dataset (default: quick mode with newest 100 rows)'
+    )
+    args = parser.parse_args()
+
     db_path = "db/sentiment_data.db"
     output_path = "final_features_all_targets.parquet"
     conn = None
     try:
         conn = sqlite3.connect(db_path)
-        
+
         # 1. Get symbols
         symbols_72 = find_first_72_symbols(conn)
         print(f"Found {len(symbols_72)} symbols to process.")
-        
+
         # 2. Get all target dates and events
         targets_df = pd.read_sql_query("SELECT date, high as target_high, low as target_low, target_binary as target_event FROM targets ORDER BY date", conn)
         targets_df.dropna(subset=['date'], inplace=True)
         targets_df['date'] = pd.to_datetime(targets_df['date'], errors='coerce')
         targets_df.dropna(subset=['date'], inplace=True)
         targets_df.rename(columns={'date': 'target_date'}, inplace=True)
-        
-        # We only need unique dates for chunking
-        all_dates = targets_df['target_date'].unique()
-        
-        # 3. Process in chunks to manage memory
+
+        # 3. Limit to newest 100 rows if not in full mode
+        if not args.full:
+            print("Mode: QUICK - limiting to newest 100 rows")
+            all_dates = targets_df['target_date'].unique()
+            if len(all_dates) > 100:
+                # Take the last 100 dates
+                all_dates = sorted(all_dates)[-100:]
+                targets_df = targets_df[targets_df['target_date'].isin(all_dates)]
+                print(f"Limited to {len(all_dates)} most recent dates")
+            else:
+                all_dates = targets_df['target_date'].unique()
+                print(f"Using all {len(all_dates)} available dates (less than 100)")
+        else:
+            print("Mode: FULL - generating complete dataset")
+            all_dates = targets_df['target_date'].unique()
+
+        # 4. Process in chunks to manage memory
         DATE_CHUNK_SIZE = 100
         wide_chunks = []
         num_chunks = (len(all_dates) - 1) // DATE_CHUNK_SIZE + 1

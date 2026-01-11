@@ -1,0 +1,184 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    V3 TASTY STRATEGY - QUICK START GUIDE                      ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌─ OVERVIEW ──────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│  V3 is a fully automated paper trading system implementing the Tasty        │
+│  Strategy: Sell premium options at 45±5 DTE, manage daily, exit at 21 DTE  │
+│                                                                              │
+│  Key Features:                                                               │
+│  ✓ Daily automation (Mon-Fri)                                               │
+│  ✓ Ensemble models with weighted voting                                     │
+│  ✓ SQLite database logging                                                  │
+│  ✓ Position monitoring with exit signals                                    │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ SETUP (ONE TIME) ──────────────────────────────────────────────────────────┐
+│                                                                              │
+│  1. Run setup script:                                                       │
+│     $ ./v3/scripts/setup_v3.sh                                              │
+│                                                                              │
+│  2. Edit configuration:                                                      │
+│     $ nano v3/config/config.yaml                                            │
+│                                                                              │
+│  3. Edit environment variables:                                              │
+│     $ nano v3/.env                                                          │
+│                                                                              │
+│  4. Test components:                                                        │
+│     $ python3 v3/src/model_engine.py                                        │
+│     $ python3 v3/src/dte_selector.py                                        │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ DAILY WORKFLOW (AUTOMATED VIA CRON) ───────────────────────────────────────┐
+│                                                                              │
+│  7:00 AM ET   - Data Update                                                 │
+│  7:30 AM ET   - Model Prediction                                             │
+│  9:30 AM ET   - Execute Trades (if signal)                                  │
+│  3:00 PM ET   - Monitor Positions                                            │
+│  4:00 PM ET   - Daily Summary                                                │
+│                                                                              │
+│  Manual execution:                                                           │
+│  $ python3 v3/src/scheduler.py --data-update                                 │
+│  $ python3 v3/src/scheduler.py --prediction                                  │
+│  $ python3 v3/src/scheduler.py --execute-trades                              │
+│  $ python3 v3/src/scheduler.py --monitor                                     │
+│  $ python3 v3/src/scheduler.py --summary                                     │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ VIEW POSITIONS ────────────────────────────────────────────────────────────┐
+│                                                                              │
+│  View current positions and summary:                                         │
+│  $ python3 v3/scripts/view_positions.py                                     │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ TRADING RULES ─────────────────────────────────────────────────────────────┐
+│                                                                              │
+│  ENTRY:                                                                      │
+│  • Target: 45 DTE (range: 40-50 DTE)                                        │
+│  • STRONG_UP (prob ≥ 0.7)   → SELL_PUT                                      │
+│  • SIDEWAYS (prob 0.4-0.6)   → IRON_CONDOR                                  │
+│  • STRONG_DOWN (prob ≤ 0.3)  → SELL_CALL                                    │
+│  • WEAK zones               → NO_TRADE (skip)                               │
+│                                                                              │
+│  EXIT:                                                                       │
+│  • Take Profit: 85% profit captured                                         │
+│  • Stop Loss: 1.8x credit loss                                              │
+│  • Delta Stop: |delta| ≥ 0.25                                               │
+│  • DTE Exit: 21 DTE (Tasty Strategy rule)                                   │
+│  • Expiry: 1 DTE (safety close)                                             │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ DATABASE QUERIES ──────────────────────────────────────────────────────────┐
+│                                                                              │
+│  View open positions:                                                        │
+│  $ sqlite3 v3/database/trading.db "SELECT * FROM v_open_positions;"         │
+│                                                                              │
+│  View closed trades:                                                         │
+│  $ sqlite3 v3/database/trading.db "SELECT * FROM v_closed_trades             │
+│     ORDER BY exit_date DESC LIMIT 10;"                                      │
+│                                                                              │
+│  View zone performance:                                                      │
+│  $ sqlite3 v3/database/trading.db "SELECT * FROM v_zone_performance;"        │
+│                                                                              │
+│  View daily summaries:                                                       │
+│  $ sqlite3 v3/database/trading.db "SELECT * FROM v_daily_performance         │
+│     ORDER BY date DESC LIMIT 10;"                                           │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ FILE STRUCTURE ────────────────────────────────────────────────────────────┐
+│                                                                              │
+│  v3/                                                                         │
+│  ├── config/                  Configuration files                           │
+│  │   ├── config.yaml          Main configuration                             │
+│  │   └── strike_config.json   Strike selection rules                        │
+│  ├── database/                Database files                                │
+│  │   ├── schema.sql           Database schema                               │
+│  │   └── trading.db           SQLite database (auto-created)                │
+│  ├── models/                  Model files                                   │
+│  │   └── xgboost_binary.pkl   Primary model                                 │
+│  ├── src/                     Source code                                   │
+│  │   ├── model_engine.py      Ensemble prediction engine                    │
+│  │   ├── dte_selector.py      DTE selection (40-50 range)                   │
+│  │   ├── paper_trader.py      Paper trading execution                       │
+│  │   ├── position_monitor.py  Position monitoring                           │
+│  │   └── scheduler.py         Main scheduler (cron)                         │
+│  ├── logs/                    Log files                                     │
+│  └── scripts/                 Utility scripts                                │
+│      ├── setup_v3.sh          One-time setup                                │
+│      └── view_positions.py    View positions                                │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ CRITICAL FILES FROM V2 ────────────────────────────────────────────────────┐
+│                                                                              │
+│  Copied to V3:                                                               │
+│  ✓ predict_binary_optimized.py → v3/src/ (zone-based trading)               │
+│  ✓ strike_selector.py          → v3/src/ (probability-based strikes)        │
+│  ✓ price_fetcher.py            → v3/src/ (price fetching)                   │
+│  ✓ STRIKE_SELECTION_CONFIG.json → v3/config/strike_config.json              │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ DIFFERENCES FROM V2 ───────────────────────────────────────────────────────┐
+│                                                                              │
+│  V2                                 V3                                      │
+│  ─────────────────────────────────────────────────                          │
+│  Manual Monday execution        →  Fully automated daily (Mon-Fri)          │
+│  Multi-DTE testing (5,15,30,45,60)→  Single DTE target: 45±5                │
+│  JSON file logging               →  SQLite database                          │
+│  Manual monitoring               →  Automated daily checks                   │
+│  Single model                     →  Ensemble of 3 models                     │
+│  Paper trading                    →  Still paper trading (Tasty Strategy)     │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ NEXT STEPS ────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│  1. Run setup script: ./v3/scripts/setup_v3.sh                              │
+│  2. Configure system: Edit v3/config/config.yaml                             │
+│  3. Test components: python3 v3/src/model_engine.py                         │
+│  4. Run 2-week validation test                                              │
+│  5. Install cron jobs (optional)                                            │
+│  6. Start production paper trading                                          │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ REFERENCES ─────────────────────────────────────────────────────────────────┐
+│                                                                              │
+│  Documentation:                                                              │
+│  • v3/README.md                  Full documentation                          │
+│  • v3/spec.pdf                   V3 specification                            │
+│  • Plan: ~/.claude/plans/adaptive-wandering-storm.md                        │
+│                                                                              │
+│  V2 System:                                                                  │
+│  • v2/QUICKSTART.md              V2 quick start                              │
+│  • v2/OPERATIONS_MANUAL.md       V2 operations manual                        │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ TROUBLESHOOTING ───────────────────────────────────────────────────────────┐
+│                                                                              │
+│  Database locked:                                                            │
+│  $ lsof v3/database/trading.db                                              │
+│  $ kill -9 <PID>                                                             │
+│                                                                              │
+│  Model loading error:                                                        │
+│  $ ls -lh v3/models/                                                         │
+│  $ cp v2/wheel_binary_classifier_v2.pkl v3/models/xgboost_binary.pkl         │
+│                                                                              │
+│  Cron jobs not running:                                                      │
+│  $ grep CRON /var/log/syslog                                                 │
+│  $ cd /home/bigballs/project/bot && python3 v3/src/scheduler.py --data-update│
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                         READY TO TRADE! 🚀                                   ║
+╚══════════════════════════════════════════════════════════════════════════════╝

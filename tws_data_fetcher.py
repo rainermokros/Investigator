@@ -708,8 +708,8 @@ class TWSDataFetcher:
 
 
 if __name__ == '__main__':
-    db_path = "/home/bigballs/project/bot/db/ib_ulty.db"
-    tws_port = 7496
+    db_path = "/home/bigballs/project/bot/db/sentiment_data.db"
+    tws_port = 4002
 
     fetcher = TWSDataFetcher(db_path, tws_port)
     fetcher.run()

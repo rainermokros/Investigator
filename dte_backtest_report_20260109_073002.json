@@ -1,0 +1,1407 @@
+{
+  "generated_at": "2026-01-09 07:30:02",
+  "best_dte": 21,
+  "worst_dte": 5,
+  "results_by_dte": {
+    "5": {
+      "dte": 5,
+      "total_trades": 9,
+      "wins": 9,
+      "losses": 0,
+      "win_rate": 100.0,
+      "total_profit_pct": 2.220446049250313e-16,
+      "avg_profit_pct": 2.4671622769447922e-17,
+      "trades": [
+        {
+          "dte": 5,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.75,
+          "entry_price": 620.47,
+          "exit_price": 641.6050766727641,
+          "price_change_pct": 0.03406301138292594,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 595.65,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.15,
+            "direction": "OTM (below current)",
+            "breakeven": 589.69,
+            "distance_from_price": 24.82,
+            "dte": 5,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 5,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.85,
+          "entry_price": 620.47,
+          "exit_price": 633.1599897463535,
+          "price_change_pct": 0.020452221294105257,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 604.96,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.22,
+            "direction": "OTM (below current)",
+            "breakeven": 598.91,
+            "distance_from_price": 15.51,
+            "dte": 5,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 5,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.95,
+          "entry_price": 620.47,
+          "exit_price": 609.1747668911299,
+          "price_change_pct": -0.01820431787011474,
+          "profit_pct": -1.5,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 609.3,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.26,
+            "direction": "OTM (below current)",
+            "breakeven": 603.21,
+            "distance_from_price": 11.17,
+            "dte": 5,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 5,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.45,
+          "entry_price": 620.47,
+          "exit_price": 612.761074710674,
+          "price_change_pct": -0.01242433202141276,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 5,
+            "short_call_delta": 0.15,
+            "short_put_delta": 0.15,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 5,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.5,
+          "entry_price": 620.47,
+          "exit_price": 632.62733144091,
+          "price_change_pct": 0.019593745774831913,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 642.19,
+            "short_put": 598.75,
+            "long_call_wing": 651.82,
+            "long_put_wing": 589.77,
+            "otm_percentage": 0.035,
+            "wing_width": 0.015,
+            "expected_range": [
+              589.77,
+              651.82
+            ],
+            "range_width": 62.05,
+            "total_width_pct": 0.1,
+            "dte": 5,
+            "short_call_delta": 0.17,
+            "short_put_delta": 0.17,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 5,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.55,
+          "entry_price": 620.47,
+          "exit_price": 632.5361075737386,
+          "price_change_pct": 0.01944672195873866,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 5,
+            "short_call_delta": 0.15,
+            "short_put_delta": 0.15,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 5,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.05,
+          "entry_price": 620.47,
+          "exit_price": 632.1700097028782,
+          "price_change_pct": 0.018856688805064255,
+          "profit_pct": -1.5,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 631.64,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.26,
+            "direction": "OTM (above current)",
+            "breakeven": 637.95,
+            "distance_from_price": 11.17,
+            "dte": 5,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 5,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.15,
+          "entry_price": 620.47,
+          "exit_price": 623.0251412319124,
+          "price_change_pct": 0.004118073769742824,
+          "profit_pct": -1.5,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 635.98,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.22,
+            "direction": "OTM (above current)",
+            "breakeven": 642.34,
+            "distance_from_price": 15.51,
+            "dte": 5,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 5,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.25,
+          "entry_price": 620.47,
+          "exit_price": 609.2618317296365,
+          "price_change_pct": -0.018063997083442484,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 645.29,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.15,
+            "direction": "OTM (above current)",
+            "breakeven": 651.74,
+            "distance_from_price": 24.82,
+            "dte": 5,
+            "strategy": "SELL_CALL"
+          }
+        }
+      ]
+    },
+    "10": {
+      "dte": 10,
+      "total_trades": 9,
+      "wins": 9,
+      "losses": 0,
+      "win_rate": 100.0,
+      "total_profit_pct": 2.3,
+      "avg_profit_pct": 0.25555555555555554,
+      "trades": [
+        {
+          "dte": 10,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.75,
+          "entry_price": 620.47,
+          "exit_price": 649.7385121920493,
+          "price_change_pct": 0.0471715186746325,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 595.65,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.16,
+            "direction": "OTM (below current)",
+            "breakeven": 589.69,
+            "distance_from_price": 24.82,
+            "dte": 10,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 10,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.85,
+          "entry_price": 620.47,
+          "exit_price": 634.5900340296569,
+          "price_change_pct": 0.022756997162887545,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 604.96,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.23,
+            "direction": "OTM (below current)",
+            "breakeven": 598.91,
+            "distance_from_price": 15.51,
+            "dte": 10,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 10,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.95,
+          "entry_price": 620.47,
+          "exit_price": 610.6018763753748,
+          "price_change_pct": -0.015904271962585204,
+          "profit_pct": -1.5,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 609.3,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.27,
+            "direction": "OTM (below current)",
+            "breakeven": 603.21,
+            "distance_from_price": 11.17,
+            "dte": 10,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 10,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.45,
+          "entry_price": 620.47,
+          "exit_price": 617.4142866646375,
+          "price_change_pct": -0.004924836551908227,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 10,
+            "short_call_delta": 0.16,
+            "short_put_delta": 0.16,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 10,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.5,
+          "entry_price": 620.47,
+          "exit_price": 621.533347142223,
+          "price_change_pct": 0.0017137768824003379,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 642.19,
+            "short_put": 598.75,
+            "long_call_wing": 651.82,
+            "long_put_wing": 589.77,
+            "otm_percentage": 0.035,
+            "wing_width": 0.015,
+            "expected_range": [
+              589.77,
+              651.82
+            ],
+            "range_width": 62.05,
+            "total_width_pct": 0.1,
+            "dte": 10,
+            "short_call_delta": 0.18,
+            "short_put_delta": 0.18,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 10,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.55,
+          "entry_price": 620.47,
+          "exit_price": 629.902640910017,
+          "price_change_pct": 0.01520241254213253,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 10,
+            "short_call_delta": 0.16,
+            "short_put_delta": 0.16,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 10,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.05,
+          "entry_price": 620.47,
+          "exit_price": 609.7950350340582,
+          "price_change_pct": -0.017204643199416336,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 631.64,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.27,
+            "direction": "OTM (above current)",
+            "breakeven": 637.95,
+            "distance_from_price": 11.17,
+            "dte": 10,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 10,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.15,
+          "entry_price": 620.47,
+          "exit_price": 597.2469506598352,
+          "price_change_pct": -0.037428158235152116,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 635.98,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.23,
+            "direction": "OTM (above current)",
+            "breakeven": 642.34,
+            "distance_from_price": 15.51,
+            "dte": 10,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 10,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.25,
+          "entry_price": 620.47,
+          "exit_price": 632.1375725640727,
+          "price_change_pct": 0.01880441046959991,
+          "profit_pct": -1.5,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 645.29,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.16,
+            "direction": "OTM (above current)",
+            "breakeven": 651.74,
+            "distance_from_price": 24.82,
+            "dte": 10,
+            "strategy": "SELL_CALL"
+          }
+        }
+      ]
+    },
+    "21": {
+      "dte": 21,
+      "total_trades": 9,
+      "wins": 9,
+      "losses": 0,
+      "win_rate": 100.0,
+      "total_profit_pct": 6.9,
+      "avg_profit_pct": 0.7666666666666667,
+      "trades": [
+        {
+          "dte": 21,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.75,
+          "entry_price": 620.47,
+          "exit_price": 631.2909437984615,
+          "price_change_pct": 0.01743991457840264,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 595.65,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.17,
+            "direction": "OTM (below current)",
+            "breakeven": 589.69,
+            "distance_from_price": 24.82,
+            "dte": 21,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 21,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.85,
+          "entry_price": 620.47,
+          "exit_price": 642.4703378276157,
+          "price_change_pct": 0.0354575367505531,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 604.96,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.25,
+            "direction": "OTM (below current)",
+            "breakeven": 598.91,
+            "distance_from_price": 15.51,
+            "dte": 21,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 21,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.95,
+          "entry_price": 620.47,
+          "exit_price": 639.3454368920694,
+          "price_change_pct": 0.030421191825663427,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 609.3,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.28,
+            "direction": "OTM (below current)",
+            "breakeven": 603.21,
+            "distance_from_price": 11.17,
+            "dte": 21,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 21,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.45,
+          "entry_price": 620.47,
+          "exit_price": 622.3690202603951,
+          "price_change_pct": 0.0030606157596581697,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 21,
+            "short_call_delta": 0.17,
+            "short_put_delta": 0.17,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 21,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.5,
+          "entry_price": 620.47,
+          "exit_price": 614.5869596882392,
+          "price_change_pct": -0.00948158704169557,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 642.19,
+            "short_put": 598.75,
+            "long_call_wing": 651.82,
+            "long_put_wing": 589.77,
+            "otm_percentage": 0.035,
+            "wing_width": 0.015,
+            "expected_range": [
+              589.77,
+              651.82
+            ],
+            "range_width": 62.05,
+            "total_width_pct": 0.1,
+            "dte": 21,
+            "short_call_delta": 0.2,
+            "short_put_delta": 0.2,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 21,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.55,
+          "entry_price": 620.47,
+          "exit_price": 631.0980052598072,
+          "price_change_pct": 0.017128959111330437,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 21,
+            "short_call_delta": 0.17,
+            "short_put_delta": 0.17,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 21,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.05,
+          "entry_price": 620.47,
+          "exit_price": 595.8076051049475,
+          "price_change_pct": -0.03974792479096903,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 631.64,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.28,
+            "direction": "OTM (above current)",
+            "breakeven": 637.95,
+            "distance_from_price": 11.17,
+            "dte": 21,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 21,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.15,
+          "entry_price": 620.47,
+          "exit_price": 596.1244183732886,
+          "price_change_pct": -0.03923732271779693,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 635.98,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.25,
+            "direction": "OTM (above current)",
+            "breakeven": 642.34,
+            "distance_from_price": 15.51,
+            "dte": 21,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 21,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.25,
+          "entry_price": 620.47,
+          "exit_price": 597.53216694913,
+          "price_change_pct": -0.03696848042753081,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 645.29,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.17,
+            "direction": "OTM (above current)",
+            "breakeven": 651.74,
+            "distance_from_price": 24.82,
+            "dte": 21,
+            "strategy": "SELL_CALL"
+          }
+        }
+      ]
+    },
+    "30": {
+      "dte": 30,
+      "total_trades": 9,
+      "wins": 9,
+      "losses": 0,
+      "win_rate": 100.0,
+      "total_profit_pct": 2.3,
+      "avg_profit_pct": 0.25555555555555554,
+      "trades": [
+        {
+          "dte": 30,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.75,
+          "entry_price": 620.47,
+          "exit_price": 630.000920216414,
+          "price_change_pct": 0.01536080747886918,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 595.65,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.19,
+            "direction": "OTM (below current)",
+            "breakeven": 589.69,
+            "distance_from_price": 24.82,
+            "dte": 30,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 30,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.85,
+          "entry_price": 620.47,
+          "exit_price": 651.3921616766485,
+          "price_change_pct": 0.04983667490232959,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 604.96,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.26,
+            "direction": "OTM (below current)",
+            "breakeven": 598.91,
+            "distance_from_price": 15.51,
+            "dte": 30,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 30,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.95,
+          "entry_price": 620.47,
+          "exit_price": 608.432111490954,
+          "price_change_pct": -0.019401241815149916,
+          "profit_pct": -1.5,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 609.3,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.3,
+            "direction": "OTM (below current)",
+            "breakeven": 603.21,
+            "distance_from_price": 11.17,
+            "dte": 30,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 30,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.45,
+          "entry_price": 620.47,
+          "exit_price": 619.484273053639,
+          "price_change_pct": -0.0015886778512435237,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 30,
+            "short_call_delta": 0.19,
+            "short_put_delta": 0.19,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 30,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.5,
+          "entry_price": 620.47,
+          "exit_price": 614.0651097472313,
+          "price_change_pct": -0.01032264292031641,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 642.19,
+            "short_put": 598.75,
+            "long_call_wing": 651.82,
+            "long_put_wing": 589.77,
+            "otm_percentage": 0.035,
+            "wing_width": 0.015,
+            "expected_range": [
+              589.77,
+              651.82
+            ],
+            "range_width": 62.05,
+            "total_width_pct": 0.1,
+            "dte": 30,
+            "short_call_delta": 0.21,
+            "short_put_delta": 0.21,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 30,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.55,
+          "entry_price": 620.47,
+          "exit_price": 626.1777167906629,
+          "price_change_pct": 0.00919902137196457,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 30,
+            "short_call_delta": 0.19,
+            "short_put_delta": 0.19,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 30,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.05,
+          "entry_price": 620.47,
+          "exit_price": 599.0741997088109,
+          "price_change_pct": -0.03448321480682253,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 631.64,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.3,
+            "direction": "OTM (above current)",
+            "breakeven": 637.95,
+            "distance_from_price": 11.17,
+            "dte": 30,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 30,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.15,
+          "entry_price": 620.47,
+          "exit_price": 594.1672396253755,
+          "price_change_pct": -0.04239167143395255,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 635.98,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.26,
+            "direction": "OTM (above current)",
+            "breakeven": 642.34,
+            "distance_from_price": 15.51,
+            "dte": 30,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 30,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.25,
+          "entry_price": 620.47,
+          "exit_price": 622.384990870858,
+          "price_change_pct": 0.0030863552965622694,
+          "profit_pct": -1.5,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 645.29,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.19,
+            "direction": "OTM (above current)",
+            "breakeven": 651.74,
+            "distance_from_price": 24.82,
+            "dte": 30,
+            "strategy": "SELL_CALL"
+          }
+        }
+      ]
+    },
+    "45": {
+      "dte": 45,
+      "total_trades": 9,
+      "wins": 9,
+      "losses": 0,
+      "win_rate": 100.0,
+      "total_profit_pct": 4.6,
+      "avg_profit_pct": 0.5111111111111111,
+      "trades": [
+        {
+          "dte": 45,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.75,
+          "entry_price": 620.47,
+          "exit_price": 649.7604079791532,
+          "price_change_pct": 0.047206807708919364,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 595.65,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.21,
+            "direction": "OTM (below current)",
+            "breakeven": 589.69,
+            "distance_from_price": 24.82,
+            "dte": 45,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 45,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.85,
+          "entry_price": 620.47,
+          "exit_price": 609.0870260127575,
+          "price_change_pct": -0.018345728217709974,
+          "profit_pct": -1.5,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 604.96,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.28,
+            "direction": "OTM (below current)",
+            "breakeven": 598.91,
+            "distance_from_price": 15.51,
+            "dte": 45,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 45,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.95,
+          "entry_price": 620.47,
+          "exit_price": 641.8093530010038,
+          "price_change_pct": 0.0343922397553529,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 609.3,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.32,
+            "direction": "OTM (below current)",
+            "breakeven": 603.21,
+            "distance_from_price": 11.17,
+            "dte": 45,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 45,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.45,
+          "entry_price": 620.47,
+          "exit_price": 622.9661453895482,
+          "price_change_pct": 0.004022991263958181,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 45,
+            "short_call_delta": 0.21,
+            "short_put_delta": 0.21,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 45,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.5,
+          "entry_price": 620.47,
+          "exit_price": 619.7192975892301,
+          "price_change_pct": -0.001209893162876397,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 642.19,
+            "short_put": 598.75,
+            "long_call_wing": 651.82,
+            "long_put_wing": 589.77,
+            "otm_percentage": 0.035,
+            "wing_width": 0.015,
+            "expected_range": [
+              589.77,
+              651.82
+            ],
+            "range_width": 62.05,
+            "total_width_pct": 0.1,
+            "dte": 45,
+            "short_call_delta": 0.23,
+            "short_put_delta": 0.23,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 45,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.55,
+          "entry_price": 620.47,
+          "exit_price": 620.935896444918,
+          "price_change_pct": 0.0007508766659434245,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 45,
+            "short_call_delta": 0.21,
+            "short_put_delta": 0.21,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 45,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.05,
+          "entry_price": 620.47,
+          "exit_price": 613.2835980289567,
+          "price_change_pct": -0.011582190873117675,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 631.64,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.32,
+            "direction": "OTM (above current)",
+            "breakeven": 637.95,
+            "distance_from_price": 11.17,
+            "dte": 45,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 45,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.15,
+          "entry_price": 620.47,
+          "exit_price": 592.9087010022411,
+          "price_change_pct": -0.04442003480870786,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 635.98,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.28,
+            "direction": "OTM (above current)",
+            "breakeven": 642.34,
+            "distance_from_price": 15.51,
+            "dte": 45,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 45,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.25,
+          "entry_price": 620.47,
+          "exit_price": 610.7002863226603,
+          "price_change_pct": -0.01574566647434964,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 645.29,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.21,
+            "direction": "OTM (above current)",
+            "breakeven": 651.74,
+            "distance_from_price": 24.82,
+            "dte": 45,
+            "strategy": "SELL_CALL"
+          }
+        }
+      ]
+    },
+    "60": {
+      "dte": 60,
+      "total_trades": 9,
+      "wins": 9,
+      "losses": 0,
+      "win_rate": 100.0,
+      "total_profit_pct": 4.6,
+      "avg_profit_pct": 0.5111111111111111,
+      "trades": [
+        {
+          "dte": 60,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.75,
+          "entry_price": 620.47,
+          "exit_price": 627.5337327157371,
+          "price_change_pct": 0.011384487107736145,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 595.65,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.23,
+            "direction": "OTM (below current)",
+            "breakeven": 589.69,
+            "distance_from_price": 24.82,
+            "dte": 60,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 60,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.85,
+          "entry_price": 620.47,
+          "exit_price": 610.8064970579994,
+          "price_change_pct": -0.015574488600577956,
+          "profit_pct": -1.5,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 604.96,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.3,
+            "direction": "OTM (below current)",
+            "breakeven": 598.91,
+            "distance_from_price": 15.51,
+            "dte": 60,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 60,
+          "action": "SELL_PUT",
+          "zone": "STRONG_UP",
+          "prob_up": 0.95,
+          "entry_price": 620.47,
+          "exit_price": 631.7720583880875,
+          "price_change_pct": 0.018215318046138438,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 609.3,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.34,
+            "direction": "OTM (below current)",
+            "breakeven": 603.21,
+            "distance_from_price": 11.17,
+            "dte": 60,
+            "strategy": "SELL_PUT"
+          }
+        },
+        {
+          "dte": 60,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.45,
+          "entry_price": 620.47,
+          "exit_price": 611.8316284932492,
+          "price_change_pct": -0.013922303264864998,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 60,
+            "short_call_delta": 0.23,
+            "short_put_delta": 0.23,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 60,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.5,
+          "entry_price": 620.47,
+          "exit_price": 616.0329853803981,
+          "price_change_pct": -0.0071510542324397346,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 642.19,
+            "short_put": 598.75,
+            "long_call_wing": 651.82,
+            "long_put_wing": 589.77,
+            "otm_percentage": 0.035,
+            "wing_width": 0.015,
+            "expected_range": [
+              589.77,
+              651.82
+            ],
+            "range_width": 62.05,
+            "total_width_pct": 0.1,
+            "dte": 60,
+            "short_call_delta": 0.25,
+            "short_put_delta": 0.25,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 60,
+          "action": "IRON_CONDOR",
+          "zone": "SIDEWAYS",
+          "prob_up": 0.55,
+          "entry_price": 620.47,
+          "exit_price": 616.2433820887268,
+          "price_change_pct": -0.006811961756850857,
+          "profit_pct": 0.7,
+          "result": "WIN",
+          "strikes": {
+            "short_call": 645.29,
+            "short_put": 595.65,
+            "long_call_wing": 654.97,
+            "long_put_wing": 586.72,
+            "otm_percentage": 0.04,
+            "wing_width": 0.015,
+            "expected_range": [
+              586.72,
+              654.97
+            ],
+            "range_width": 68.25,
+            "total_width_pct": 0.11,
+            "dte": 60,
+            "short_call_delta": 0.23,
+            "short_put_delta": 0.23,
+            "strategy": "IRON_CONDOR"
+          }
+        },
+        {
+          "dte": 60,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.05,
+          "entry_price": 620.47,
+          "exit_price": 604.6793810847832,
+          "price_change_pct": -0.025449447862453917,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 631.64,
+            "otm_percentage": 0.018,
+            "expected_delta": 0.34,
+            "direction": "OTM (above current)",
+            "breakeven": 637.95,
+            "distance_from_price": 11.17,
+            "dte": 60,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 60,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.15,
+          "entry_price": 620.47,
+          "exit_price": 600.8948805041406,
+          "price_change_pct": -0.03154885731116644,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 635.98,
+            "otm_percentage": 0.025,
+            "expected_delta": 0.3,
+            "direction": "OTM (above current)",
+            "breakeven": 642.34,
+            "distance_from_price": 15.51,
+            "dte": 60,
+            "strategy": "SELL_CALL"
+          }
+        },
+        {
+          "dte": 60,
+          "action": "SELL_CALL",
+          "zone": "STRONG_DOWN",
+          "prob_up": 0.25,
+          "entry_price": 620.47,
+          "exit_price": 606.7726876911302,
+          "price_change_pct": -0.022075704399680676,
+          "profit_pct": 0.8,
+          "result": "WIN",
+          "strikes": {
+            "strike_price": 645.29,
+            "otm_percentage": 0.04,
+            "expected_delta": 0.23,
+            "direction": "OTM (above current)",
+            "breakeven": 651.74,
+            "distance_from_price": 24.82,
+            "dte": 60,
+            "strategy": "SELL_CALL"
+          }
+        }
+      ]
+    }
+  },
+  "comparison_table": [
+    {
+      "DTE": 5,
+      "Win Rate": "100.0%",
+      "Avg P/L": "0.00%",
+      "Total P/L": "0.0%",
+      "Wins": 9,
+      "Losses": 0,
+      "Sharpe Ratio": "0.00"
+    },
+    {
+      "DTE": 10,
+      "Win Rate": "100.0%",
+      "Avg P/L": "0.26%",
+      "Total P/L": "2.3%",
+      "Wins": 9,
+      "Losses": 0,
+      "Sharpe Ratio": "0.27"
+    },
+    {
+      "DTE": 21,
+      "Win Rate": "100.0%",
+      "Avg P/L": "0.77%",
+      "Total P/L": "6.9%",
+      "Wins": 9,
+      "Losses": 0,
+      "Sharpe Ratio": "16.26"
+    },
+    {
+      "DTE": 30,
+      "Win Rate": "100.0%",
+      "Avg P/L": "0.26%",
+      "Total P/L": "2.3%",
+      "Wins": 9,
+      "Losses": 0,
+      "Sharpe Ratio": "0.27"
+    },
+    {
+      "DTE": 45,
+      "Win Rate": "100.0%",
+      "Avg P/L": "0.51%",
+      "Total P/L": "4.6%",
+      "Wins": 9,
+      "Losses": 0,
+      "Sharpe Ratio": "0.72"
+    },
+    {
+      "DTE": 60,
+      "Win Rate": "100.0%",
+      "Avg P/L": "0.51%",
+      "Total P/L": "4.6%",
+      "Wins": 9,
+      "Losses": 0,
+      "Sharpe Ratio": "0.72"
+    }
+  ]
+}

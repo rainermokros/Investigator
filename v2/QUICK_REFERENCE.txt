@@ -1,0 +1,156 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                 V2 PAPER TRADING SYSTEM - QUICK REFERENCE                      ║
+║                                                                            ║
+║  Print this page and keep it next to your computer!                       ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│  MONDAY MORNING (Before Market Open)                                     │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  1. Start IB Gateway (Paper Trading mode)
+
+  2. Update database with current market data:
+     $ python pipeline.py --update-db
+
+     Expected: ✓ Database updated ✓ Features generated
+
+  3. Test connection:
+     $ python3 v2/test_ib_connection.py
+
+     Expected: ✅ Connected! ✅ Account: DU7017947 ✅ QQQ: $622.21
+
+  4. Execute 5 paper trades:
+     $ python3 v2/monday_multi_dte.py
+
+     Expected: Opens 5 trades with DTE 60, 45, 30, 15, 5
+
+  5. Verify logged:
+     $ cat v2/paper_trades/trading_log.txt | tail -10
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│  TUESDAY - THURSDAY (9:00 AM)                                          │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  Monitor all positions:
+  $ python3 v2/daily_monitor_multi_dte.py
+
+  Look for:
+    ✓ Price moving in expected direction
+    ⚠️  Positions approaching breakeven
+    🔔  Positions expiring this week
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│  FRIDAY (Before Market Close)                                            │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  Close expiring positions:
+  $ python3 v2/daily_monitor_multi_dte.py --close
+
+  Steps:
+    1. Select position to close (by number)
+    2. Review estimated result (WIN/LOSS, P/L)
+    3. Accept or adjust
+    4. Position closed automatically
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│  MONTHLY (1st of Month)                                                  │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  Full analysis:
+  $ python3 v2/analyze_paper_trades.py
+
+  Check:
+    • Overall win rate
+    • Performance by zone
+    • Performance by DTE ← This tells you which DTE is best!
+    • Progress toward 50 trade goal
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│  ANYTIME - Check Status                                                   │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  $ python3 v2/daily_monitor_multi_dte.py --summary
+
+  Shows:
+    • Total trades (open + closed)
+    • Overall win rate
+    • DTE performance table
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║  TROUBLESHOOTING                                                           ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║                                                                            ║
+║  IB Gateway won't connect:                                               ║
+║  → Open IB Gateway → Configure → API → Settings                          ║
+║  → Check "Socket Port" = 4002                                           ║
+║  → Check "ActiveX/Socket Clients"                                       ║
+║  → Click "OK" and "Apply"                                               ║
+║                                                                            ║
+║  Database update fails:                                                  ║
+║  → Make sure IB Gateway is running first                                 ║
+║  → Run: python3 v2/test_ib_connection.py (to verify)                     ║
+║  → If it fails, you can skip with: python pipeline.py --skip-fetch      ║
+║  → (Not recommended - use stale data only for testing)                   ║
+║                                                                            ║
+║  Model not found:                                                        ║
+║  → Run: python3 v2/train_xgboost_binary.py                             ║
+║                                                                            ║
+║  Zone is NO_TRADE:                                                        ║
+║  → This is normal! Model has low confidence                              ║
+║  → Wait for next week with clearer signal                                ║
+║                                                                            ║
+║  Need help:                                                               ║
+║  → Read: v2/OPERATIONS_MANUAL.md (complete guide)                        ║
+║  → Read: v2/TROUBLESHOOTING.md (detailed problems)                       ║
+║                                                                            ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│  TIMELINE                                                                  │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  Week 1:   Open 5 trades
+  Week 4:   ~20 trades total, ~10 closed
+  Month 3:  ~60 trades total, ~40 closed  ← Patterns emerging!
+  Month 6:  ~120 trades total, ~50+ closed per DTE ← PRODUCTION DECISION!
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│  PRODUCTION CHECKLIST (After 50+ trades)                                │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  $ python3 v2/analyze_paper_trades.py --production
+
+  Score ≥ 80: ✅ READY FOR PRODUCTION!
+  Score 60-79: ⚠️  IMPROVE NEEDED
+  Score < 60:  ❌ NOT READY
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║  KEY FILES                                                                 ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║                                                                            ║
+║  pipeline.py                      ← Update database (Monday!)           ║
+║  v2/monday_multi_dte.py           ← Open 5 trades (Monday)                ║
+║  v2/daily_monitor_multi_dte.py     ← Monitor/Close (Tue-Fri)              ║
+║  v2/analyze_paper_trades.py       ← Analysis (Monthly)                  ║
+║  v2/test_ib_connection.py          ← Test IB connection                 ║
+║                                                                            ║
+║  v2/paper_trades/trades.json      ← All trade data                      ║
+║  v2/paper_trades/trading_log.txt  ← Human-readable log                  ║
+║                                                                            ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│  REMINDER                                                                  │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  • PAPER TRADING = $0 real money risk                                    │
+  • Take your time - there's no rush                                       │
+  • Follow the manual for best results                                    │
+  • Ask questions if unsure                                               │
+
+  ──────────────────────────────────────────────────────────────────────  │
+
+  Created: 2025-01-09
+  Version: V2 Multi-DTE Paper Trading System
+  Status: Ready to use! 🚀

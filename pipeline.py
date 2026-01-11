@@ -8,11 +8,12 @@ This script orchestrates the following steps:
 3. Generates pca_features_all_targets.parquet using PCA transformation
 
 Usage:
-    python pipeline.py [--update-db] [--skip-fetch]
+    python pipeline.py [--update-db] [--skip-fetch] [--full]
 
 Options:
     --update-db      Fetch new data from TWS before generating features
     --skip-fetch     Skip data fetching, only regenerate features from existing data
+    --full           Generate complete dataset (default: only newest 100 rows for quick prediction)
 """
 
 import argparse
@@ -22,13 +23,14 @@ import subprocess
 from datetime import datetime
 
 
-def run_script(script_path: str, description: str) -> bool:
+def run_script(script_path: str, description: str, full_mode: bool = False) -> bool:
     """
     Run a Python script and report success/failure.
 
     Args:
         script_path: Path to the Python script to run
         description: Description of what the script does
+        full_mode: Whether to generate full dataset or quick mode (100 rows)
 
     Returns:
         True if successful, False otherwise
@@ -37,11 +39,18 @@ def run_script(script_path: str, description: str) -> bool:
     print(f"{description}")
     print(f"{'='*60}")
     print(f"Running: {script_path}")
+    if full_mode:
+        print(f"Mode: FULL (complete dataset)")
+    else:
+        print(f"Mode: QUICK (newest 100 rows only)")
     print(f"Started at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
 
     try:
+        cmd = [sys.executable, script_path]
+        if full_mode:
+            cmd.append('--full')
         result = subprocess.run(
-            [sys.executable, script_path],
+            cmd,
             check=True,
             capture_output=False,
             text=True
@@ -106,6 +115,11 @@ def main():
         action='store_true',
         help='Skip data fetching, only regenerate features from existing data'
     )
+    parser.add_argument(
+        '--full',
+        action='store_true',
+        help='Generate complete dataset (default: quick mode with newest 100 rows)'
+    )
 
     args = parser.parse_args()
 
@@ -150,7 +164,8 @@ def main():
     # Step 2: Generate final features
     success = run_script(
         SCRIPTS['generate_features'],
-        "STEP 2: Generating final_features_all_targets.parquet"
+        "STEP 2: Generating final_features_all_targets.parquet",
+        full_mode=args.full
     )
 
     if not success:
@@ -165,7 +180,8 @@ def main():
     # Step 3: Generate PCA features
     success = run_script(
         SCRIPTS['generate_pca'],
-        "STEP 3: Generating pca_features_all_targets.parquet"
+        "STEP 3: Generating pca_features_all_targets.parquet",
+        full_mode=args.full
     )
 
     if not success:

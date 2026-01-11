@@ -1,10 +1,21 @@
 
 import pandas as pd
+import argparse
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 from sklearn.impute import SimpleImputer
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(
+        description='Generate PCA features from final_features_all_targets.parquet'
+    )
+    parser.add_argument(
+        '--full',
+        action='store_true',
+        help='Generate complete dataset (default: quick mode with newest 100 rows)'
+    )
+    args = parser.parse_args()
+
     # --- 1. Load Data ---
     print("Loading data...")
     try:
