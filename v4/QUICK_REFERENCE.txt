@@ -1,0 +1,188 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║              V4 TRADING BOT - TOMORROW MORNING (SPY, QQQ, IWM)               ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌─ STEP 1: DATA REFRESH (8:30 AM ET) ─────────────────────────────────────────┐
+│                                                                              │
+│  Refresh market data and run model predictions                               │
+│                                                                              │
+│  1. Refresh historical data for SPY, QQQ, IWM                                │
+│     $ cd /home/bigballs/project/bot                                         │
+│     $ python3 v4/scripts/refresh_market_data.py                            │
+│                                                                              │
+│     Expected: "✓ All symbols refreshed successfully"                        │
+│                                                                              │
+│  2. Run binary prediction models                                             │
+│     $ python3 v4/scripts/run_model_predictions.py                          │
+│                                                                              │
+│     Expected: Trading signals with zones and actions                        │
+│                                                                              │
+│  This updates:                                                               │
+│  • Latest OHLCV data from yfinance                                          │
+│  • Technical features (MA, RSI, BB, etc.)                                   │
+│  • Model predictions for all 3 ETFs                                        │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ STEP 2: PRE-MARKET CHECK (9:30 AM ET) ────────────────────────────────────┐
+│                                                                              │
+│  1. Start IB Gateway (Paper Trading)                                        │
+│     ✓ Port: 4002                                                            │
+│     ✓ API: Enabled                                                          │
+│                                                                              │
+│  2. Verify Connection                                                       │
+│     $ python3 v4/scripts/test_ib_integration.py                             │
+│                                                                              │
+│     Expected: "✓ ALL TESTS PASSED"                                          │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ STEP 3: CHECK SIGNALS (9:45 AM ET) ────────────────────────────────────────┐
+│                                                                              │
+│  Dry Run (No Trades) - All Three ETFs                                        │
+│  $ python3 v4/run_trading_bot.py --symbol all --dry-run --verbose          │
+│                                                                              │
+│  Or check specific ETF:                                                      │
+│  $ python3 v4/run_trading_bot.py --symbol QQQ --dry-run --verbose          │
+│                                                                              │
+│  This will show you:                                                         │
+│  • Current prices (SPY, QQQ, IWM)                                            │
+│  • Your positions                                                            │
+│  • Generated signals for each ETF                                           │
+│  • What WOULD be traded                                                      │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ STEP 4: EXECUTE TRADES (If signals look good) ─────────────────────────────┐
+│                                                                              │
+│  Live Trading (Paper Account) - All ETFs                                     │
+│  $ python3 v4/run_trading_bot.py --symbol all --verbose                    │
+│                                                                              │
+│  Or trade specific ETF:                                                      │
+│  $ python3 v4/run_trading_bot.py --symbol QQQ --verbose                    │
+│                                                                              │
+│  ⚠️  ONLY run during market hours (9:30 AM - 4:00 PM ET)                    │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ STRATEGIES ───────────────────────────────────────────────────────────────┐
+│                                                                              │
+│  Wheel (Default):     --strategy wheel                                      │
+│  • Cash-secured puts                                                       │
+│  • Target delta: -0.30                                                      │
+│  • DTE: 30-45 days                                                          │
+│                                                                              │
+│  Binary Prediction:   --strategy binary                                     │
+│  • XGBoost model-based                                                      │
+│  • Zones: SELL_PUT (≥70%), SELL_CALL (≤30%), IRON_CONDOR (40-60%)          │
+│                                                                              │
+│  Cluster:           --strategy cluster                                      │
+│  • Regime-based                                                             │
+│  • Historical cluster probability                                          │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ COMMAND REFERENCE ────────────────────────────────────────────────────────┐
+│                                                                              │
+│  Data Refresh (8:30 AM):                                                     │
+│    $ python3 v4/scripts/refresh_market_data.py                              │
+│    $ python3 v4/scripts/run_model_predictions.py                           │
+│                                                                              │
+│  Test Connection (9:30 AM):                                                  │
+│    $ python3 v4/scripts/test_ib_integration.py                               │
+│                                                                              │
+│  Check Signals (9:45 AM):                                                    │
+│    $ python3 v4/run_trading_bot.py --symbol all --dry-run --verbose          │
+│                                                                              │
+│  Execute Trades (9:50 AM):                                                   │
+│    $ python3 v4/run_trading_bot.py --symbol all --verbose                    │
+│                                                                              │
+│  Trade single symbol:                                                        │
+│    $ python3 v4/run_trading_bot.py --symbol QQQ                              │
+│    $ python3 v4/run_trading_bot.py --symbol SPY                              │
+│    $ python3 v4/run_trading_bot.py --symbol IWM                              │
+│                                                                              │
+│  Run specific strategy:                                                      │
+│    $ python3 v4/run_trading_bot.py --strategy wheel                          │
+│    $ python3 v4/run_trading_bot.py --strategy binary                         │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ TROUBLESHOOTING ──────────────────────────────────────────────────────────┐
+│                                                                              │
+│  Problem: "Failed to connect to IB"                                         │
+│  Fix:    ✓ IB Gateway running?                                              │
+│          ✓ Port 4002?                                                       │
+│          ✓ API enabled in IB Gateway settings?                              │
+│                                                                              │
+│  Problem: "No market data"                                                  │
+│  Fix:    ✓ Market open? (9:30 AM - 4:00 PM ET)                              │
+│          ✓ Wait 1-2 min after connection                                    │
+│                                                                              │
+│  Problem: "No signals generated"                                            │
+│  Fix:    ✓ This is normal! Market conditions may not meet criteria         │
+│          ✓ Use --verbose to see why                                         │
+│                                                                              │
+│  Problem: "Module not found"                                                │
+│  Fix:    $ cd /home/bigballs/project/bot                                   │
+│          $ export PYTHONPATH=/home/bigballs/project/bot:$PYTHONPATH        │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ CONFIGURATION ────────────────────────────────────────────────────────────┐
+│                                                                              │
+│  Edit settings:                                                              │
+│    $ nano v4/.env                                                           │
+│                                                                              │
+│  Key settings:                                                               │
+│    IB_PORT=4002              # Paper trading port                           │
+│    MAX_POSITIONS=3           # Max concurrent positions                     │
+│    CAPITAL_PER_TRADE=1000    # Capital per trade                            │
+│    DTE_TARGET=45             # Days to expiration                           │
+│    MIN_PROBABILITY=0.7       # Min probability threshold                    │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ MONITORING ───────────────────────────────────────────────────────────────┐
+│                                                                              │
+│  View logs:                                                                   │
+│    $ tail -f v4/logs/trading_bot_$(date +%Y%m%d).log                        │
+│                                                                              │
+│  List all logs:                                                              │
+│    $ ls -lh v4/logs/                                                        │
+│                                                                              │
+│  Check positions in Python:                                                 │
+│    >>> from v4.execution.ib_connection import IBConnection                 │
+│    >>> from v4.config.loader import load_config                             │
+│    >>> config = load_config()                                               │
+│    >>> ib_conn = IBConnection(config)                                       │
+│    >>> await ib_conn.connect()                                              │
+│    >>> positions = ib_conn.ib.positions()                                   │
+│    >>> for pos in positions: print(pos.contract.symbol, pos.position)       │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ SAFETY FEATURES ──────────────────────────────────────────────────────────┐
+│                                                                              │
+│  ✓ Risk validation before every trade                                       │
+│  ✓ Position limits (max 3)                                                  │
+│  ✓ Capital limits ($1,000 per trade)                                       │
+│  ✓ Probability threshold (70% min)                                          │
+│  ✓ Greeks limits (delta, theta, vega)                                       │
+│  ✓ Dry run mode for testing                                                │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+┌─ IMPORTANT NOTES ──────────────────────────────────────────────────────────┐
+│                                                                              │
+│  • V4 is NOT the same as V3 - use v4/run_trading_bot.py                    │
+│  • Always run --dry-run first to check signals                              │
+│  • Only trade during market hours                                           │
+│  • Paper trading account only for now                                       │
+│  • All trades logged to v4/logs/                                            │
+│                                                                              │
+└──────────────────────────────────────────────────────────────────────────────┘
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                          GOOD LUCK! 🚀                                      ║
+╚══════════════════════════════════════════════════════════════════════════════╝

@@ -1,0 +1,79 @@
+{
+  "timestamp": "2025-12-04 12:00:00",
+  "signals": {
+    "SPY": {
+      "symbol": "SPY",
+      "timestamp": "2026-01-08 07:00:00",
+      "action": "ENTER",
+      "strategy": "Iron Condor",
+      "probability": 0.6838403940200806,
+      "confidence": "HIGH",
+      "regime": {
+        "Bull Calm": 0.5097816586494446,
+        "Bull Volatile": 0.14655441045761108,
+        "Bear Calm": 0.0,
+        "Bear Volatile": 0.0031766542233526707,
+        "Range Calm": 0.0,
+        "Range Volatile": 0.3404872417449951
+      },
+      "risk_management": {
+        "stop_loss_percent": 0.05,
+        "take_profit_percent": 0.08,
+        "trailing_stop": true,
+        "max_hold_days": 24
+      },
+      "warning": ""
+    },
+    "QQQ": {
+      "symbol": "QQQ",
+      "timestamp": "2025-12-04 12:00:00",
+      "action": "ENTER",
+      "strategy": "Iron Condor",
+      "probability": 0.3737199306488037,
+      "confidence": "MODERATE",
+      "regime": {
+        "Bull Calm": 0.0,
+        "Bull Volatile": 0.6694332361221313,
+        "Bear Calm": 0.0,
+        "Bear Volatile": 0.06792216747999191,
+        "Range Calm": 0.0,
+        "Range Volatile": 0.26264458894729614
+      },
+      "risk_management": {
+        "stop_loss_percent": 0.05,
+        "take_profit_percent": 0.08,
+        "trailing_stop": true,
+        "max_hold_days": 24
+      },
+      "warning": ""
+    },
+    "IWM": {
+      "symbol": "IWM",
+      "timestamp": "2025-12-04 12:00:00",
+      "action": "CONSIDER",
+      "strategy": "Iron Condor",
+      "probability": 0.30426251888275146,
+      "confidence": "LOW",
+      "regime": {
+        "Bull Calm": 0.0,
+        "Bull Volatile": 0.0056519717909395695,
+        "Bear Calm": 0.0,
+        "Bear Volatile": 0.00427686283364892,
+        "Range Calm": 0.0,
+        "Range Volatile": 0.990071177482605
+      },
+      "risk_management": {
+        "stop_loss_percent": 0.05,
+        "take_profit_percent": 0.08,
+        "trailing_stop": true,
+        "max_hold_days": 24
+      },
+      "warning": ""
+    }
+  },
+  "summary": {
+    "total_signals": 3,
+    "trade_signals": 3,
+    "mode": "PAPER_TRADING_PRACTICE"
+  }
+}

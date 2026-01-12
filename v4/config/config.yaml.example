@@ -1,0 +1,182 @@
+# ============================================================================
+# V4 Trading Bot Configuration Example
+# ============================================================================
+#
+# Copy this file to config.yaml and customize for your environment.
+#
+# Locations searched (in order):
+#   1. v4/config/config.yaml
+#   2. v4/config.yaml
+#   3. ~/.trading_bot/config.yaml
+#   4. /etc/trading_bot/config.yaml
+#
+# Environment variables can override values:
+#   TRADING_BOT_ENV - Environment (dev/prod/test)
+#   IB_GATEWAY_HOST - IB gateway host
+#   IB_GATEWAY_PORT - IB gateway port
+#   IB_CLIENT_ID - IB client ID
+#
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Environment
+# ----------------------------------------------------------------------------
+environment: development  # development, production, or testing
+
+# ----------------------------------------------------------------------------
+# IB Connection Configuration
+# ----------------------------------------------------------------------------
+ib:
+  host: 127.0.0.1
+  port: 4002  # 4002 for paper trading, 7497 for live trading
+  client_id: 1
+  connect_timeout: 30  # seconds
+  reconnect_delay: 5  # seconds
+  max_reconnect_attempts: 3
+
+# ----------------------------------------------------------------------------
+# Trading Configuration
+# ----------------------------------------------------------------------------
+trading:
+  account: DU3890167  # Paper trading account
+  capital_per_trade: 1000.0
+  max_positions: 3
+  max_daily_trades: 1
+  order_timeout: 300  # seconds (5 minutes)
+  update_timeout: 300  # seconds
+  snapshot_timeout: 30  # seconds
+  max_order_retries: 3
+  order_retry_delay: 5  # seconds
+
+# ----------------------------------------------------------------------------
+# Risk Management Configuration
+# ----------------------------------------------------------------------------
+risk:
+  # Take profit and stop loss
+  tp_percent: 85.0  # Take profit at 85% of max profit
+  sl_multiplier: 1.8  # Stop loss at 1.8x credit received
+  sl_delta: 0.25  # Stop loss if delta exceeds 0.25
+
+  # Portfolio Greeks limits
+  max_total_delta: 15.0
+  max_total_theta: 5.0
+  max_total_vega: 10.0
+
+  # Correlation limits
+  max_correlated_positions: 2
+  correlation_threshold: 0.7
+
+  # Assignment risk
+  assignment_warning_days: 5  # Warn on assignment within 5 days
+
+# ----------------------------------------------------------------------------
+# Strategy Configuration
+# ----------------------------------------------------------------------------
+strategy:
+  # DTE (Days to Expiration) targets
+  dte_target: 45
+  dte_min: 40
+  dte_max: 50
+  dte_exit: 21  # Exit when DTE <= 21
+
+  # Strike selection
+  delta_target: 0.30  # Target 30 delta for short puts
+  delta_tolerance: 0.05
+
+  # Probability threshold for trading
+  min_probability_threshold: 0.70  # Only trade if probability >= 70%
+
+# ----------------------------------------------------------------------------
+# Paper Trading Mode Configuration
+# ----------------------------------------------------------------------------
+paper_trading:
+  # Mode: learning (aggressive) or validation (strict)
+  mode: validation  # learning or validation
+
+  # Learning mode overrides (applied when mode: learning)
+  max_daily_trades: 3  # Increased from 1
+  min_probability_threshold: 0.35  # Decreased from 0.70
+  trade_weak_zones: true  # Trade WEAK_UP/WEAK_DOWN zones
+  force_correlation_tests: true  # Test correlation edge cases
+  allow_overloaded_positions: true  # Allow exceeding normal position limits
+  extended_dte_range: true  # Use 35-60 DTE range instead of 40-50
+
+# ----------------------------------------------------------------------------
+# Trading Schedule Configuration
+# ----------------------------------------------------------------------------
+schedule:
+  # Data update time
+  data_update_hour: 8
+  data_update_minute: 30
+
+  # Prediction time
+  prediction_hour: 8
+  prediction_minute: 35
+
+# ----------------------------------------------------------------------------
+# Database Configuration
+# ----------------------------------------------------------------------------
+database:
+  features_db: v4/data/features.db
+  trades_db: v4/data/trades.db
+  positions_db: v4/data/positions.db
+  backtest_db: v4/data/backtest.db
+
+# ----------------------------------------------------------------------------
+# Logging Configuration
+# ----------------------------------------------------------------------------
+logging:
+  level: INFO  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  log_dir: v4/logs
+  main_log: v4/logs/trading_bot.log
+  error_log: v4/logs/errors.log
+  trade_log: v4/logs/trades.log
+
+# ----------------------------------------------------------------------------
+# ML Models Configuration
+# ----------------------------------------------------------------------------
+models:
+  spy_model_path: v4/models/spy_binary_model.pkl
+  qqq_model_path: v4/models/qqq_binary_model.pkl
+  iwm_model_path: v4/models/iwm_binary_model.pkl
+  feature_metadata_path: v4/models/feature_metadata.json
+
+# ============================================================================
+# Configuration Notes
+# ============================================================================
+#
+# Paper Trading Modes:
+#
+# VALIDATION MODE (strict):
+#   - Similar to live trading
+#   - max_daily_trades: 1
+#   - min_probability_threshold: 0.70
+#   - Only trade STRONG_UP signals (>= 70% probability)
+#   - Normal risk limits enforced
+#   - Goal: Validate strategy works in realistic conditions
+#
+# LEARNING MODE (aggressive):
+#   - Generate "bad experience" to test edge cases
+#   - max_daily_trades: 3
+#   - min_probability_threshold: 0.35
+#   - Trade WEAK_UP/WEAK_DOWN zones
+#   - Allow overloaded positions
+#   - Extended DTE range (35-60 days)
+#   - Goal: Test edge cases before live trading
+#
+# Environment-Based Overrides:
+#
+# When environment: production:
+#   - IB port automatically changed to 7497 (live trading)
+#   - Risk limits strictly enforced
+#   - No paper trading mode
+#
+# Probability Zones:
+#
+#   STRONG_UP:    >= 70%  Trade in validation mode
+#   WEAK_UP:      60-70%  Trade in learning mode only
+#   SIDEWAYS:     40-60%  No trade
+#   WEAK_DOWN:    30-40%  Trade in learning mode only
+#   STRONG_DOWN:  <= 30%  No trade
+#
+# ============================================================================

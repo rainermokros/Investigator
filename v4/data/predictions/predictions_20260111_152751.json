@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-01-11 15:27:51",
+  "predictions": {
+    "SPY": {
+      "symbol": "SPY",
+      "timestamp": "2026-01-08 07:00:00",
+      "regime": {
+        "Bull Calm": 0.5097816586494446,
+        "Bull Volatile": 0.14655441045761108,
+        "Bear Calm": 0.0,
+        "Bear Volatile": 0.0031766542233526707,
+        "Range Calm": 0.0,
+        "Range Volatile": 0.3404872417449951
+      },
+      "strategy": {
+        "PUT Spread": 0.033142585307359695,
+        "CALL Spread": 0.07429198175668716,
+        "Iron Condor": 0.6838403940200806,
+        "Wait": 0.2087249904870987
+      }
+    }
+  }
+}

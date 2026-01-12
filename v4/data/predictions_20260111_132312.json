@@ -1,0 +1,47 @@
+{
+  "SPY": {
+    "symbol": "SPY",
+    "zone": "STRONG_UP",
+    "action": "SELL_PUT",
+    "confidence": "HIGH",
+    "should_trade": true,
+    "reason": "Strong UP signal: UP probability 98.5% \u2265 70%",
+    "success": true,
+    "prob_down": 0.014735639095306396,
+    "prob_up": 0.9852643609046936,
+    "prediction": 1.0,
+    "prediction_label": "UP (PUT)",
+    "timestamp": "2026-01-11 13:23:12",
+    "data_date": "2026-01-09"
+  },
+  "QQQ": {
+    "symbol": "QQQ",
+    "zone": "STRONG_UP",
+    "action": "SELL_PUT",
+    "confidence": "HIGH",
+    "should_trade": true,
+    "reason": "Strong UP signal: UP probability 98.5% \u2265 70%",
+    "success": true,
+    "prob_down": 0.014735639095306396,
+    "prob_up": 0.9852643609046936,
+    "prediction": 1.0,
+    "prediction_label": "UP (PUT)",
+    "timestamp": "2026-01-11 13:23:12",
+    "data_date": "2026-01-09"
+  },
+  "IWM": {
+    "symbol": "IWM",
+    "zone": "STRONG_UP",
+    "action": "SELL_PUT",
+    "confidence": "HIGH",
+    "should_trade": true,
+    "reason": "Strong UP signal: UP probability 98.5% \u2265 70%",
+    "success": true,
+    "prob_down": 0.014735639095306396,
+    "prob_up": 0.9852643609046936,
+    "prediction": 1.0,
+    "prediction_label": "UP (PUT)",
+    "timestamp": "2026-01-11 13:23:12",
+    "data_date": "2026-01-09"
+  }
+}

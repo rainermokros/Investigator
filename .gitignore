@@ -13,6 +13,11 @@ db/
 *.npz
 *.csv
 
+# BUT allow V4 hierarchical models and features (essential for system)
+!v4/models/*.pkl
+!v4/data/hierarchical/*.parquet
+!v4/data/evaluation/*.txt
+
 # Python
 __pycache__/
 *.py[cod]

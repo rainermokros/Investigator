@@ -1,0 +1,17 @@
+{
+  "SPY": {
+    "symbol": "SPY",
+    "success": false,
+    "error": "Model not found"
+  },
+  "QQQ": {
+    "symbol": "QQQ",
+    "success": false,
+    "error": "Model not found"
+  },
+  "IWM": {
+    "symbol": "IWM",
+    "success": false,
+    "error": "Model not found"
+  }
+}
