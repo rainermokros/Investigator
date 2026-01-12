@@ -1,0 +1,154 @@
+{
+  "last_updated": "2026-01-12T17:38:30.150552",
+  "database_path": "v4/data/entry_data.db",
+  "statistics": {
+    "total_records": 88,
+    "snapshots_collected": 4,
+    "records_with_greeks": 55,
+    "greeks_coverage_pct": 62.5,
+    "first_snapshot": "2026-01-12T13:11:32.352855",
+    "last_snapshot": "2026-01-12T13:20:21.240320",
+    "symbols_tracked": [
+      "IWM",
+      "QQQ",
+      "SPY"
+    ],
+    "strategies_tracked": [
+      "CREDIT_CALL_SPREAD",
+      "CREDIT_PUT_SPREAD",
+      "IRON_CONDOR"
+    ]
+  },
+  "sample_records": [
+    {
+      "timestamp": "2026-01-12T13:20:21.240320",
+      "symbol": "SPY",
+      "strategy": "IRON_CONDOR",
+      "leg": 4,
+      "strike": 765.0,
+      "right": "C",
+      "delta": 0.009770889619340601,
+      "gamma": 0.0009594008714222857,
+      "theta": -0.008959229587439707,
+      "vega": 0.0760790997706349,
+      "iv": 0.11946919954563782
+    },
+    {
+      "timestamp": "2026-01-12T13:20:21.240320",
+      "symbol": "SPY",
+      "strategy": "IRON_CONDOR",
+      "leg": 3,
+      "strike": 730.0,
+      "right": "C",
+      "delta": 0.09137689229804809,
+      "gamma": 0.007124574077510415,
+      "theta": -0.054711200515556224,
+      "vega": 0.4051697495492025,
+      "iv": 0.10139326107744415
+    },
+    {
+      "timestamp": "2026-01-12T13:20:21.240320",
+      "symbol": "SPY",
+      "strategy": "IRON_CONDOR",
+      "leg": 2,
+      "strike": 625.0,
+      "right": "P",
+      "delta": -0.058808050370249366,
+      "gamma": 0.002347172662356837,
+      "theta": -0.0676355700184521,
+      "vega": 0.2566718159817858,
+      "iv": 0.22070084726962474
+    },
+    {
+      "timestamp": "2026-01-12T13:20:21.240320",
+      "symbol": "SPY",
+      "strategy": "IRON_CONDOR",
+      "leg": 1,
+      "strike": 660.0,
+      "right": "P",
+      "delta": -0.15319380033436536,
+      "gamma": 0.006155903752915163,
+      "theta": -0.10884288384580376,
+      "vega": 0.5506514669742648,
+      "iv": 0.17068397605183067
+    },
+    {
+      "timestamp": "2026-01-12T13:20:21.240320",
+      "symbol": "SPY",
+      "strategy": "CREDIT_PUT_SPREAD",
+      "leg": 2,
+      "strike": 625.0,
+      "right": "P",
+      "delta": -0.058808050370249366,
+      "gamma": 0.002347172662356837,
+      "theta": -0.0676355700184521,
+      "vega": 0.2566718159817858,
+      "iv": 0.22070084726962474
+    },
+    {
+      "timestamp": "2026-01-12T13:20:21.240320",
+      "symbol": "SPY",
+      "strategy": "CREDIT_PUT_SPREAD",
+      "leg": 1,
+      "strike": 660.0,
+      "right": "P",
+      "delta": -0.15319380033436536,
+      "gamma": 0.006155903752915163,
+      "theta": -0.10884288384580376,
+      "vega": 0.5506514669742648,
+      "iv": 0.17068397605183067
+    },
+    {
+      "timestamp": "2026-01-12T13:20:21.240320",
+      "symbol": "SPY",
+      "strategy": "CREDIT_CALL_SPREAD",
+      "leg": 2,
+      "strike": 765.0,
+      "right": "C",
+      "delta": 0.009770889619340601,
+      "gamma": 0.0009594008714222857,
+      "theta": -0.008959229587439707,
+      "vega": 0.0760790997706349,
+      "iv": 0.11946919954563782
+    },
+    {
+      "timestamp": "2026-01-12T13:20:21.240320",
+      "symbol": "SPY",
+      "strategy": "CREDIT_CALL_SPREAD",
+      "leg": 1,
+      "strike": 730.0,
+      "right": "C",
+      "delta": 0.09137689229804809,
+      "gamma": 0.007124574077510415,
+      "theta": -0.054711200515556224,
+      "vega": 0.4051697495492025,
+      "iv": 0.10139326107744415
+    },
+    {
+      "timestamp": "2026-01-12T13:20:21.240320",
+      "symbol": "IWM",
+      "strategy": "IRON_CONDOR",
+      "leg": 4,
+      "strike": 285.0,
+      "right": "C",
+      "delta": 0.07543611050141101,
+      "gamma": 0.009429279494570515,
+      "theta": -0.031233741389768532,
+      "vega": 0.12769032757651633,
+      "iv": 0.17671870440353457
+    },
+    {
+      "timestamp": "2026-01-12T13:20:21.240320",
+      "symbol": "IWM",
+      "strategy": "IRON_CONDOR",
+      "leg": 3,
+      "strike": 275.0,
+      "right": "C",
+      "delta": 0.20217864632610982,
+      "gamma": 0.018990524284422144,
+      "theta": -0.06129421801742563,
+      "vega": 0.24826272690252194,
+      "iv": 0.17439500057243548
+    }
+  ]
+}
