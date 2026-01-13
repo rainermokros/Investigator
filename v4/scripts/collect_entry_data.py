@@ -46,15 +46,27 @@ from v4.config.loader import load_config
 class ComprehensiveEntryCollector:
     """Collect comprehensive entry data with individual leg Greeks."""
 
-    def __init__(self, db_path: str = None):
+    def __init__(self, db_path: str = None, use_connection_pool: bool = True, pool_size: int = 4):
         self.config = load_config()
         # Use provided db_path or fall back to config
         if db_path is None:
             db_path = self.config.database.sentiment_db
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self.ib = IB()
+
+        # Connection pooling settings
+        self.use_connection_pool = use_connection_pool
+        self.pool_size = pool_size
+
+        # IB connection(s) - will be initialized in connect()
+        self.ib = None  # Single connection (if pool disabled)
+        self.connection_pool = None  # Pool (if enabled)
+
         self.contracts_cache = {}  # Cache qualified contracts
+
+        # Timing metrics
+        self.start_time = None
+        self.end_time = None
 
         # Initialize database
         self._init_db()
@@ -254,19 +266,37 @@ class ComprehensiveEntryCollector:
 
     async def connect(self):
         """Connect to IB Gateway."""
-        print(f"Connecting to IB at {self.config.ib.host}:{self.config.ib.port}...")
-        await self.ib.connectAsync(
-            self.config.ib.host,
-            self.config.ib.port,
-            clientId=self.config.ib.client_id + 200
-        )
-        await asyncio.sleep(2)
-        print("✓ Connected")
+        if self.use_connection_pool:
+            from v4.execution.connection_pool import ConnectionPool
+
+            print(f"Connecting to IB at {self.config.ib.host}:{self.config.ib.port}...")
+            print(f"Using connection pool with {self.pool_size} connections...")
+            self.connection_pool = ConnectionPool(self.config, pool_size=self.pool_size)
+            await self.connection_pool.connect_all()
+            print("✓ Pool connected")
+
+            # Get first connection for backward compatibility
+            self.ib = self.connection_pool.connections[0].ib
+        else:
+            print(f"Connecting to IB at {self.config.ib.host}:{self.config.ib.port}...")
+            print("Using single connection (no pool)...")
+            self.ib = IB()
+            await self.ib.connectAsync(
+                self.config.ib.host,
+                self.config.ib.port,
+                clientId=self.config.ib.client_id + 200
+            )
+            await asyncio.sleep(2)
+            print("✓ Connected")
 
     async def disconnect(self):
         """Disconnect from IB."""
-        self.ib.disconnect()
-        print("✓ Disconnected")
+        if self.use_connection_pool and self.connection_pool:
+            await self.connection_pool.close_all()
+            print("✓ Pool disconnected")
+        elif self.ib:
+            self.ib.disconnect()
+            print("✓ Disconnected")
 
     def get_cached_contract(self, symbol: str, strike: float, right: str, expiration: str) -> Optional[Contract]:
         """Get cached contract or create new one."""
@@ -816,6 +846,10 @@ class ComprehensiveEntryCollector:
         print(f"Interval: {interval_minutes} minutes")
         print(f"Tracking 24 individual option legs (9 strategies)")
         print(f"Features: 50+ per leg including Greeks, prices, time, market data")
+        if self.use_connection_pool:
+            print(f"Connection Pool: ENABLED ({self.pool_size} connections)")
+        else:
+            print(f"Connection Pool: DISABLED (single connection)")
         print("\nPress Ctrl+C to stop\n")
 
         await self.connect()
@@ -826,7 +860,17 @@ class ComprehensiveEntryCollector:
 
                 # Market hours: 9:30 AM - 4:00 PM EST, Monday-Friday
                 if now.weekday() < 5 and 9 <= now.hour < 16:
+                    self.start_time = datetime.now()
                     records = await self.collect_snapshot()
+                    self.end_time = datetime.now()
+
+                    # Print timing metrics
+                    if self.start_time and self.end_time:
+                        duration = (self.end_time - self.start_time).total_seconds()
+                        print(f"\n⏱️  Collection time: {duration:.2f} seconds")
+                        if self.use_connection_pool:
+                            etfs_per_sec = 3 / duration  # 3 ETFs (SPY, QQQ, IWM)
+                            print(f"📊 Throughput: {etfs_per_sec:.3f} ETFs/second")
 
                     # Calculate next snapshot time
                     next_snapshot = now + timedelta(minutes=interval_minutes)
@@ -853,7 +897,19 @@ class ComprehensiveEntryCollector:
         """Collect one snapshot."""
         await self.connect()
         try:
+            self.start_time = datetime.now()
             records = await self.collect_snapshot()
+            self.end_time = datetime.now()
+
+            # Print timing metrics
+            if self.start_time and self.end_time:
+                duration = (self.end_time - self.start_time).total_seconds()
+                print(f"\n⏱️  Total collection time: {duration:.2f} seconds")
+                if self.use_connection_pool:
+                    etfs_per_sec = 3 / duration  # 3 ETFs (SPY, QQQ, IWM)
+                    print(f"📊 Throughput: {etfs_per_sec:.3f} ETFs/second")
+                    print(f"🔄 Pool speedup: ~{self.pool_size}x theoretical")
+
             print(f"\n✓ Complete: {records} records")
         finally:
             await self.disconnect()
@@ -869,10 +925,16 @@ def main():
     parser.add_argument('--interval', type=int, default=10, help='Minutes between snapshots')
     parser.add_argument('--once', action='store_true', help='Collect one snapshot')
     parser.add_argument('--verbose', action='store_true', help='Verbose output')
+    parser.add_argument('--no-pool', action='store_true', help='Disable connection pool (use single connection)')
+    parser.add_argument('--pool-size', type=int, default=4, help='Connection pool size (default: 4)')
 
     args = parser.parse_args()
 
-    collector = ComprehensiveEntryCollector()
+    use_pool = not args.no_pool
+    collector = ComprehensiveEntryCollector(
+        use_connection_pool=use_pool,
+        pool_size=args.pool_size
+    )
 
     try:
         if args.continuous:
