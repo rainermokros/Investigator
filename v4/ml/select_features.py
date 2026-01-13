@@ -70,9 +70,11 @@ def load_features_from_views(conn):
         # Only include views with 'symbol' column
         if 'symbol' in df.columns:
             # Normalize date format to match model_targets (YYYY-MM-DD)
-            # trades_indicators has timestamp, others may have date
+            # trades_indicators has timestamp with timezone, others may have date
             if 'date' in df.columns:
-                df['date'] = pd.to_datetime(df['date']).dt.strftime('%Y-%m-%d')
+                # Handle timezone offsets by parsing with ISO8601 format first
+                df['date'] = pd.to_datetime(df['date'], utc=True, errors='coerce')
+                df['date'] = df['date'].dt.strftime('%Y-%m-%d')
                 logger.info(f"    Normalized dates to YYYY-MM-DD format")
 
             dfs.append(df)
