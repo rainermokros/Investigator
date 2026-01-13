@@ -234,30 +234,24 @@ class TransactionalExecutor:
             self.logger.info(f"✓ Mock placed {len(legs)} legs")
             return order_results
 
-        # Place all legs concurrently
-        placement_tasks = []
-        for leg in legs:
-            task = self._place_single_leg(leg, oca_group)
-            placement_tasks.append(task)
+        # Place all legs (IB placeOrder is synchronous but fast)
+        # In production, we'd use threading for true parallelism
+        try:
+            for i, leg in enumerate(legs):
+                order_info = self._place_single_leg(leg, oca_group)
+                order_results.append(order_info)
 
-        # Execute all placements simultaneously
-        order_results = await asyncio.gather(*placement_tasks, return_exceptions=True)
+            self.logger.info(f"✓ Placed {len(order_results)} legs with OCA group {oca_group}")
+            return order_results
 
-        # Handle exceptions
-        valid_results = []
-        for i, result in enumerate(order_results):
-            if isinstance(result, Exception):
-                self.logger.error(f"Leg {i} placement failed: {result}")
-                raise TradeExecutionError(
-                    f"Failed to place leg {i}: {result}",
-                    details={"leg_index": i, "error": str(result)}
-                )
-            valid_results.append(result)
+        except Exception as e:
+            self.logger.error(f"Failed to place legs: {e}")
+            raise TradeExecutionError(
+                f"Failed to place legs: {e}",
+                details={"error": str(e)}
+            )
 
-        self.logger.info(f"✓ Placed {len(valid_results)} legs with OCA group {oca_group}")
-        return valid_results
-
-    async def _place_single_leg(
+    def _place_single_leg(
         self,
         leg: TradeParams,
         oca_group: str
@@ -295,7 +289,8 @@ class TransactionalExecutor:
 
         # Place order
         try:
-            trade = await self.ib_conn.ib.placeOrder(contract, order)
+            # placeOrder is synchronous, returns Trade object immediately
+            trade = self.ib_conn.ib.placeOrder(contract, order)
 
             order_info = OrderInfo(
                 order_id=trade.order.orderId,
