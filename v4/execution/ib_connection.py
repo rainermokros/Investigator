@@ -23,6 +23,7 @@ from enum import Enum
 
 from v4.utils.logging_setup import get_logger
 from v4.utils.errors import IBError, IBConnectionError, IBTimeoutError
+from v4.utils.rate_limiter import RateLimiter
 from v4.config import Config
 
 # Try to import ib_async - make it optional for testing
@@ -93,7 +94,115 @@ class IBConnection:
         self._monitoring_task: Optional[asyncio.Task] = None
         self._last_health_check: Optional[datetime] = None
 
+        # Rate limiting
+        self.rate_limiter: Optional[RateLimiter] = None
+        self._initialize_rate_limiter()
+
         self.logger.info("IBConnection initialized")
+
+    def _initialize_rate_limiter(self) -> None:
+        """
+        Initialize rate limiter based on configuration.
+
+        Only creates rate limiter if rate limiting is enabled in config.
+        """
+        # Check if rate limiting is enabled
+        if not hasattr(self.config, 'rate_limit'):
+            self.logger.debug("Rate limiting not configured - disabled")
+            return
+
+        rate_limit_config = self.config.rate_limit
+
+        if not getattr(rate_limit_config, 'enabled', False):
+            self.logger.debug("Rate limiting disabled in config")
+            return
+
+        # Get rate limit parameters
+        requests_per_second = getattr(rate_limit_config, 'requests_per_second', 5)
+        burst_capacity = getattr(rate_limit_config, 'burst_capacity', 10)
+
+        # Create rate limiter
+        self.rate_limiter = RateLimiter(
+            requests_per_second=requests_per_second,
+            burst_capacity=burst_capacity
+        )
+
+        self.logger.info(
+            f"Rate limiting enabled: {requests_per_second} req/s, "
+            f"burst capacity {burst_capacity}"
+        )
+
+    async def _rate_limit_request(self) -> None:
+        """
+        Apply rate limiting before making IB API request.
+
+        Blocks if rate limit would be exceeded. Logs wait times.
+        Health checks are exempt from rate limiting for fast detection.
+        """
+        if self.rate_limiter is None:
+            return
+
+        # Acquire token from rate limiter
+        await self.rate_limiter.acquire()
+
+    def _handle_rate_limit_error(self, error_code: int, error_msg: str) -> None:
+        """
+        Handle rate limit errors by auto-reducing rate limit.
+
+        Args:
+            error_code: IB error code (321, 162, or 200)
+            error_msg: Error message from IB
+        """
+        if self.rate_limiter is None:
+            self.logger.warning(
+                f"Rate limit error detected (code {error_code}) but rate limiting disabled: {error_msg}"
+            )
+            return
+
+        # Check if auto-adjust is enabled
+        if not hasattr(self.config, 'rate_limit'):
+            return
+
+        rate_limit_config = self.config.rate_limit
+        if not getattr(rate_limit_config, 'auto_adjust', True):
+            self.logger.warning(
+                f"Rate limit error (code {error_code}): {error_msg} "
+                "(auto-adjust disabled)"
+            )
+            return
+
+        # Reduce rate by 50%
+        current_rate = self.rate_limiter.requests_per_second
+        new_rate = current_rate * 0.5
+
+        # Minimum rate: 1 req/sec
+        new_rate = max(new_rate, 1.0)
+
+        self.logger.warning(
+            f"Rate limit error detected (code {error_code}): {error_msg}. "
+            f"Auto-reducing rate from {current_rate:.1f} to {new_rate:.1f} req/s"
+        )
+
+        self.rate_limiter.set_rate(new_rate)
+
+    def set_rate_limit(self, requests_per_second: float) -> None:
+        """
+        Dynamically adjust rate limit.
+
+        Useful for manual intervention or testing.
+
+        Args:
+            requests_per_second: New rate limit (requests per second)
+
+        Example:
+            >>> ib_conn.set_rate_limit(2.5)  # Reduce to 2.5 req/s
+        """
+        if self.rate_limiter is None:
+            self.logger.warning("Cannot set rate limit - rate limiting disabled")
+            return
+
+        self.rate_limiter.set_rate(requests_per_second)
+        self.logger.info(f"Rate limit manually adjusted to {requests_per_second} req/s")
 
     @property
     def is_connected(self) -> bool:
@@ -150,6 +259,9 @@ class IBConnection:
 
             # Setup event handlers
             self._setup_event_handlers()
+
+            # Apply rate limiting before connection
+            await self._rate_limit_request()
 
             # Attempt connection
             await self.ib.connectAsync(
@@ -299,7 +411,15 @@ class IBConnection:
                 self.logger.error(f"IB connection error: {error}")
                 self.state = ConnectionState.DISCONNECTED
             else:
-                self.logger.debug(f"IB error (reqId={reqId}): {error}")
+                # Check for rate limit errors
+                error_code = error.code if hasattr(error, 'code') else None
+                error_msg = str(error)
+
+                # Rate limit errors: 321 (historical data), 162 (no market data/pacing), 200 (general)
+                if error_code in [321, 162, 200]:
+                    self._handle_rate_limit_error(error_code, error_msg)
+                else:
+                    self.logger.debug(f"IB error (reqId={reqId}): {error}")
 
     async def _handle_disconnect(self) -> None:
         """Handle unexpected disconnect by attempting reconnect."""
