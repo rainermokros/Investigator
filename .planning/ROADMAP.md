@@ -119,7 +119,7 @@ Plans:
 
 **Goal**: Implement automated two-phase data collection for 70+ ETFs
 
-**Status**: Planned (ready for execution)
+**Status**: In progress (1/3 complete)
 
 **Depends on**: Phase 2
 
@@ -134,7 +134,7 @@ Plans:
 - Intraday collection: 9:30 AM - 4:00 PM ET - Option legs every 10 minutes (ML training data)
 
 Plans:
-- [ ] 03-01: Create 9:00 AM morning scheduler - reuse `TWSDataFetcher` for historical ETF collection
+- [x] 03-01: Create 9:00 AM morning scheduler - reuse `TWSDataFetcher` for historical ETF collection ✅ (Completed 2026-01-13)
 - [ ] 03-02: Create 9:30-4:00 intraday scheduler - reuse `collect_entry_data.py` with connection pool for option legs
 - [ ] 03-03: Add error handling, retry logic, and collection validation for both schedulers
 
@@ -244,7 +244,7 @@ Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 →
 | 0. Database Cleanup | 2/2 | Complete ✅ | 00-01 (2025-01-13), 00-02 (included) |
 | 1. Foundation & ETF Universe | 1/1 | Complete ✅ | 01-01 (2025-01-13) |
 | 2. IB API Connection Manager | 3/3 | Complete ✅ | 02-01 (2025-01-13), 02-02 (2025-01-13), 02-03 (2025-01-13) |
-| 3. Two-Phase Data Collection | 0/3 | Not started | - |
+| 3. Two-Phase Data Collection | 1/3 | In progress ⚙️ | 03-01 (2026-01-13) |
 | 4. ML Feature Engineering | 0/2 | Not started | - |
 | 5. ML Prediction Engine | 0/3 | Not started | - |
 | 6. Options Strategies | 0/3 | Not started | - |
