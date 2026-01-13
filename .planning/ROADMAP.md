@@ -117,24 +117,26 @@ Plans:
 
 ### Phase 3: Two-Phase Data Collection
 
-**Goal**: Implement after-market close and pre-market open data collection for 70+ ETFs
+**Goal**: Implement automated two-phase data collection for 70+ ETFs
+
+**Status**: Planned (ready for execution)
 
 **Depends on**: Phase 2
 
-**Research**: Unlikely (reuse existing `collect_entry_data.py`)
+**Research**: Complete (existing infrastructure verified)
 
 **Plans**: 3 plans
 
-**REUSE**: `v4/scripts/collect_entry_data.py` (24-leg collection, 50+ features)
+**REUSE**: `v4/scripts/collect_entry_data.py` (24-leg collection, 50+ features), `TWSDataFetcher` (historical data)
 
 **Timing**:
-- After market close: 4:00-4:30 PM ET (collect EOD data)
-- Before market open: 8:30-9:00 AM ET (collect pre-market data)
+- Morning collection: 9:00 AM ET - Historical ETF data (once daily, establishes baseline)
+- Intraday collection: 9:30 AM - 4:00 PM ET - Option legs every 10 minutes (ML training data)
 
 Plans:
-- [ ] 03-01: Create after-market close collector (4:00 PM ET) - reuse existing collector, expand to 70+ ETFs
-- [ ] 03-02: Create pre-market open collector (8:30 AM ET) - collect updated Greeks, IV, prices
-- [ ] 03-03: Add scheduler for automated two-phase collection (cron-like timing)
+- [ ] 03-01: Create 9:00 AM morning scheduler - reuse `TWSDataFetcher` for historical ETF collection
+- [ ] 03-02: Create 9:30-4:00 intraday scheduler - reuse `collect_entry_data.py` with connection pool for option legs
+- [ ] 03-03: Add error handling, retry logic, and collection validation for both schedulers
 
 ### Phase 4: ML Feature Engineering
 

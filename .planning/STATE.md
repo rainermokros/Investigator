@@ -9,14 +9,15 @@ See: .planning/PROJECT.md (updated 2025-01-13)
 
 ## Current Position
 
-Phase: 2 of 9 (IB API Connection Manager) ✅ COMPLETE
-Plan: 3 of 3 in current phase ✅
-Status: Complete
-Last activity: 2025-01-13 — Completed 02-03 (Connection Pooling)
+Phase: 3 of 9 (Two-Phase Data Collection) 📋 PLANNED
+Plan: 1 of 3 in current phase
+Status: Planned, ready for execution
+Last activity: 2025-01-13 — Created plans 03-01, 03-02, 03-03
 
 Progress: ████████░░░ 30%
 
-**Next Phase:** Phase 3 — Two-Phase Data Collection
+**Current Phase:** Phase 3 — Two-Phase Data Collection
+**Execution order:** 03-01 → 03-02 → 03-03 (03-02/03-03 can run in parallel after 03-01)
 
 ## Performance Metrics
 
@@ -82,6 +83,16 @@ Recent decisions affecting current work:
 - Test script created for performance verification (sequential vs pool_size=2 vs pool_size=4)
 - Expected 4x speedup with pool_size=4 (28 minutes → 7 minutes for 71 ETFs)
 
+**Phase 3 Planning (2025-01-13):**
+- User corrected Phase 3 timing vision: 9:00 AM (once daily) + 9:30-4:00 (every 10 min)
+- Original roadmap (4:00 PM + 8:30 AM) was incorrect
+- Two schedulers: morning (historical ETF) + intraday (option legs every 10 min)
+- Standard cron scheduling (no complex scheduler library needed)
+- Connection pool utilized for intraday scheduler (4 connections)
+- Validation utilities to prevent "bad data = bad model"
+- systemd service for intraday scheduler (auto-start on boot)
+- cron for morning scheduler (Monday-Friday at 9:00 AM)
+
 ### Deferred Issues
 
 None yet.
@@ -97,8 +108,9 @@ None yet.
 ## Session Continuity
 
 Last session: 2025-01-13 16:00
-Stopped at: Phase 2 complete (all 3 plans)
+Stopped at: Phase 3 planned (3 plans created)
 Resume file: None
 
 **Phase 2 Status:** 3/3 plans complete ✅
-**Next:** Phase 3 — Two-Phase Data Collection
+**Phase 3 Status:** 3/3 plans created, ready for execution 📋
+**Next:** Execute 03-01 (Morning Scheduler) → 03-02 (Intraday Scheduler) → 03-03 (Validation)
