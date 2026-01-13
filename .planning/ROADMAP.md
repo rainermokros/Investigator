@@ -41,7 +41,7 @@ None (No specialized domain expertise skills available)
 - [x] **Phase 0: Database Cleanup** - Consolidate multiple DBs into single `db/sentiment_data.db` ✅ COMPLETE
 - [x] **Phase 1: Foundation & ETF Universe** - Define 70+ ETF list, expand existing infrastructure ✅ COMPLETE
 - [x] **Phase 2: IB API Connection Manager** - Global connection with rate limiting (reuse existing `ib_connection.py`) ✅ COMPLETE
-- [ ] **Phase 3: Two-Phase Data Collection** - After close + Before open collection (reuse `collect_entry_data.py`)
+- [x] **Phase 3: Two-Phase Data Collection** - After close + Before open collection (reuse `collect_entry_data.py`) ✅ COMPLETE
 - [ ] **Phase 4: ML Feature Engineering** - Enhance existing feature collection (reuse schema)
 - [ ] **Phase 5: ML Prediction Engine** - Entry/exit signals, position sizing (reuse `run_hierarchical_predictions.py`)
 - [ ] **Phase 6: Options Strategies** - Iron Condor, Call/Put Spreads (enhance existing)
@@ -115,17 +115,17 @@ Plans:
 
 **Summary**: Rate limiting, transactional execution, and connection pooling implemented. Ready for Phase 3.
 
-### Phase 3: Two-Phase Data Collection
+### Phase 3: Two-Phase Data Collection ✅ COMPLETE
 
 **Goal**: Implement automated two-phase data collection for 70+ ETFs
 
-**Status**: In progress (2/3 complete)
+**Status**: Complete (3/3 complete)
 
 **Depends on**: Phase 2
 
 **Research**: Complete (existing infrastructure verified)
 
-**Plans**: 3 plans
+**Plans**: 3 plans (all complete)
 
 **REUSE**: `v4/scripts/collect_entry_data.py` (24-leg collection, 50+ features), `TWSDataFetcher` (historical data)
 
@@ -136,7 +136,9 @@ Plans:
 Plans:
 - [x] 03-01: Create 9:00 AM morning scheduler - reuse `TWSDataFetcher` for historical ETF collection ✅ (Completed 2026-01-13)
 - [x] 03-02: Create 9:30-4:00 intraday scheduler - reuse `collect_entry_data.py` with connection pool for option legs ✅ (Completed 2026-01-13)
-- [ ] 03-03: Add error handling, retry logic, and collection validation for both schedulers
+- [x] 03-03: Add error handling, retry logic, and collection validation for both schedulers ✅ (Completed 2026-01-13)
+
+**Summary**: Two-phase data collection system complete. Morning scheduler collects historical data at 9:00 AM ET. Intraday scheduler collects option legs every 10 minutes from 9:30 AM - 4:00 PM ET. Both schedulers have validation and error handling to prevent "bad data = bad model".
 
 ### Phase 4: ML Feature Engineering
 
@@ -244,7 +246,7 @@ Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 →
 | 0. Database Cleanup | 2/2 | Complete ✅ | 00-01 (2025-01-13), 00-02 (included) |
 | 1. Foundation & ETF Universe | 1/1 | Complete ✅ | 01-01 (2025-01-13) |
 | 2. IB API Connection Manager | 3/3 | Complete ✅ | 02-01 (2025-01-13), 02-02 (2025-01-13), 02-03 (2025-01-13) |
-| 3. Two-Phase Data Collection | 2/3 | In progress ⚙️ | 03-01 (2026-01-13), 03-02 (2026-01-13) |
+| 3. Two-Phase Data Collection | 3/3 | Complete ✅ | 03-01 (2026-01-13), 03-02 (2026-01-13), 03-03 (2026-01-13) |
 | 4. ML Feature Engineering | 0/2 | Not started | - |
 | 5. ML Prediction Engine | 0/3 | Not started | - |
 | 6. Options Strategies | 0/3 | Not started | - |
