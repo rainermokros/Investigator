@@ -129,7 +129,7 @@ def run_scheduler(force=False):
     # Get configuration
     try:
         config = get_config()
-        db_path = config.database.sentiment_data
+        db_path = config.database.sentiment_db
         ib_port = config.ib.port
     except Exception as e:
         logger.error(f"Failed to load configuration: {e}")
