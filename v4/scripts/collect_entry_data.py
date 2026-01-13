@@ -46,7 +46,7 @@ from v4.config.loader import load_config
 class ComprehensiveEntryCollector:
     """Collect comprehensive entry data with individual leg Greeks."""
 
-    def __init__(self, db_path: str = None, use_connection_pool: bool = True, pool_size: int = 4):
+    def __init__(self, db_path: str = None, use_connection_pool: bool = True, pool_size: int = 4, validator=None):
         self.config = load_config()
         # Use provided db_path or fall back to config
         if db_path is None:
@@ -68,8 +68,43 @@ class ComprehensiveEntryCollector:
         self.start_time = None
         self.end_time = None
 
+        # Validation
+        self.validator = validator  # Optional Validator instance
+
+        # Statistics
+        self.stats_validated = 0
+        self.stats_rejected = 0
+        self.stats_anomalies = 0
+
         # Initialize database
         self._init_db()
+
+    def validate_leg_data(self, leg_data: Dict[str, Any], symbol: str, strategy_type: str) -> bool:
+        """
+        Validate a single leg's data before insertion.
+
+        Args:
+            leg_data: Dictionary of leg features
+            symbol: Symbol being validated
+            strategy_type: Strategy being validated
+
+        Returns:
+            bool: True if valid, False otherwise
+        """
+        if not self.validator:
+            # No validator configured, accept all data
+            return True
+
+        # Validate using Validator class
+        is_valid, errors = self.validator.validate_option_legs([leg_data], symbol, strategy_type)
+
+        if is_valid:
+            self.stats_validated += 1
+            return True
+        else:
+            self.stats_rejected += 1
+            # Log errors (already logged by validator)
+            return False
 
     def _init_db(self):
         """Create comprehensive database schema."""
@@ -800,6 +835,12 @@ class ComprehensiveEntryCollector:
                 # Insert into database
                 for leg_data in legs_data:
                     try:
+                        # Validate before inserting (if validator configured)
+                        if self.validator:
+                            if not self.validate_leg_data(leg_data, symbol, strategy_type):
+                                print(f"    ⚠️  Skipping leg {leg_data.get('leg_number', '?')} - validation failed")
+                                continue
+
                         columns = leg_data.keys()
                         placeholders = ', '.join(['?' for _ in columns])
                         column_names = ', '.join(columns)
@@ -834,6 +875,8 @@ class ComprehensiveEntryCollector:
         print(f"SNAPSHOT COMPLETE")
         print(f"  Total Records: {total_records}")
         print(f"  Legs with Greeks: {total_with_greeks}/{total_legs} ({greeks_pct:.1f}%)")
+        if self.validator:
+            print(f"  Validation: {self.stats_validated} validated, {self.stats_rejected} rejected")
         print(f"{'='*70}\n")
 
         return total_records

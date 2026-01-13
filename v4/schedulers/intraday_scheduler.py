@@ -37,6 +37,7 @@ sys.path.insert(0, str(project_root))
 
 from v4.scripts.collect_entry_data import ComprehensiveEntryCollector
 from v4.config.loader import load_config
+from v4.schedulers.validation import Validator
 
 
 # Global flag for graceful shutdown
@@ -162,6 +163,37 @@ async def collect_with_retry(collector, max_retries=2, retry_delay=30):
                 return 0
 
 
+def validate_and_store_snapshot(validator, symbol, strategy_name, legs_data):
+    """
+    Validate option legs data before database insertion.
+
+    Args:
+        validator: Validator instance
+        symbol: Symbol being validated
+        strategy_name: Strategy being validated
+        legs_data: List of leg data dictionaries
+
+    Returns:
+        Tuple of (is_valid, valid_legs_count, error_messages)
+    """
+    if not legs_data:
+        logger.warning(f"No data provided for {symbol}-{strategy_name}")
+        return False, 0, ["No data provided"]
+
+    # Validate the data
+    is_valid, errors = validator.validate_option_legs(legs_data, symbol, strategy_name)
+
+    if not is_valid:
+        logger.error(f"✗ Validation failed for {symbol}-{strategy_name}:")
+        for error in errors:
+            logger.error(f"  - {error}")
+        return False, 0, errors
+
+    # Data is valid - insert into database
+    # This is handled by the collector itself, so just return success
+    return True, len(legs_data), []
+
+
 async def run_scheduler(test=False, force=False):
     """
     Run the intraday data collection scheduler.
@@ -188,14 +220,24 @@ async def run_scheduler(test=False, force=False):
         logger.error(f"Failed to load configuration: {e}")
         return 1
 
+    # Initialize validator
+    try:
+        validator = Validator(db_path=db_path)
+        logger.info("Validator initialized")
+    except Exception as e:
+        logger.error(f"Failed to initialize validator: {e}")
+        return 1
+
     # Initialize collector with connection pool
     try:
         collector = ComprehensiveEntryCollector(
             db_path=db_path,
             use_connection_pool=True,
-            pool_size=4
+            pool_size=4,
+            validator=validator  # Pass validator to collector
         )
         logger.info("Collector initialized with connection pool (pool_size=4)")
+        logger.info("Validation enabled for option legs data")
     except Exception as e:
         logger.error(f"Failed to initialize collector: {e}")
         return 1
@@ -231,6 +273,8 @@ async def run_scheduler(test=False, force=False):
 
         collection_count = 0
         total_records = 0
+        total_validated = 0
+        total_rejected = 0
         interval_minutes = 10
 
         # Auto-start: wait until market open if started early
@@ -300,8 +344,11 @@ async def run_scheduler(test=False, force=False):
             if records > 0:
                 collection_count += 1
                 total_records += records
+                total_validated += collector.stats_validated
+                total_rejected += collector.stats_rejected
                 logger.info(f"✓ Collection #{collection_count} complete: {records} records in {duration:.2f}s")
                 logger.info(f"  Total: {collection_count} collections, {total_records} records")
+                logger.info(f"  Validation: {collector.stats_validated} validated, {collector.stats_rejected} rejected")
             else:
                 logger.warning(f"✗ Collection #{collection_count + 1} failed")
 
@@ -338,8 +385,11 @@ async def run_scheduler(test=False, force=False):
         logger.info("=" * 70)
         logger.info(f"Total collections: {collection_count}")
         logger.info(f"Total records: {total_records}")
+        logger.info(f"Total validated: {total_validated}")
+        logger.info(f"Total rejected: {total_rejected}")
         if collection_count > 0:
             logger.info(f"Average records/collection: {total_records / collection_count:.1f}")
+            logger.info(f"Validation rate: {total_validated / (total_validated + total_rejected) * 100:.1f}%")
         logger.info("=" * 70)
 
         return 0
