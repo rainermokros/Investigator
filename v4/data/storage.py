@@ -72,6 +72,7 @@ class DatabaseInitializer:
     def ensure_directories(self) -> None:
         """Ensure database directories exist."""
         for db_path in [
+            self.config.database.sentiment_db,  # Central database
             self.config.database.features_db,
             self.config.database.trades_db,
             self.config.database.positions_db,

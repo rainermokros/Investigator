@@ -135,16 +135,20 @@ class StrategyParams:
 class DatabasePaths:
     """Database file paths (relative to project root)."""
 
-    # V3 databases (for migration)
+    # Central database (new consolidated location)
+    SENTIMENT_DB: str = "db/sentiment_data.db"
+
+    # V3 databases (for migration, deprecated)
     V3_FEATURES_DB: str = "data/option_features.db"
     V3_TRADES_DB: str = "data/trades.db"
     V3_POSITIONS_DB: str = "data/positions.db"
 
-    # V4 databases
+    # V4 databases (deprecated - use SENTIMENT_DB instead)
     V4_FEATURES_DB: str = "v4/data/features.db"
     V4_TRADES_DB: str = "v4/data/trades.db"
     V4_POSITIONS_DB: str = "v4/data/positions.db"
     V4_BACKTEST_DB: str = "v4/data/backtest.db"
+    V4_ENTRY_DATA_DB: str = "v4/data/entry_data.db"  # Migrated to SENTIMENT_DB
 
 
 # ============================================================================

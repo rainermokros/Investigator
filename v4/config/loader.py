@@ -201,7 +201,8 @@ class ScheduleConfig:
 class DatabaseConfig:
     """Database paths configuration."""
 
-    features_db: str = DatabasePaths.V4_FEATURES_DB
+    sentiment_db: str = DatabasePaths.SENTIMENT_DB
+    features_db: str = DatabasePaths.V4_FEATURES_DB  # Deprecated, use sentiment_db
     trades_db: str = DatabasePaths.V4_TRADES_DB
     positions_db: str = DatabasePaths.V4_POSITIONS_DB
     backtest_db: str = DatabasePaths.V4_BACKTEST_DB
@@ -210,6 +211,7 @@ class DatabaseConfig:
     def from_dict(cls, data: Dict[str, Any]) -> 'DatabaseConfig':
         """Create DatabaseConfig from dictionary."""
         return cls(
+            sentiment_db=data.get('sentiment_db', DatabasePaths.SENTIMENT_DB),
             features_db=data.get('features_db', DatabasePaths.V4_FEATURES_DB),
             trades_db=data.get('trades_db', DatabasePaths.V4_TRADES_DB),
             positions_db=data.get('positions_db', DatabasePaths.V4_POSITIONS_DB),

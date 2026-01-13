@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
 """Quick view of entry data database."""
 import sqlite3
+import sys
 from pathlib import Path
 
-db_path = Path('v4/data/entry_data.db')
+# Add project root to path
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
+from v4.config.loader import load_config
+
+config = load_config()
+db_path = Path(config.database.sentiment_db)
 conn = sqlite3.connect(db_path)
 cursor = conn.cursor()
 

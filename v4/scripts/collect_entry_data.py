@@ -46,10 +46,13 @@ from v4.config.loader import load_config
 class ComprehensiveEntryCollector:
     """Collect comprehensive entry data with individual leg Greeks."""
 
-    def __init__(self, db_path: str = 'v4/data/entry_data.db'):
+    def __init__(self, db_path: str = None):
+        self.config = load_config()
+        # Use provided db_path or fall back to config
+        if db_path is None:
+            db_path = self.config.database.sentiment_db
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self.config = load_config()
         self.ib = IB()
         self.contracts_cache = {}  # Cache qualified contracts
 

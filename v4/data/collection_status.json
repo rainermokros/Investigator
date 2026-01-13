@@ -1,6 +1,6 @@
 {
   "last_updated": "2026-01-12T17:38:30.150552",
-  "database_path": "v4/data/entry_data.db",
+  "database_path": "db/sentiment_data.db",
   "statistics": {
     "total_records": 88,
     "snapshots_collected": 4,
