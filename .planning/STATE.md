@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2025-01-13)
 ## Current Position
 
 Phase: 3 of 9 (Two-Phase Data Collection) ⚙️ IN PROGRESS
-Plan: 2 of 3 in current phase (03-01 complete)
-Status: 03-01 complete, ready for 03-02
-Last activity: 2026-01-13 — Completed 03-01 (Morning Scheduler)
+Plan: 3 of 3 in current phase (03-01, 03-02 complete)
+Status: 03-01, 03-02 complete, ready for 03-03
+Last activity: 2026-01-13 — Completed 03-02 (Intraday Scheduler)
 
-Progress: █████████░░ 40%
+Progress: ██████████░░ 67%
 
 **Current Phase:** Phase 3 — Two-Phase Data Collection
 **Execution order:** 03-01 ✅ → 03-02 → 03-03 (03-02/03-03 can run in parallel)
@@ -105,6 +105,22 @@ Recent decisions affecting current work:
 - Logs to /tmp/morning_scheduler.log and logs/morning_scheduler_YYYYMMDD.log
 - Cron: 0 9 * * 1-5 /path/to/v4/schedulers/start_morning_scheduler.sh
 
+**Plan 03-02 (2026-01-13):**
+- Created intraday_scheduler.py with 9:30 AM - 4:00 PM ET market hours
+- Auto-start at 9:30 AM (sleeps if started early)
+- Auto-stop at 4:00 PM ET (graceful shutdown)
+- Connection pool integration (pool_size=4) from Phase 2
+- Collection loop every 10 minutes during market hours
+- Retry logic: 2 attempts with 30-second delay on IB errors
+- Graceful shutdown handling (SIGTERM/SIGINT)
+- Created start_intraday_scheduler.sh with virtual environment support
+- Created intraday_scheduler.service systemd unit for auto-start on boot
+- Comprehensive README with systemd and cron setup instructions
+- Test script with 7 tests (market hours, database, collector, IB connection, single collection, connection pool, flags)
+- Basic tests passing (market hours, database, flags)
+- Logs to /tmp/intraday_scheduler.log and logs/intraday_scheduler_YYYYMMDD.log
+- Expected performance: 72 records/collection, 2,808 records/day, 4x speedup with pool
+
 ### Deferred Issues
 
 None yet.
@@ -119,10 +135,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-01-13 13:41
-Stopped at: Phase 3 Plan 1 complete (03-01 Morning Scheduler)
+Last session: 2026-01-13 14:00
+Stopped at: Phase 3 Plan 2 complete (03-02 Intraday Scheduler)
 Resume file: None
 
 **Phase 2 Status:** 3/3 plans complete ✅
-**Phase 3 Status:** 1/3 plans complete (03-01 ✅, 03-02/03-03 remaining) ⚙️
-**Next:** Execute 03-02 (Intraday Scheduler) → 03-03 (Validation)
+**Phase 3 Status:** 2/3 plans complete (03-01 ✅, 03-02 ✅, 03-03 remaining) ⚙️
+**Next:** Execute 03-03 (Error Handling and Validation)
