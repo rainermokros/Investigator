@@ -22,6 +22,8 @@ Usage:
         logger.error(f"Failed to execute trade: {e}")
 """
 
+from typing import List
+
 
 # ============================================================================
 # Base Exception
@@ -433,6 +435,62 @@ class RiskLimitError(TradingError):
     """
 
     pass
+
+
+class TransactionalError(TradeExecutionError):
+    """
+    Raised when multi-leg transactional execution fails.
+
+    Used when atomic multi-leg execution encounters issues like:
+    - Partial fills (multiple legs filled when should be 0 or 1)
+    - OCA group failures
+    - Rollback failures
+    - Timeout waiting for atomic execution
+
+    Attributes:
+        oca_group: OCA group ID
+        partial_fills: Number of legs that filled
+        failed_legs: List of leg indices that failed
+
+    Example:
+        >>> raise TransactionalError(
+        ...     "Non-atomic execution detected",
+        ...     details={"oca_group": "OCA_123", "partial_fills": 2}
+        ... )
+    """
+
+    def __init__(
+        self,
+        message: str,
+        oca_group: str = None,
+        partial_fills: int = 0,
+        failed_legs: List[int] = None,
+        details: dict = None
+    ):
+        """
+        Initialize transactional error.
+
+        Args:
+            message: Error message
+            oca_group: OCA group ID
+            partial_fills: Number of legs that filled
+            failed_legs: List of failed leg indices
+            details: Additional error details
+        """
+        self.oca_group = oca_group
+        self.partial_fills = partial_fills
+        self.failed_legs = failed_legs or []
+
+        transaction_details = {
+            "oca_group": oca_group,
+            "partial_fills": partial_fills,
+            "failed_legs": self.failed_legs
+        }
+
+        if details:
+            transaction_details.update(details)
+
+        super().__init__(message, details=transaction_details)
 
 
 class InsufficientCapitalError(TradingError):

@@ -26,7 +26,7 @@ from uuid import uuid4
 from v4.utils.logging_setup import get_logger
 from v4.utils.errors import TradeExecutionError, IBOrderError
 from v4.config import Config
-from v4.execution.executor import TradeParams
+from v4.execution.types import TradeParams
 from v4.execution.order_manager import OrderManager, OrderInfo, OrderStatus
 
 # Try to import ib_async

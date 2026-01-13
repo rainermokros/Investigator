@@ -16,107 +16,18 @@ Usage:
 
 import asyncio
 import logging
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional, List, Union
 from datetime import datetime
-from dataclasses import dataclass
 
 from v4.utils.logging_setup import get_logger
-from v4.utils.errors import TradeExecutionError, RiskLimitError
+from v4.utils.errors import TradeExecutionError, RiskLimitError, TransactionalError
 from v4.config import Config
 
 from v4.execution.ib_connection import IBConnection
 from v4.execution.order_manager import OrderManager, OrderInfo
 from v4.execution.risk_manager import RiskManager
-
-
-@dataclass
-class TradeParams:
-    """
-    Trade parameters container.
-
-    Attributes:
-        symbol: Underlying symbol
-        action: Trade action (SELL_PUT, BUY_CALL, etc.)
-        strike: Strike price
-        expiration: Expiration date (YYYYMMDD)
-        dte: Days to expiration
-        premium: Premium per share
-        quantity: Number of contracts
-        order_type: Order type (MARKET, LIMIT, STOP)
-        limit_price: Limit price (for limit orders)
-        stop_price: Stop price (for stop orders)
-        probability: Model probability
-        zone: Prediction zone
-    """
-
-    symbol: str
-    action: str
-    strike: float
-    expiration: str
-    dte: int
-    premium: float
-    quantity: int = 1
-    order_type: str = 'LIMIT'
-    limit_price: Optional[float] = None
-    stop_price: Optional[float] = None
-    probability: Optional[float] = None
-    zone: Optional[str] = None
-
-    def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary."""
-        return {
-            'symbol': self.symbol,
-            'action': self.action,
-            'strike': self.strike,
-            'expiration': self.expiration,
-            'dte': self.dte,
-            'premium': self.premium,
-            'quantity': self.quantity,
-            'order_type': self.order_type,
-            'limit_price': self.limit_price,
-            'stop_price': self.stop_price,
-            'probability': self.probability,
-            'zone': self.zone
-        }
-
-
-@dataclass
-class TradeResult:
-    """
-    Trade execution result.
-
-    Attributes:
-        success: Whether execution was successful
-        trade_id: Unique trade ID
-        order_id: IB order ID
-        message: Result message
-        order_info: OrderInfo object
-        execution_time: Time of execution
-        errors: List of error messages
-    """
-
-    success: bool
-    trade_id: Optional[str] = None
-    order_id: Optional[int] = None
-    message: str = ""
-    order_info: Optional[OrderInfo] = None
-    execution_time: Optional[datetime] = None
-    errors: List[str] = None
-
-    def __post_init__(self):
-        if self.errors is None:
-            self.errors = []
-
-    def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary."""
-        return {
-            'success': self.success,
-            'trade_id': self.trade_id,
-            'order_id': self.order_id,
-            'message': self.message,
-            'execution_time': self.execution_time.isoformat() if self.execution_time else None,
-            'errors': self.errors
-        }
+from v4.execution.transactional_executor import TransactionalExecutor
+from v4.execution.types import TradeParams, TradeResult
 
 
 class TradeExecutor:
@@ -152,6 +63,7 @@ class TradeExecutor:
         # Create managers
         self.order_mgr = OrderManager(ib_conn, config)
         self.risk_mgr = RiskManager(ib_conn, config)
+        self.transactional_executor = TransactionalExecutor(ib_conn, config)
 
         # Trade counter
         self._trade_counter = 0
@@ -160,7 +72,7 @@ class TradeExecutor:
 
     async def execute_trade(
         self,
-        trade_params: TradeParams,
+        trade_params: Union[TradeParams, List[TradeParams]],
         contract: Any = None,
         skip_risk_checks: bool = False
     ) -> TradeResult:
@@ -168,7 +80,7 @@ class TradeExecutor:
         Execute a trade with full risk validation.
 
         Args:
-            trade_params: TradeParams object with trade details
+            trade_params: TradeParams object (single-leg) or List[TradeParams] (multi-leg)
             contract: IB contract object (optional, will be created if not provided)
             skip_risk_checks: Skip risk validation (for testing)
 
@@ -179,14 +91,27 @@ class TradeExecutor:
             TradeExecutionError: If execution fails
 
         Example:
+            >>> # Single-leg trade
             >>> params = TradeParams(
             ...     symbol='SPY', action='SELL_PUT', strike=450,
             ...     expiration='20250228', dte=45, premium=1.50
             ... )
             >>> result = await executor.execute_trade(params)
+            >>>
+            >>> # Multi-leg trade
+            >>> leg1 = TradeParams(symbol='SPY', action='SELL', strike=450, ...)
+            >>> leg2 = TradeParams(symbol='SPY', action='BUY', strike=440, ...)
+            >>> result = await executor.execute_trade([leg1, leg2])
         """
+
+        # Detect multi-leg trade
+        if self._detect_multi_leg(trade_params):
+            self.logger.info("Multi-leg trade detected, using TransactionalExecutor")
+            return await self.execute_multi_leg(trade_params, skip_risk_checks)
+
+        # Single-leg trade
         self.logger.info(
-            f"Executing trade: {trade_params.symbol} {trade_params.action} "
+            f"Executing single-leg trade: {trade_params.symbol} {trade_params.action} "
             f"${trade_params.strike} @ ${trade_params.premium:.2f}"
         )
 
@@ -468,3 +393,129 @@ class TradeExecutor:
             'active_orders': len(self.order_mgr.get_active_orders()),
             'timestamp': datetime.now().isoformat()
         }
+
+    def _detect_multi_leg(
+        self,
+        trade_params: Union[TradeParams, List[TradeParams]]
+    ) -> bool:
+        """
+        Detect if trade_params represents a multi-leg trade.
+
+        Args:
+            trade_params: TradeParams or List[TradeParams]
+
+        Returns:
+            True if multi-leg trade
+        """
+        return isinstance(trade_params, list) and len(trade_params) > 1
+
+    async def execute_multi_leg(
+        self,
+        legs: List[TradeParams],
+        skip_risk_checks: bool = False
+    ) -> TradeResult:
+        """
+        Execute multi-leg trade atomically using TransactionalExecutor.
+
+        Args:
+            legs: List of TradeParams
+            skip_risk_checks: Skip risk validation (for testing)
+
+        Returns:
+            TradeResult object
+
+        Raises:
+            TransactionalError: If atomic execution fails
+        """
+        if len(legs) < 2:
+            raise TradeExecutionError(
+                "Multi-leg trade requires at least 2 legs",
+                details={"num_legs": len(legs)}
+            )
+
+        self.logger.info(f"Executing multi-leg trade with {len(legs)} legs")
+
+        # Log all legs
+        for i, leg in enumerate(legs):
+            self.logger.info(
+                f"  Leg {i+1}: {leg.symbol} {leg.action} "
+                f"${leg.strike} @ ${leg.premium:.2f}"
+            )
+
+        # Step 1: Risk validation for all legs
+        if not skip_risk_checks:
+            self.logger.info("Validating all legs...")
+            for i, leg in enumerate(legs):
+                is_valid, errors = await self.risk_mgr.validate_trade(
+                    symbol=leg.symbol,
+                    action=leg.action,
+                    strike=leg.strike,
+                    dte=leg.dte,
+                    premium=leg.premium,
+                    quantity=leg.quantity,
+                    probability=leg.probability
+                )
+
+                if not is_valid:
+                    self.logger.error(f"Risk validation failed for leg {i}: {errors}")
+                    return TradeResult(
+                        success=False,
+                        message=f"Risk validation failed for leg {i+1}",
+                        errors=errors
+                    )
+
+        # Step 2: Execute atomically
+        try:
+            tx_result = await self.transactional_executor.execute_multi_leg_trade(legs)
+
+            # Check atomicity
+            if not tx_result.atomic:
+                self.logger.error(
+                    f"Non-atomic execution: {tx_result.filled_legs} legs filled"
+                )
+                raise TransactionalError(
+                    f"Non-atomic execution detected",
+                    oca_group=tx_result.oca_group,
+                    partial_fills=tx_result.filled_legs
+                )
+
+            # Generate trade ID
+            self._trade_counter += 1
+            trade_id = f"MULTILEG_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{self._trade_counter}"
+
+            self.logger.info(
+                f"✓ Multi-leg trade executed successfully: {trade_id} "
+                f"({tx_result.filled_legs} filled, {tx_result.cancelled_legs} cancelled)"
+            )
+
+            # Convert TransactionResult to TradeResult
+            # Use first order_id as primary
+            primary_order_id = None
+            if tx_result.order_results:
+                primary_order_id = tx_result.order_results[0].order_id
+
+            return TradeResult(
+                success=True,
+                trade_id=trade_id,
+                order_id=primary_order_id,
+                message=tx_result.message,
+                execution_time=datetime.now(),
+                errors=tx_result.errors
+            )
+
+        except TransactionalError as e:
+            self.logger.error(f"Transactional execution failed: {e}")
+            return TradeResult(
+                success=False,
+                message=f"Multi-leg execution failed: {str(e)}",
+                errors=[str(e)],
+                execution_time=datetime.now()
+            )
+
+        except Exception as e:
+            self.logger.error(f"Multi-leg execution failed: {e}")
+            return TradeResult(
+                success=False,
+                message=f"Execution failed: {str(e)}",
+                execution_time=datetime.now()
+            )
