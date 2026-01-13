@@ -40,25 +40,36 @@ def setup_logging(symbol: str = None) -> logging.Logger:
 
 
 def load_price_data(db_path: str, symbols: list, start_date: str = None, end_date: str = None) -> pd.DataFrame:
-    """Load close prices from market_data table."""
+    """
+    Load daily closing prices from market_data table.
+
+    Aggregates intraday data to daily closing prices (last close of each day).
+    Filters out bad prices (< 1 or > 10000).
+    """
     conn = sqlite3.connect(db_path)
 
+    # Aggregate to daily closing prices
     query = f"""
-        SELECT date, symbol, close
+        SELECT
+            DATE(date) as date,
+            symbol,
+            MAX(close) as close
         FROM market_data
         WHERE symbol IN ({','.join(['?' for _ in symbols])})
+            AND close > 1
+            AND close < 10000
     """
     params = symbols.copy()
 
     if start_date:
-        query += " AND date >= ?"
+        query += " AND DATE(date) >= ?"
         params.append(start_date)
 
     if end_date:
-        query += " AND date <= ?"
+        query += " AND DATE(date) <= ?"
         params.append(end_date)
 
-    query += " ORDER BY date, symbol"
+    query += " GROUP BY DATE(date), symbol ORDER BY DATE(date), symbol"
 
     df = pd.read_sql_query(query, conn, params=params)
     conn.close()
