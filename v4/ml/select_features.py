@@ -83,7 +83,11 @@ def load_features_from_views(conn):
     logger.info("Merging views on date and symbol...")
     merged = dfs[0]
     for df in dfs[1:]:
-        merged = merged.merge(df, on=['date', 'symbol'], how='outer')
+        # Merge with suffixes to avoid duplicate column names
+        merged = merged.merge(df, on=['date', 'symbol'], how='outer', suffixes=('', '_dup'))
+
+    # Remove duplicate columns (keep first occurrence)
+    merged = merged.loc[:, ~merged.columns.duplicated()]
 
     logger.info(f"Merged features: {len(merged)} rows, {len(merged.columns)} columns")
 
