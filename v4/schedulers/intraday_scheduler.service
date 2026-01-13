@@ -1,0 +1,23 @@
+[Unit]
+Description=V4 Intraday Data Collection Scheduler
+After=network.target ib-gateway.service
+
+[Service]
+Type=simple
+User=bigballs
+WorkingDirectory=/home/bigballs/project/bot
+ExecStart=/home/bigballs/project/bot/v4/schedulers/intraday_scheduler.py
+Restart=always
+RestartSec=60
+StandardOutput=append:/home/bigballs/project/bot/logs/intraday_scheduler.log
+StandardError=append:/home/bigballs/project/bot/logs/intraday_scheduler_error.log
+
+# Security settings
+NoNewPrivileges=true
+PrivateTmp=true
+
+# Resource limits
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
