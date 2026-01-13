@@ -85,11 +85,12 @@ def load_features_from_views(conn):
     logger.info("Merging views on date and symbol...")
     merged = dfs[0]
     for i, df in enumerate(dfs[1:], 1):
+        # Use inner join to avoid Cartesian product (only keep dates in all views)
         # Add suffixes to avoid duplicate column names
         merged = merged.merge(
             df,
             on=['date', 'symbol'],
-            how='outer',
+            how='inner',
             suffixes=('', f'_{i}')
         )
 
