@@ -42,8 +42,8 @@ None (No specialized domain expertise skills available)
 - [x] **Phase 1: Foundation & ETF Universe** - Define 70+ ETF list, expand existing infrastructure ✅ COMPLETE
 - [x] **Phase 2: IB API Connection Manager** - Global connection with rate limiting (reuse existing `ib_connection.py`) ✅ COMPLETE
 - [x] **Phase 3: Two-Phase Data Collection** - After close + Before open collection (reuse `collect_entry_data.py`) ✅ COMPLETE
-- [ ] **Phase 4: ML Feature Engineering** - Enhance existing feature collection (reuse schema)
-- [ ] **Phase 5: ML Prediction Engine** - Entry/exit signals, position sizing (reuse `run_hierarchical_predictions.py`)
+- [ ] **Phase 4: ML Feature Engineering** - Build feature pool, generate targets, select top 100 features ⏳ IN PROGRESS
+- [ ] **Phase 5: ML Prediction Engine** - Train XGBoost models, generate predictions, track drift
 - [ ] **Phase 6: Options Strategies** - Iron Condor, Call/Put Spreads (enhance existing)
 - [ ] **Phase 7: Transactional Execution** - All-or-nothing trades (reuse `execute_prediction_trades.py`)
 - [ ] **Phase 8: KPI Dashboard** - Build KPIs from collected data (NO real-time monitoring)
@@ -140,40 +140,46 @@ Plans:
 
 **Summary**: Two-phase data collection system complete. Morning scheduler collects historical data at 9:00 AM ET. Intraday scheduler collects option legs every 10 minutes from 9:30 AM - 4:00 PM ET. Both schedulers have validation and error handling to prevent "bad data = bad model".
 
-### Phase 4: ML Feature Engineering
+### Phase 4: ML Feature Engineering ⏳ IN PROGRESS
 
-**Goal**: Enhance existing feature collection with additional features for 70+ ETFs
+**Goal**: Build feature pool from database views (~305 features), generate binary targets (z-score normalization), select top 100 features per asset
+
+**Status**: 1/2 plans complete (04-01 ✅, 04-02 ⏳)
 
 **Depends on**: Phase 3
 
-**Research**: Unlikely (reuse existing schema from `entry_data.db`)
+**Research**: Complete (user specifications provided)
 
 **Plans**: 2 plans
 
-**REUSE**: `v4/data/entry_data.db` schema (option_leg_features table)
-
 Plans:
-- [ ] 04-01: Enhance existing feature schema (add sector ETF features, correlation metrics)
-- [ ] 04-02: Add feature quality validation and anomaly detection for 70+ ETF scale
+- [x] 04-01: Target Generation with Z-Score Normalization ✅ (Completed 2026-01-13)
+  - Created generate_targets.py with 5-day forward return calculation
+  - Implemented z-score normalization with 6-month rolling window (126 trading days)
+  - Fixed z-score thresholds: -0.5 (bearish, DOWN), +0.5 (bullish, UP)
+  - Per-asset calculation: SPY, QQQ, IWM each have own volatility profile
+  - Aggregate intraday market_data to daily closing prices
+  - Generated 2,405 targets: SPY (763), QQQ (821), IWM (821)
+  - Class balance: ~52% DOWN, ~48% UP (expected ~50/50)
+  - Created 4 database tables: model_targets, production_models, feature_importance, daily_predictions
+- [ ] 04-02: Feature Selection - Select top 100 features per asset + IV NaN fixes
+
+**Summary**: Target generation complete with z-score normalization. Ready for feature selection using XGBoost to identify top 100 features per asset (SPY, QQQ, IWM).
 
 ### Phase 5: ML Prediction Engine
 
-**Goal**: Generate entry/exit signals, position sizes, stop loss/take profit for all strategies
+**Goal**: Train production XGBoost models with Bayesian Optimization, generate daily predictions, track model drift
 
 **Depends on**: Phase 4
 
-**Research**: Likely (ML model integration, position sizing formulas)
-
-**Research topics**: XGBoost model serving, options position sizing, risk-based SL/TP
+**Research**: Complete (user specifications provided)
 
 **Plans**: 3 plans
 
-**REUSE**: `v4/scripts/run_hierarchical_predictions.py`, `v4/strategies/binary_prediction_strategy.py`
-
 Plans:
-- [ ] 05-01: Integrate existing hierarchical ML models for 70+ ETFs (expand from 3 ETFs)
-- [ ] 05-02: Implement position size prediction (account-based, delta-neutral, margin-aware)
-- [ ] 05-03: Add stop loss, take profit, trailing stop calculations (volatility-adjusted, delta-based)
+- [ ] 05-01: Model Training - XGBoost + Bayesian Optimization with overfitting prevention
+- [ ] 05-02: Production Features - Create streamlined views (top 100 features only)
+- [ ] 05-03: Prediction & Drift Tracking - Daily predictions + weekly drift analysis
 
 ### Phase 6: Options Strategies
 

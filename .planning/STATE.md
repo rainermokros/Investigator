@@ -9,22 +9,22 @@ See: .planning/PROJECT.md (updated 2025-01-13)
 
 ## Current Position
 
-Phase: 4 of 9 (ML Feature Engineering) - READY TO START
-Plan: 1 of 2 in current phase (04-01, 04-02)
-Status: Phase 3 complete! All 3 plans executed successfully
-Last activity: 2026-01-13 — Completed 03-03 (Error Handling and Validation)
+Phase: 4 of 9 (ML Feature Engineering)
+Plan: 1 of 2 in current phase (04-01 ✅, 04-02 ⏳)
+Status: Plan 04-01 complete! Ready for 04-02 (Feature Selection)
+Last activity: 2026-01-13 — Completed 04-01 (Target Generation with Z-Score Normalization)
 
-Progress: ███████████ 100% (Phase 3)
+Progress: ████████░░░ 50% (Phase 4)
 
 **Previous Phase:** Phase 3 — Two-Phase Data Collection ✅ COMPLETE
-**Execution order:** 03-01 ✅ → 03-02 ✅ → 03-03 ✅ (all complete)
+**Execution order:** 03-01 ✅ → 03-02 ✅ → 03-03 ✅ → 04-01 ✅ → 04-02 ⏳
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 10 (Phase 0: 2, Phase 1: 1, Phase 2: 3, Phase 3: 3)
+- Total plans completed: 11 (Phase 0: 2, Phase 1: 1, Phase 2: 3, Phase 3: 3, Phase 4: 1)
 - Average duration: < 1 hour
-- Total execution time: ~4.5 hours
+- Total execution time: ~5 hours
 
 **By Phase:**
 
@@ -34,9 +34,10 @@ Progress: ███████████ 100% (Phase 3)
 | 1 | 1 | 1 | 16 min |
 | 2 | 3 | 3 | 30 min |
 | 3 | 3 | 3 | 20 min |
+| 4 | 2 | 1 | 15 min |
 
 **Recent Trend:**
-- Last 10 plans: 00-01, 00-02, 01-01, 02-01, 02-02, 02-03, 03-01, 03-02, 03-03 (all complete)
+- Last 11 plans: 00-01, 00-02, 01-01, 02-01, 02-02, 02-03, 03-01, 03-02, 03-03, 04-01 (all complete)
 - Trend: → maintaining velocity
 
 ## Accumulated Context
@@ -138,6 +139,22 @@ Recent decisions affecting current work:
 - Database integrity maintained (no bad data inserted)
 - Prevents "bad data = bad model" by ensuring data quality before insertion
 
+**Plan 04-01 (2026-01-13):**
+- Target generation using z-score normalization with 6-month rolling window (126 trading days)
+- Fixed z-score thresholds: -0.5 (bearish, DOWN), +0.5 (bullish, UP)
+- Per-asset calculation: SPY, QQQ, IWM each have own volatility profile
+- 5-day forward return calculation from daily closing prices
+- Middle 1/3 dropped (ambiguous/sideways samples with -0.5 < z < 0.5)
+- Created 4 database tables: model_targets, production_models, feature_importance, daily_predictions
+- Aggregate intraday market_data to daily closing prices (MAX close per day)
+- Filter bad prices (< 1 or > 10000) to prevent data quality issues
+- Generated 2,405 targets: SPY (763), QQQ (821), IWM (821)
+- Class balance: ~52% DOWN, ~48% UP (expected ~50/50)
+- Z-score statistics: mean ~-0.09 (expected ~0.0), std ~1.30 (expected ~1.0)
+- Date range: 2020-06-08 to 2026-01-07 (~5.5 years)
+- Sample 5-day returns: SPY (-1.2% to +1.7%), QQQ (-1.7% to +2.2%), IWM (-1.2% to +4.8%)
+- All data stored in database (no external files)
+
 ### Deferred Issues
 
 None yet.
@@ -152,10 +169,10 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-01-13 15:30
-Completed: Phase 3 Plan 3 complete (03-03 Error Handling and Validation)
+Last session: 2026-01-13 15:04
+Completed: Phase 4 Plan 1 complete (04-01 Target Generation with Z-Score Normalization)
 Resume file: None
 
-**Phase 2 Status:** 3/3 plans complete ✅
 **Phase 3 Status:** 3/3 plans complete ✅ (03-01 ✅, 03-02 ✅, 03-03 ✅)
-**Next:** Phase 4 (ML Feature Engineering) - 2 plans (04-01, 04-02)
+**Phase 4 Status:** 1/2 plans complete (04-01 ✅, 04-02 ⏳)
+**Next:** Phase 4 Plan 2 (04-02 Feature Selection) - Select top 100 features per asset
