@@ -64,7 +64,11 @@ def load_features_from_views(conn):
     dfs = []
     for view in views:
         logger.info(f"  Loading {view}...")
-        df = pd.read_sql_query(f"SELECT * FROM {view}", conn)
+        # Filter to only SPY, QQQ, IWM to avoid memory explosion
+        df = pd.read_sql_query(
+            f"SELECT * FROM {view} WHERE symbol IN ('SPY', 'QQQ', 'IWM')",
+            conn
+        )
         logger.info(f"    {len(df)} rows, {len(df.columns)} columns")
 
         # Only include views with 'symbol' column
