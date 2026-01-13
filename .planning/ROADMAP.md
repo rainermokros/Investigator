@@ -2,168 +2,252 @@
 
 ## Overview
 
-Build an automated options trading system for 70+ ETFs using ML-driven signals. The system integrates with Interactive Brokers API, collects comprehensive market data, generates predictions using machine learning, and executes options strategies (Iron Condor, Call Spread, Put Spread) transactionally with robust risk management.
+Build an automated options trading system for 70+ ETFs using ML-driven signals. The system reuses existing v4 infrastructure (data collection, strategies, scripts), consolidates multiple databases into one, and implements two-phase data collection (after-market close + pre-market open) with KPI-based monitoring.
 
-**Journey:** Foundation → IB Integration → Data Collection → ML Predictions → Strategies → Execution → Testing
+**Journey:** Database Cleanup → Foundation → IB Integration → Data Collection → ML → Strategies → Execution → KPIs
 
 ## Domain Expertise
 
 None (No specialized domain expertise skills available)
 
+## Key Architectural Decisions
+
+- **Two-phase data collection**: After market close (4:00 PM ET) + Before market open (8:30 AM ET)
+- **KPI-based monitoring**: Reuse collected data, build KPIs on active strategies (NO real-time monitoring)
+- **Reuse existing code**: Leverage `v4/scripts/collect_entry_data.py`, existing strategies, databases
+- **Single database**: Consolidate `v4/data/entry_data.db`, JSON files, and other DBs into `db/sentiment_data.db`
+
+## Existing Infrastructure (Reuse)
+
+**Scripts:**
+- `v4/scripts/collect_entry_data.py` — 24-leg option collection (50+ features, 10-min intervals)
+- `v4/scripts/execute_prediction_trades.py` — Trade execution
+- `v4/scripts/monitor_positions.py` — Position monitoring
+- `v4/scripts/run_hierarchical_predictions.py` — ML predictions
+
+**Databases:**
+- `v4/data/entry_data.db` — Main features DB (88 records, option_leg_features table)
+- `v4/data/active_strategies.json` — Active strategy tracking
+- `v4/data/collection_status.json` — Collection statistics
+- `v4/data/predictions/` — Historical predictions
+
+**Strategies:**
+- `v4/strategies/iron_condor_strategy.py` — Iron Condor (reuse as base)
+- `v4/strategies/binary_prediction_strategy.py` — ML-based entry/exit
+- `v4/strategies/wheel_strategy.py` — Put selling (reference)
+
 ## Phases
 
-- [ ] **Phase 1: Foundation & Database** - Central SQLite database, ETF universe, project structure
-- [ ] **Phase 2: IB API Connection Manager** - Global connection manager with rate limiting and transactional execution
-- [ ] **Phase 3: Market Data Collection** - Pre-market data collection for 70+ ETFs with 24-leg option chains
-- [ ] **Phase 4: ML Feature Engineering** - Feature extraction, Greeks calculation, feature storage
-- [ ] **Phase 5: ML Prediction Engine** - Entry/exit signals, position sizing, stop loss/take profit
-- [ ] **Phase 6: Options Strategies** - Iron Condor, Call Spread, Put Spread implementations
-- [ ] **Phase 7: Trade Execution & Risk** - Transactional execution, all-or-nothing trades, real-time monitoring
-- [ ] **Phase 8: Integration & Testing** - End-to-end testing with paper trading account
+- [ ] **Phase 0: Database Cleanup** - Consolidate multiple DBs into single `db/sentiment_data.db`
+- [ ] **Phase 1: Foundation & ETF Universe** - Define 70+ ETF list, expand existing infrastructure
+- [ ] **Phase 2: IB API Connection Manager** - Global connection with rate limiting (reuse existing `ib_connection.py`)
+- [ ] **Phase 3: Two-Phase Data Collection** - After close + Before open collection (reuse `collect_entry_data.py`)
+- [ ] **Phase 4: ML Feature Engineering** - Enhance existing feature collection (reuse schema)
+- [ ] **Phase 5: ML Prediction Engine** - Entry/exit signals, position sizing (reuse `run_hierarchical_predictions.py`)
+- [ ] **Phase 6: Options Strategies** - Iron Condor, Call/Put Spreads (enhance existing)
+- [ ] **Phase 7: Transactional Execution** - All-or-nothing trades (reuse `execute_prediction_trades.py`)
+- [ ] **Phase 8: KPI Dashboard** - Build KPIs from collected data (NO real-time monitoring)
 
 ## Phase Details
 
-### Phase 1: Foundation & Database
+### Phase 0: Database Cleanup
 
-**Goal**: Establish central SQLite database and define 70+ ETF universe
+**Goal**: Consolidate multiple databases and JSON files into single `db/sentiment_data.db`
 
 **Depends on**: Nothing (first phase)
 
-**Research**: Unlikely (standard SQLite setup, known ETF list)
+**Research**: Unlikely (database migration, standard SQLite)
 
 **Plans**: 2 plans
 
 Plans:
-- [ ] 01-01: Create central SQLite database schema at `db/sentiment_data.db` with tables for trades, positions, market_data, ml_features, predictions, etf_universe
-- [ ] 01-02: Define and populate 70+ ETF universe with conids, symbols, and metadata
+- [ ] 00-01: Migrate `v4/data/entry_data.db` to `db/sentiment_data.db` preserving all schema and data
+- [ ] 00-02: Consolidate JSON files (active_strategies.json, predictions/, collection_status.json) into database tables
+
+### Phase 1: Foundation & ETF Universe
+
+**Goal**: Define 70+ ETF universe and expand infrastructure for larger scale
+
+**Depends on**: Phase 0
+
+**Research**: Likely (ETF selection criteria, conId lookup)
+
+**Research topics**: 70+ ETF list selection, IB conId lookup optimization, ETF universe management
+
+**Plans**: 2 plans
+
+Plans:
+- [ ] 01-01: Define and populate 70+ ETF universe table with conIds, symbols, sectors, trading hours
+- [ ] 01-02: Update existing scripts to handle 70+ ETFs (expand from SPY/QQQ/IWM)
 
 ### Phase 2: IB API Connection Manager
 
-**Goal**: Build global connection manager with rate limiting and transactional execution framework
+**Goal**: Enhance existing IB connection with rate limiting and transactional execution
 
 **Depends on**: Phase 1
 
-**Research**: Likely (ib_async library patterns, rate limit best practices)
+**Research**: Likely (rate limit patterns, transactional order API)
 
-**Research topics**: Current ib_async API documentation, IB rate limit specifications, transactional order patterns
-
-**Plans**: 3 plans
-
-Plans:
-- [ ] 02-01: Implement global IB connection manager with connection pooling and auto-reconnect
-- [ ] 02-02: Add rate limiter to prevent errors 321, 162, 200 with request queuing and pacing delays
-- [ ] 02-03: Build transactional execution framework (all-or-nothing, atomic operations, rollback on failure)
-
-### Phase 3: Market Data Collection
-
-**Goal**: Pre-market data collection system for 70+ ETFs with 24-leg option chains and 10-minute intraday updates
-
-**Depends on**: Phase 1, Phase 2
-
-**Research**: Likely (ib_async market data API, option chain fetching patterns)
-
-**Research topics**: ib_async option chain API, efficient batch data fetching, handling IB data limits
+**Research topics**: IB API rate limits (errors 321, 162, 200), atomic order patterns, bracket orders
 
 **Plans**: 3 plans
 
+**REUSE**: `v4/execution/ib_connection.py`, `v4/execution/executor.py`
+
 Plans:
-- [ ] 03-01: Implement pre-market data collector for 70+ ETFs (price, bid, ask, volume, IV)
-- [ ] 03-02: Build 24-leg option chain data collector (all strikes, all expirations)
-- [ ] 03-03: Create 10-minute intraday data recollection system with Greeks tracking
+- [ ] 02-01: Add rate limiter to existing `IBConnection` (request queuing, pacing delays, error 321/162/200 prevention)
+- [ ] 02-02: Implement transactional execution framework (all-or-nothing, atomic multi-leg orders, rollback)
+- [ ] 02-03: Add connection pooling for 70+ ETF concurrent data requests
+
+### Phase 3: Two-Phase Data Collection
+
+**Goal**: Implement after-market close and pre-market open data collection for 70+ ETFs
+
+**Depends on**: Phase 2
+
+**Research**: Unlikely (reuse existing `collect_entry_data.py`)
+
+**Plans**: 3 plans
+
+**REUSE**: `v4/scripts/collect_entry_data.py` (24-leg collection, 50+ features)
+
+**Timing**:
+- After market close: 4:00-4:30 PM ET (collect EOD data)
+- Before market open: 8:30-9:00 AM ET (collect pre-market data)
+
+Plans:
+- [ ] 03-01: Create after-market close collector (4:00 PM ET) - reuse existing collector, expand to 70+ ETFs
+- [ ] 03-02: Create pre-market open collector (8:30 AM ET) - collect updated Greeks, IV, prices
+- [ ] 03-03: Add scheduler for automated two-phase collection (cron-like timing)
 
 ### Phase 4: ML Feature Engineering
 
-**Goal**: Extract and store ML features from market data including Greeks and option chain metrics
+**Goal**: Enhance existing feature collection with additional features for 70+ ETFs
 
 **Depends on**: Phase 3
 
-**Research**: Likely (options feature engineering best practices, Greeks calculations)
-
-**Research topics**: Options feature engineering patterns, Greeks calculation libraries, feature normalization techniques
+**Research**: Unlikely (reuse existing schema from `entry_data.db`)
 
 **Plans**: 2 plans
 
+**REUSE**: `v4/data/entry_data.db` schema (option_leg_features table)
+
 Plans:
-- [ ] 04-01: Implement feature extraction engine from option chain data (Greeks, IV, spreads, DTE)
-- [ ] 04-02: Build feature storage system with historical tracking in central database
+- [ ] 04-01: Enhance existing feature schema (add sector ETF features, correlation metrics)
+- [ ] 04-02: Add feature quality validation and anomaly detection for 70+ ETF scale
 
 ### Phase 5: ML Prediction Engine
 
-**Goal**: Generate entry/exit signals, position sizes, stop loss/take profit using ML models
+**Goal**: Generate entry/exit signals, position sizes, stop loss/take profit for all strategies
 
 **Depends on**: Phase 4
 
-**Research**: Likely (ML model integration, position sizing algorithms)
+**Research**: Likely (ML model integration, position sizing formulas)
 
-**Research topics**: XGBoost model serving, position sizing formulas, options-specific risk metrics
+**Research topics**: XGBoost model serving, options position sizing, risk-based SL/TP
 
 **Plans**: 3 plans
 
+**REUSE**: `v4/scripts/run_hierarchical_predictions.py`, `v4/strategies/binary_prediction_strategy.py`
+
 Plans:
-- [ ] 05-01: Integrate ML models for entry/exit signal generation
-- [ ] 05-02: Implement position size prediction based on ML confidence and account parameters
-- [ ] 05-03: Build stop loss, take profit, and trailing stop calculation engine
+- [ ] 05-01: Integrate existing hierarchical ML models for 70+ ETFs (expand from 3 ETFs)
+- [ ] 05-02: Implement position size prediction (account-based, delta-neutral, margin-aware)
+- [ ] 05-03: Add stop loss, take profit, trailing stop calculations (volatility-adjusted, delta-based)
 
 ### Phase 6: Options Strategies
 
-**Goal**: Implement Iron Condor, Call Spread, and Put Spread strategies with ML-driven strike selection
+**Goal**: Implement Iron Condor, Call Spread, Put Spread with ML-driven signals
 
 **Depends on**: Phase 5
 
-**Research**: Likely (options strategy implementation details, delta-based strike selection)
-
-**Research topics**: Iron Condor construction, spread strategies, delta-based strike selection algorithms
+**Research**: Unlikely (reuse existing strategy implementations)
 
 **Plans**: 3 plans
 
+**REUSE**: Existing Iron Condor logic, `v4/strategies/base_strategy.py`
+
 Plans:
-- [ ] 06-01: Implement Iron Condor strategy with ML signal integration
-- [ ] 06-02: Implement Call Spread strategy (bearish) with delta-based strike selection
-- [ ] 06-03: Implement Put Spread strategy (bullish) with delta-based strike selection
+- [ ] 06-01: Enhance Iron Condor strategy (reuse existing, add ML signal integration for 70+ ETFs)
+- [ ] 06-02: Implement Call Spread strategy (bearish, delta-based strike selection, ML-guided)
+- [ ] 06-03: Implement Put Spread strategy (bullish, delta-based strike selection, ML-guided)
 
-### Phase 7: Trade Execution & Risk
+### Phase 7: Transactional Execution
 
-**Goal**: Transactional trade execution with all-or-nothing logic and real-time risk monitoring
+**Goal**: Execute all-or-nothing trades with atomic multi-leg orders
 
 **Depends on**: Phase 6
 
-**Research**: Likely (IB order API, transactional execution patterns, options margin requirements)
+**Research**: Likely (IB multi-leg order API, bracket orders)
 
-**Research topics**: IB order placement API, bracket orders, options margin calculation, real-time P&L tracking
+**Research topics**: IB OCA (One-Cancels-All) orders, bracket order API, atomic execution patterns
 
 **Plans**: 3 plans
 
+**REUSE**: `v4/scripts/execute_prediction_trades.py`, `v4/execution/executor.py`
+
 Plans:
-- [ ] 07-01: Implement transactional trade executor (all-or-nothing, atomic multi-leg orders)
-- [ ] 07-02: Build real-time position monitoring with P&L tracking and Greeks updates
-- [ ] 07-03: Add risk checks (margin limits, position size limits, exposure limits)
+- [ ] 07-01: Implement all-or-nothing execution (atomic multi-leg orders, reject partial fills)
+- [ ] 07-02: Add order confirmation and validation (match strategy, check limits, verify execution)
+- [ ] 07-03: Implement order retry logic with exponential backoff (respect rate limits)
 
-### Phase 8: Integration & Testing
+### Phase 8: KPI Dashboard
 
-**Goal**: End-to-end system testing with paper trading account and production readiness
+**Goal**: Build KPIs from collected data, monitor active strategies (NO real-time monitoring)
 
 **Depends on**: Phase 7
 
-**Research**: Unlikely (testing existing components, integration work)
+**Research**: Unlikely (KPI calculation from existing data)
 
 **Plans**: 2 plans
 
+**REUSE**: `v4/data/active_strategies.json`, `v4/data/collection_status.json`, collected market data
+
+**KPIs** (built from collected data):
+- Portfolio P&L (per strategy, per ETF, total)
+- Win rate / Loss rate
+- Average hold time
+- Greeks exposure (delta, gamma, theta, vega)
+- Margin utilization
+- Strategy performance ranking
+- Data collection health (coverage, gaps, delays)
+
 Plans:
-- [ ] 08-01: Build end-to-end orchestration pipeline (data collection → predictions → execution)
-- [ ] 08-02: Paper trading testing with validation of all strategies and edge cases
+- [ ] 08-01: Build KPI calculation engine (read from database, calculate metrics, no IB API calls)
+- [ ] 08-02: Create KPI dashboard/CLI (display metrics, alert on thresholds, historical trends)
 
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
+Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation & Database | 0/2 | Not started | - |
+| 0. Database Cleanup | 0/2 | Not started | - |
+| 1. Foundation & ETF Universe | 0/2 | Not started | - |
 | 2. IB API Connection Manager | 0/3 | Not started | - |
-| 3. Market Data Collection | 0/3 | Not started | - |
+| 3. Two-Phase Data Collection | 0/3 | Not started | - |
 | 4. ML Feature Engineering | 0/2 | Not started | - |
 | 5. ML Prediction Engine | 0/3 | Not started | - |
 | 6. Options Strategies | 0/3 | Not started | - |
-| 7. Trade Execution & Risk | 0/3 | Not started | - |
-| 8. Integration & Testing | 0/2 | Not started | - |
+| 7. Transactional Execution | 0/3 | Not started | - |
+| 8. KPI Dashboard | 0/2 | Not started | - |
+
+## Reuse Summary
+
+**Existing Code to Reuse:**
+- ✅ `v4/scripts/collect_entry_data.py` — Data collection (24 legs, 50+ features)
+- ✅ `v4/execution/ib_connection.py` — IB connection (add rate limiting)
+- ✅ `v4/execution/executor.py` — Trade executor (add transactional logic)
+- ✅ `v4/scripts/execute_prediction_trades.py` — Execution script
+- ✅ `v4/scripts/run_hierarchical_predictions.py` — ML predictions
+- ✅ `v4/strategies/binary_prediction_strategy.py` — ML strategy base
+- ✅ `v4/data/entry_data.db` schema — Feature database schema
+
+**New Development Needed:**
+- Rate limiting for IB API
+- Two-phase scheduler (after close + before open)
+- 70+ ETF expansion
+- Database consolidation
+- KPI calculation engine
+- All-or-nothing transactional execution
