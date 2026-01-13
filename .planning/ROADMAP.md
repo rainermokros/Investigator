@@ -61,7 +61,7 @@ None (No specialized domain expertise skills available)
 **Plans**: 2 plans
 
 Plans:
-- [ ] 00-01: Migrate `v4/data/entry_data.db` to `db/sentiment_data.db` preserving all schema and data
+- [x] 00-01: Migrate `v4/data/entry_data.db` to `db/sentiment_data.db` preserving all schema and data ✅ (Completed 2025-01-13)
 - [ ] 00-02: Consolidate JSON files (active_strategies.json, predictions/, collection_status.json) into database tables
 
 ### Phase 1: Foundation & ETF Universe
@@ -223,7 +223,7 @@ Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 0. Database Cleanup | 0/2 | Not started | - |
+| 0. Database Cleanup | 1/2 | In Progress | 00-01 (2025-01-13) |
 | 1. Foundation & ETF Universe | 0/2 | Not started | - |
 | 2. IB API Connection Manager | 0/3 | Not started | - |
 | 3. Two-Phase Data Collection | 0/3 | Not started | - |
@@ -248,6 +248,6 @@ Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 →
 - Rate limiting for IB API
 - Two-phase scheduler (after close + before open)
 - 70+ ETF expansion
-- Database consolidation
+- ~~Database consolidation~~ ✅ (Completed 2025-01-13)
 - KPI calculation engine
 - All-or-nothing transactional execution
