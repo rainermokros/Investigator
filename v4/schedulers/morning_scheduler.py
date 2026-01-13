@@ -31,6 +31,7 @@ sys.path.insert(0, str(project_root))
 
 from tws_data_fetcher import TWSDataFetcher
 from v4.config import get_config
+from v4.schedulers.validation import Validator
 
 
 def setup_logging():
@@ -103,6 +104,103 @@ def connect_with_retry(fetcher, max_retries=2, retry_delay=30):
                 return False
 
 
+def validate_and_insert_data(fetcher, validator, bars, params, retry_count=0):
+    """
+    Validate and insert market data.
+
+    Args:
+        fetcher: TWSDataFetcher instance
+        validator: Validator instance
+        bars: List of bars from IB
+        params: Contract parameters dict
+        retry_count: Number of retries attempted
+
+    Returns:
+        Tuple of (success, bars_inserted)
+    """
+    contract = params['contract']
+    symbol = contract.symbol
+    what_to_show = params['whatToShow']
+
+    # Prepare data for validation
+    import sqlite3
+    with fetcher._get_db_connection() as conn:
+        cursor = conn.cursor()
+
+        # Get sec_type from trading table
+        cursor.execute(
+            "SELECT sec_type FROM trading WHERE symbol = ? AND what_to_show = ? LIMIT 1",
+            (symbol, what_to_show)
+        )
+        result = cursor.fetchone()
+        sec_type = result[0] if result else 'STK'
+
+    # Convert bars to validation format
+    data_to_validate = [
+        (symbol, what_to_show, bar.date, bar.open, bar.high, bar.low,
+         bar.close, bar.volume, bar.average, bar.barCount, sec_type)
+        for bar in bars
+    ]
+
+    # Validate data
+    is_valid, errors = validator.validate_market_data(data_to_validate, symbol, what_to_show)
+
+    if not is_valid:
+        logger.error(f"✗ Validation failed for {symbol}-{what_to_show}:")
+        for error in errors:
+            logger.error(f"  - {error}")
+
+        # Retry once with 60-second delay
+        if retry_count < 1:
+            logger.info(f"Retrying collection for {symbol}-{what_to_show} in 60 seconds...")
+            time.sleep(60)
+
+            try:
+                bars_retry = fetcher.ib.reqHistoricalData(
+                    contract,
+                    endDateTime=params['endDateTime'],
+                    durationStr=params['durationStr'],
+                    barSizeSetting=params['barSizeSetting'],
+                    whatToShow=params['whatToShow'],
+                    useRTH=params['useRTH'],
+                    timeout=params['timeout'],
+                    formatDate=params['formatDate']
+                )
+
+                if bars_retry:
+                    return validate_and_insert_data(fetcher, validator, bars_retry, params, retry_count + 1)
+                else:
+                    logger.error(f"Retry failed: No bars received for {symbol}-{what_to_show}")
+                    return False, 0
+
+            except Exception as e:
+                logger.error(f"Retry failed with error: {e}")
+                return False, 0
+        else:
+            logger.error(f"Validation failed twice for {symbol}-{what_to_show}, skipping data")
+            return False, 0
+
+    # Insert validated data
+    try:
+        with fetcher._get_db_connection() as conn:
+            cursor = conn.cursor()
+
+            cursor.executemany(
+                "INSERT OR REPLACE INTO market_data "
+                "(symbol, what_to_show, date, open, high, low, close, volume, "
+                "average, barCount, sec_type) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                data_to_validate
+            )
+            conn.commit()
+
+        return True, len(bars)
+
+    except Exception as e:
+        logger.error(f"Database error inserting {symbol}-{what_to_show}: {e}")
+        return False, 0
+
+
 def run_scheduler(force=False):
     """
     Run the morning data collection scheduler.
@@ -138,6 +236,10 @@ def run_scheduler(force=False):
     # Initialize data fetcher
     fetcher = TWSDataFetcher(db_path=db_path, tws_port=ib_port)
 
+    # Initialize validator
+    validator = Validator(db_path=db_path)
+    logger.info("Validator initialized")
+
     # Connect to IB Gateway with retry
     if not connect_with_retry(fetcher):
         logger.error("Failed to connect to IB Gateway after retries")
@@ -156,8 +258,11 @@ def run_scheduler(force=False):
 
         # Fetch historical data
         total_bars = 0
+        bars_validated = 0
+        bars_rejected = 0
         successful_contracts = 0
         failed_contracts = 0
+        anomalies_detected = 0
 
         for params in contracts_to_fetch:
             contract = params['contract']
@@ -179,40 +284,20 @@ def run_scheduler(force=False):
                 )
 
                 if bars:
-                    # Insert data into database
-                    import sqlite3
-                    symbol = contract.symbol
-                    what_to_show = params['whatToShow']
+                    # Validate and insert data
+                    success, bars_inserted = validate_and_insert_data(
+                        fetcher, validator, bars, params
+                    )
 
-                    with fetcher._get_db_connection() as conn:
-                        cursor = conn.cursor()
-
-                        # Get sec_type from trading table
-                        cursor.execute(
-                            "SELECT sec_type FROM trading WHERE symbol = ? AND what_to_show = ? LIMIT 1",
-                            (symbol, what_to_show)
-                        )
-                        result = cursor.fetchone()
-                        sec_type = result[0] if result else 'STK'
-
-                        data_to_insert = [
-                            (symbol, what_to_show, bar.date, bar.open, bar.high, bar.low,
-                             bar.close, bar.volume, bar.average, bar.barCount, sec_type)
-                            for bar in bars
-                        ]
-
-                        cursor.executemany(
-                            "INSERT OR REPLACE INTO market_data "
-                            "(symbol, what_to_show, date, open, high, low, close, volume, "
-                            "average, barCount, sec_type) "
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            data_to_insert
-                        )
-                        conn.commit()
-
-                    total_bars += len(bars)
-                    successful_contracts += 1
-                    logger.info(f"  ✓ Received {len(bars)} bars")
+                    if success:
+                        total_bars += bars_inserted
+                        bars_validated += bars_inserted
+                        successful_contracts += 1
+                        logger.info(f"  ✓ Received and validated {bars_inserted} bars")
+                    else:
+                        bars_rejected += len(bars)
+                        failed_contracts += 1
+                        logger.warning(f"  ✗ Data rejected by validation")
                 else:
                     failed_contracts += 1
                     logger.warning(f"  ✗ No bars received")
@@ -228,7 +313,10 @@ def run_scheduler(force=False):
         logger.info(f"Total contracts attempted: {len(contracts_to_fetch)}")
         logger.info(f"Successful: {successful_contracts}")
         logger.info(f"Failed: {failed_contracts}")
-        logger.info(f"Total bars inserted: {total_bars}")
+        logger.info(f"Total bars collected: {total_bars}")
+        logger.info(f"Bars validated: {bars_validated}")
+        logger.info(f"Bars rejected: {bars_rejected}")
+        logger.info(f"Anomalies detected: {anomalies_detected}")
         logger.info("=" * 60)
 
         return 0 if failed_contracts == 0 else 1
