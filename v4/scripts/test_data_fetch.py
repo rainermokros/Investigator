@@ -191,16 +191,24 @@ class DataFetchTester:
                         symbol = 'SPY'
                         what_to_show = 'TRADES'
 
+                        # Get sec_type from trading table
+                        cursor.execute(
+                            "SELECT sec_type FROM trading WHERE symbol = ? AND what_to_show = ? LIMIT 1",
+                            (symbol, what_to_show)
+                        )
+                        result = cursor.fetchone()
+                        sec_type = result[0] if result else 'STK'
+
                         data_to_insert = [
                             (symbol, what_to_show, bar.date, bar.open, bar.high,
-                             bar.low, bar.close, bar.volume, bar.average, bar.barCount)
+                             bar.low, bar.close, bar.volume, bar.average, bar.barCount, sec_type)
                             for bar in bars
                         ]
 
                         cursor.executemany(
                             "INSERT OR REPLACE INTO market_data "
-                            "(symbol, what_to_show, date, open, high, low, close, volume, average, barCount) "
-                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            "(symbol, what_to_show, date, open, high, low, close, volume, average, barCount, sec_type) "
+                            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             data_to_insert
                         )
                         conn.commit()
