@@ -38,7 +38,7 @@ None (No specialized domain expertise skills available)
 
 ## Phases
 
-- [ ] **Phase 0: Database Cleanup** - Consolidate multiple DBs into single `db/sentiment_data.db`
+- [x] **Phase 0: Database Cleanup** - Consolidate multiple DBs into single `db/sentiment_data.db` ✅ COMPLETE
 - [ ] **Phase 1: Foundation & ETF Universe** - Define 70+ ETF list, expand existing infrastructure
 - [ ] **Phase 2: IB API Connection Manager** - Global connection with rate limiting (reuse existing `ib_connection.py`)
 - [ ] **Phase 3: Two-Phase Data Collection** - After close + Before open collection (reuse `collect_entry_data.py`)
@@ -50,19 +50,26 @@ None (No specialized domain expertise skills available)
 
 ## Phase Details
 
-### Phase 0: Database Cleanup
+### Phase 0: Database Cleanup ✅ COMPLETE
 
 **Goal**: Consolidate multiple databases and JSON files into single `db/sentiment_data.db`
+
+**Status**: Complete (2025-01-13)
 
 **Depends on**: Nothing (first phase)
 
 **Research**: Unlikely (database migration, standard SQLite)
 
-**Plans**: 2 plans
+**Plans**: 2 plans (both complete)
 
 Plans:
-- [x] 00-01: Migrate `v4/data/entry_data.db` to `db/sentiment_data.db` preserving all schema and data ✅ (Completed 2025-01-13)
-- [ ] 00-02: Consolidate JSON files (active_strategies.json, predictions/, collection_status.json) into database tables
+- [x] 00-01: Database consolidation ✅ (Completed 2025-01-13)
+  - Migrated `v4/data/entry_data.db` to `db/sentiment_data.db` (88 records)
+  - Consolidated JSON files into database tables (active_strategies, predictions, collection_status)
+  - Updated all scripts to use config-based paths
+- [x] 00-02: (Completed as part of 00-01) ✅
+
+**Summary**: All databases and JSON files consolidated into single `db/sentiment_data.db`. Scripts updated to use centralized config system.
 
 ### Phase 1: Foundation & ETF Universe
 
@@ -223,7 +230,7 @@ Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 →
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 0. Database Cleanup | 1/2 | In Progress | 00-01 (2025-01-13) |
+| 0. Database Cleanup | 2/2 | Complete ✅ | 00-01 (2025-01-13), 00-02 (included) |
 | 1. Foundation & ETF Universe | 0/2 | Not started | - |
 | 2. IB API Connection Manager | 0/3 | Not started | - |
 | 3. Two-Phase Data Collection | 0/3 | Not started | - |
