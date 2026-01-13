@@ -107,7 +107,7 @@ Plans:
 **REUSE**: `v4/execution/ib_connection.py`, `v4/execution/executor.py`
 
 Plans:
-- [ ] 02-01: Add rate limiter to existing `IBConnection` (request queuing, pacing delays, error 321/162/200 prevention)
+- [x] 02-01: Add rate limiter to existing `IBConnection` (request queuing, pacing delays, error 321/162/200 prevention) ✅ (Completed 2025-01-13)
 - [ ] 02-02: Implement transactional execution framework (all-or-nothing, atomic multi-leg orders, rollback)
 - [ ] 02-03: Add connection pooling for 70+ ETF concurrent data requests
 
@@ -237,7 +237,7 @@ Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 →
 |-------|----------------|--------|-----------|
 | 0. Database Cleanup | 2/2 | Complete ✅ | 00-01 (2025-01-13), 00-02 (included) |
 | 1. Foundation & ETF Universe | 1/1 | Complete ✅ | 01-01 (2025-01-13) |
-| 2. IB API Connection Manager | 0/3 | Not started | - |
+| 2. IB API Connection Manager | 1/3 | In progress 🔄 | 02-01 (2025-01-13) |
 | 3. Two-Phase Data Collection | 0/3 | Not started | - |
 | 4. ML Feature Engineering | 0/2 | Not started | - |
 | 5. ML Prediction Engine | 0/3 | Not started | - |
