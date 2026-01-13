@@ -53,12 +53,23 @@ def load_features_from_views(conn):
     """
     logger.info("Loading features from database views...")
 
+    # Core indicator views (unified_spreads removed due to performance issues)
     views = [
         'trades_indicators',
         'bid_indicators',
         'ask_indicators',
         'iv_indicators',
-        'unified_spreads'
+        # Individual spread views (faster than unified_spreads)
+        'bid_spy_vix_bid_strength_spread',
+        'ask_spy_vix_ask_strength_spread',
+        'iv_spy_vix_premium_shift_spread',
+        'iv_spy_vix_momentum_spread',
+        'iv_spy_vix_efficiency_spread',
+        'iv_spy_gld_premium_shift_spread',
+        'iv_spy_tlt_premium_shift_spread',
+        'iv_spy_tlt_momentum_spread',
+        'trades_ulty_spy_price_efficiency_ratio_spread',
+        'trades_ulty_spy_intrabar_strength_spread'
     ]
 
     dfs = []
