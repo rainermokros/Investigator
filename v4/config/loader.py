@@ -63,6 +63,26 @@ class IBConfig:
 
 
 @dataclass
+class RateLimitConfig:
+    """Rate limiting configuration."""
+
+    enabled: bool = IBConnection.RATE_LIMIT_ENABLED
+    requests_per_second: float = IBConnection.RATE_LIMIT_REQUESTS_PER_SECOND
+    burst_capacity: int = IBConnection.RATE_LIMIT_BURST_CAPACITY
+    auto_adjust: bool = IBConnection.RATE_LIMIT_AUTO_ADJUST
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any]) -> 'RateLimitConfig':
+        """Create RateLimitConfig from dictionary."""
+        return cls(
+            enabled=data.get('enabled', IBConnection.RATE_LIMIT_ENABLED),
+            requests_per_second=data.get('requests_per_second', IBConnection.RATE_LIMIT_REQUESTS_PER_SECOND),
+            burst_capacity=data.get('burst_capacity', IBConnection.RATE_LIMIT_BURST_CAPACITY),
+            auto_adjust=data.get('auto_adjust', IBConnection.RATE_LIMIT_AUTO_ADJUST),
+        )
+
+
+@dataclass
 class TradingConfig:
     """Trading parameters configuration."""
 
@@ -270,6 +290,7 @@ class Config:
 
     # Sub-configurations
     ib: IBConfig = field(default_factory=IBConfig)
+    rate_limit: RateLimitConfig = field(default_factory=RateLimitConfig)
     trading: TradingConfig = field(default_factory=TradingConfig)
     risk: RiskConfig = field(default_factory=RiskConfig)
     strategy: StrategyConfig = field(default_factory=StrategyConfig)
@@ -285,6 +306,7 @@ class Config:
         return cls(
             environment=data.get('environment', Environment.DEV),
             ib=IBConfig.from_dict(data.get('ib', {})),
+            rate_limit=RateLimitConfig.from_dict(data.get('rate_limit', {})),
             trading=TradingConfig.from_dict(data.get('trading', {})),
             risk=RiskConfig.from_dict(data.get('risk', {})),
             strategy=StrategyConfig.from_dict(data.get('strategy', {})),

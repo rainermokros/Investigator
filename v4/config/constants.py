@@ -26,6 +26,12 @@ class IBConnection:
     RECONNECT_DELAY: int = 5   # seconds
     MAX_RECONNECT_ATTEMPTS: int = 3
 
+    # Rate limiting
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_REQUESTS_PER_SECOND: float = 5.0  # For historical data
+    RATE_LIMIT_BURST_CAPACITY: int = 10
+    RATE_LIMIT_AUTO_ADJUST: bool = True
+
 
 # ============================================================================
 # Trading Hours
