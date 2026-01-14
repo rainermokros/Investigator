@@ -124,6 +124,7 @@ def deduplicate_latest_per_day(df):
     df_dedup = df.drop_duplicates(subset=group_cols_with_date, keep='first')
 
     # Convert date back to YYYY-MM-DD format
+    df_dedup = df_dedup.copy()  # Avoid SettingWithCopyWarning
     df_dedup['date'] = df_dedup['date'].dt.strftime('%Y-%m-%d')
     df_dedup = df_dedup.drop(columns=['date_only'])
 
@@ -135,7 +136,7 @@ def deduplicate_latest_per_day(df):
 def process_view(conn, view_name, targets_df, symbol, json_path):
     """
     Process a single view for one symbol:
-    1. Load view data for this symbol
+    1. Load view data (with or without symbol column)
     2. Deduplicate (latest per day)
     3. Merge with targets
     4. Train XGBoost
@@ -150,15 +151,29 @@ def process_view(conn, view_name, targets_df, symbol, json_path):
     """
     logger.info(f"  Processing {view_name} for {symbol}...")
 
-    # Load view for this symbol only
+    # Load view data
     try:
-        df = pd.read_sql_query(
-            f"SELECT * FROM {view_name} WHERE symbol = ?",
-            conn,
-            params=(symbol,)
-        )
+        # Check if view has symbol column
+        cursor = conn.cursor()
+        cursor.execute(f"PRAGMA table_info({view_name})")
+        columns = [row[1] for row in cursor.fetchall()]
+        has_symbol = 'symbol' in columns
+
+        if has_symbol:
+            # View has symbol column - filter by symbol
+            df = pd.read_sql_query(
+                f"SELECT * FROM {view_name} WHERE symbol = ?",
+                conn,
+                params=(symbol,)
+            )
+        else:
+            # View doesn't have symbol column (spread views) - load all data
+            df = pd.read_sql_query(f"SELECT * FROM {view_name}", conn)
+            # Add symbol column for merging
+            df['symbol'] = symbol
+
     except Exception as e:
-        logger.warning(f"    View {view_name} doesn't exist or error: {e}")
+        logger.warning(f"    View {view_name} error: {e}")
         return
 
     if len(df) == 0:
