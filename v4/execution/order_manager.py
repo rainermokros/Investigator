@@ -17,7 +17,7 @@ Usage:
 
 import asyncio
 import logging
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Type
 from datetime import datetime
 from dataclasses import dataclass
 from enum import Enum
