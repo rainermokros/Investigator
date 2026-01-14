@@ -202,6 +202,20 @@ class StrategyFactory:
         except ImportError as e:
             self.logger.warning(f"Could not import ClusterStrategy: {e}")
 
+        try:
+            from v4.strategies.iron_condor_strategy import IronCondorStrategy
+            self.register('iron_condor_strategy', IronCondorStrategy)
+            self.register('iron_condor', IronCondorStrategy)  # Alias
+        except ImportError as e:
+            self.logger.warning(f"Could not import IronCondorStrategy: {e}")
+
+        try:
+            from v4.strategies.call_spread_strategy import CallSpreadStrategy
+            self.register('call_spread_strategy', CallSpreadStrategy)
+            self.register('call_spread', CallSpreadStrategy)  # Alias
+        except ImportError as e:
+            self.logger.warning(f"Could not import CallSpreadStrategy: {e}")
+
 
 # Global factory instance (lazy initialization)
 _global_factory: Optional[StrategyFactory] = None
@@ -306,7 +320,9 @@ def get_strategy_descriptions() -> Dict[str, str]:
         'binary_prediction': 'Alias for binary_prediction_strategy',
         'binary': 'Short alias for binary_prediction_strategy',
         'cluster_strategy': 'HDBSCAN clustering-based regime detection',
-        'cluster': 'Alias for cluster_strategy'
+        'cluster': 'Alias for cluster_strategy',
+        'iron_condor_strategy': 'Iron Condor strategy for neutral market conditions',
+        'iron_condor': 'Alias for iron_condor_strategy'
     }
 
     return descriptions
