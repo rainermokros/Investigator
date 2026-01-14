@@ -7,14 +7,15 @@ Workflow:
     2. For each symbol (SPY, QQQ, IWM):
         a. Load current market data
         b. Route to strategy via StrategyRouter
-        c. Log strategy execution to database
+        c. Execute strategy (log-only or real paper trading)
     3. Print summary of executions
 
 Usage:
-    python v4/scripts/execute_ml_strategies.py [--dry-run]
+    python v4/scripts/execute_ml_strategies.py [--dry-run] [--paper-trading]
 
 Args:
     --dry-run: Generate signals but don't execute (for testing)
+    --paper-trading: Execute real orders in paper trading account
 """
 
 import sys
@@ -28,6 +29,7 @@ sys.path.insert(0, str(project_root))
 import sqlite3
 import argparse
 import logging
+import asyncio
 from datetime import datetime
 from typing import Dict, Any, Optional
 
@@ -115,8 +117,9 @@ def execute_strategy(
     router: StrategyRouter,
     logger_db: StrategyLogger,
     config: Config,
-    dry_run: bool = False
-) -> Optional[str]:
+    dry_run: bool = False,
+    paper_trading: bool = False
+) -> Optional[int]:
     """
     Execute strategy for symbol based on ML probability.
 
@@ -127,6 +130,7 @@ def execute_strategy(
         logger_db: StrategyLogger instance
         config: Config object
         dry_run: If True, skip execution
+        paper_trading: If True, execute real orders in paper trading
 
     Returns:
         strategy_execution_id if executed, None otherwise
@@ -138,7 +142,8 @@ def execute_strategy(
         ...     router=router,
         ...     logger_db=logger_db,
         ...     config=config,
-        ...     dry_run=False
+        ...     dry_run=False,
+        ...     paper_trading=False
         ... )
         >>> print(f"Execution ID: {execution_id}")
     """
@@ -154,8 +159,35 @@ def execute_strategy(
         logger.info(f"No signal generated for {symbol} (prob={ml_probability:.2f})")
         return None
 
-    # Log to database
-    if not dry_run:
+    # Real paper trading execution
+    if signal and paper_trading and not dry_run:
+        from v4.execution.strategy_executor import StrategyExecutor
+
+        executor = StrategyExecutor(config, logger_db)
+
+        # Run async executor
+        result = asyncio.run(executor.execute_strategy(
+            signal=signal,
+            symbol=symbol,
+            ml_probability=ml_probability,
+            execution_date=datetime.now().strftime('%Y-%m-%d'),
+            dry_run=False
+        ))
+
+        if result.success:
+            logger.info(
+                f"Executed strategy for {symbol}: "
+                f"ID={result.strategy_execution_id}, "
+                f"OCA={result.oca_group}, "
+                f"orders={len(result.order_ids)}"
+            )
+            return result.strategy_execution_id
+        else:
+            logger.error(f"Execution failed for {symbol}: {result.error}")
+            return None
+
+    # Original logging-only path
+    elif signal and not paper_trading and not dry_run:
         legs = signal.trade_signal.metadata.get('legs', [])
 
         # Determine strategy_type from signal
@@ -181,15 +213,20 @@ def execute_strategy(
 
         logger.info(f"Logged execution {execution_id} for {symbol} ({strategy_type})")
         return execution_id
-    else:
-        logger.info(f"DRY RUN: Would log execution for {symbol}")
+
+    # Dry run - just log signal
+    elif dry_run:
+        logger.info(f"DRY RUN: Signal generated for {symbol} (prob={ml_probability:.2f})")
         return None
+
+    return None
 
 
 def main():
     """Main execution flow."""
     parser = argparse.ArgumentParser(description='Execute ML-based options strategies')
     parser.add_argument('--dry-run', action='store_true', help='Generate signals without executing')
+    parser.add_argument('--paper-trading', action='store_true', help='Execute real orders in paper trading account')
     args = parser.parse_args()
 
     logger.info("=" * 60)
@@ -198,6 +235,11 @@ def main():
 
     if args.dry_run:
         logger.info("DRY RUN MODE - No executions will be logged")
+
+    if args.paper_trading:
+        logger.info("PAPER TRADING MODE - Real orders will be executed")
+        logger.info("⚠️  Using paper trading account (not live)")
+        logger.info("⚠️  Orders will auto-cancel after 1 hour (GTT)")
 
     # Load config
     config = Config()
@@ -222,7 +264,8 @@ def main():
             router=router,
             logger_db=logger_db,
             config=config,
-            dry_run=args.dry_run
+            dry_run=args.dry_run,
+            paper_trading=args.paper_trading
         )
         executions[symbol] = execution_id
 
@@ -234,6 +277,10 @@ def main():
         status = f"Executed (ID: {execution_id})" if execution_id else "No signal"
         logger.info(f"{symbol}: {status}")
     logger.info("=" * 60)
+
+    if args.paper_trading:
+        logger.info("✓ Paper trading execution complete")
+        logger.info("✓ Check TWS for order status")
 
 
 if __name__ == '__main__':
