@@ -287,6 +287,12 @@ class TransactionalExecutor:
         order.ocaGroup = oca_group
         order.ocaType = 1  # 1 = cancel all remaining orders
 
+        # Set GTT (Good Till Time) if specified
+        if leg.time_in_force == 'GTT' and leg.gtt_expire_time:
+            order.tif = 'GTT'
+            order.goodTillDate = leg.gtt_expire_time.strftime('%Y%m%d %H:%M:%S')
+            self.logger.info(f"  GTT order: auto-cancel at {leg.gtt_expire_time}")
+
         # Place order
         try:
             # placeOrder is synchronous, returns Trade object immediately
