@@ -243,14 +243,18 @@ class TradingBot:
         try:
             # Get current price
             from ib_async import Stock
-            from ib_async import MarketOrder
 
             contract = Stock(symbol, 'SMART', 'USD')
-            self.ib_conn.ib.qualifyContracts(contract)
 
-            # Get ticker
-            ticker = self.ib_conn.ib.ticker(contract)
-            await asyncio.sleep(1)  # Wait for data
+            # Use reqContractDetails to get the conId (async friendly)
+            details_list = await self.ib_conn.ib.reqContractDetailsAsync(contract)
+            if details_list:
+                contract = details_list[0].contract
+
+            # Now request market data
+            self.ib_conn.ib.reqMarketDataType(1)  # Live data
+            ticker = self.ib_conn.ib.reqMktData(contract, '', False, False)
+            await asyncio.sleep(2)  # Wait for data to arrive
 
             if not ticker or ticker.marketPrice() == 0:
                 self.logger.warning(f"No market price data for {symbol}")

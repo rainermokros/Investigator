@@ -1,0 +1,21 @@
+  Quick Start Commands
+
+  cd /home/bigballs/project/bot/v3
+
+  # 8:30 AM - Data update
+  python3 ../pipeline.py --update-db
+
+  # 8:35 AM - Get predictions
+  python3 src/scheduler.py --prediction
+
+  # 9:30 AM - Execute trades (learning mode = aggressive!)
+  python3 src/scheduler.py --execute-trades
+
+  # 3:00 PM - Check positions
+  python3 src/scheduler.py --monitor
+
+  # 4:00 PM - Daily summary
+  python3 src/scheduler.py --summary
+
+
+

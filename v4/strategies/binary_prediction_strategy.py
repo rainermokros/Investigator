@@ -139,10 +139,7 @@ class BinaryPredictionStrategy(AbstractStrategy):
         super().__init__(config)
 
         # Strategy parameters
-        self.model_path = model_path or kwargs.get(
-            'model_path',
-            self.config.model.model_path
-        )
+        self.model_path = model_path or kwargs.get('model_path')
         self.min_confidence = kwargs.get('min_confidence', 0.70)
         self.use_optimized_zones = kwargs.get('use_optimized_zones', True)
 

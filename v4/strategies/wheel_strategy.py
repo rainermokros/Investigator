@@ -267,7 +267,9 @@ class WheelStrategy(AbstractStrategy):
         # Check if already have position in this symbol
         if positions:
             for pos in positions:
-                if pos.get('symbol') == symbol:
+                # Position objects from IB have contract.symbol attribute
+                pos_symbol = getattr(pos.contract, 'symbol', '') if hasattr(pos, 'contract') else ''
+                if pos_symbol == symbol:
                     return False, f"Already have position in {symbol}"
 
         return True, "All conditions met"

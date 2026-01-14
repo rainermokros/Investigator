@@ -1,0 +1,82 @@
+{
+  "SPY_IRON_CONDOR_20260112_094800": {
+    "strategy_id": "SPY_IRON_CONDOR_20260112_094800",
+    "symbol": "SPY",
+    "strategy_type": "IRON_CONDOR",
+    "entry_credit": 2.78,
+    "entry_date": "2025-01-12 09:48:00",
+    "take_profit_level": 1.39,
+    "stop_loss_level": 4.17,
+    "trail_amount": 0.25,
+    "dte": 39,
+    "legs": [
+      {
+        "conId": 807444804,
+        "symbol": "SPY",
+        "action": "SELL",
+        "strike": 660.0,
+        "right": "PUT",
+        "expiration": "20250220",
+        "entry_price": 3.43
+      },
+      {
+        "conId": 807444724,
+        "symbol": "SPY",
+        "action": "BUY",
+        "strike": 625.0,
+        "right": "PUT",
+        "expiration": "20250220",
+        "entry_price": 1.42
+      },
+      {
+        "conId": 807443868,
+        "symbol": "SPY",
+        "action": "SELL",
+        "strike": 730.0,
+        "right": "CALL",
+        "expiration": "20250220",
+        "entry_price": 0.86
+      },
+      {
+        "conId": 807443971,
+        "symbol": "SPY",
+        "action": "BUY",
+        "strike": 765.0,
+        "right": "CALL",
+        "expiration": "20250220",
+        "entry_price": 0.1
+      }
+    ]
+  },
+  "IWM_CREDIT_CALL_SPREAD_20260112_094900": {
+    "strategy_id": "IWM_CREDIT_CALL_SPREAD_20260112_094900",
+    "symbol": "IWM",
+    "strategy_type": "CREDIT_CALL_SPREAD",
+    "entry_credit": 1.93,
+    "entry_date": "2025-01-12 09:49:00",
+    "take_profit_level": 0.97,
+    "stop_loss_level": 2.9,
+    "trail_amount": 0.25,
+    "dte": 39,
+    "legs": [
+      {
+        "conId": 792695224,
+        "symbol": "IWM",
+        "action": "SELL",
+        "strike": 275.0,
+        "right": "CALL",
+        "expiration": "20250220",
+        "entry_price": 2.4
+      },
+      {
+        "conId": 792695395,
+        "symbol": "IWM",
+        "action": "BUY",
+        "strike": 285.0,
+        "right": "CALL",
+        "expiration": "20250220",
+        "entry_price": 0.47
+      }
+    ]
+  }
+}

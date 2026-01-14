@@ -197,7 +197,7 @@ class TWSDataFetcher:
             try:
                 print(f"Qualifying contract: {contract}")
                 qualified_contracts = self.ib.qualifyContracts(contract)
-                if qualified_contracts:
+                if qualified_contracts and qualified_contracts[0] is not None:
                     params['contract'] = qualified_contracts[0]
                     qualified_contracts_params.append(params)
                 else:
@@ -212,6 +212,9 @@ class TWSDataFetcher:
 
         for params in qualified_contracts_params:
             contract = params['contract']
+            if contract is None:
+                print(f"Warning: Skipping None contract")
+                continue
             print(f"Requesting historical data for {contract.symbol} - {params['whatToShow']} with duration {params['durationStr']}")
             try:
                 bars = self.ib.reqHistoricalData(
