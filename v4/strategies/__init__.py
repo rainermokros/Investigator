@@ -75,6 +75,7 @@ from v4.strategies.binary_prediction_strategy import BinaryPredictionStrategy
 from v4.strategies.cluster_strategy import ClusterStrategy
 from v4.strategies.iron_condor_strategy import IronCondorStrategy
 from v4.strategies.call_spread_strategy import CallSpreadStrategy
+from v4.strategies.put_spread_strategy import PutSpreadStrategy
 
 __all__ += [
     "WheelStrategy",
@@ -82,6 +83,7 @@ __all__ += [
     "ClusterStrategy",
     "IronCondorStrategy",
     "CallSpreadStrategy",
+    "PutSpreadStrategy",
 ]
 
 # =============================================================================

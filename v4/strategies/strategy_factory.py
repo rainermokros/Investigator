@@ -216,6 +216,13 @@ class StrategyFactory:
         except ImportError as e:
             self.logger.warning(f"Could not import CallSpreadStrategy: {e}")
 
+        try:
+            from v4.strategies.put_spread_strategy import PutSpreadStrategy
+            self.register('put_spread_strategy', PutSpreadStrategy)
+            self.register('put_spread', PutSpreadStrategy)  # Alias
+        except ImportError as e:
+            self.logger.warning(f"Could not import PutSpreadStrategy: {e}")
+
 
 # Global factory instance (lazy initialization)
 _global_factory: Optional[StrategyFactory] = None
