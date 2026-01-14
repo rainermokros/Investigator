@@ -407,3 +407,54 @@ class StrategyLogger:
 
         conn.commit()
         conn.close()
+
+    def update_option_leg_order_ids(
+        self,
+        strategy_execution_id: int,
+        order_ids: List[str]
+    ) -> bool:
+        """
+        Update option_legs with IB order IDs after execution.
+
+        Links each leg with its corresponding IB order ID to enable
+        order tracking and audit trail.
+
+        Args:
+            strategy_execution_id: Parent execution ID
+            order_ids: List of IB order IDs (one per leg, in order)
+
+        Returns:
+            True if updated successfully
+
+        Example:
+            >>> success = logger.update_option_leg_order_ids(
+            ...     strategy_execution_id=123,
+            ...     order_ids=['12345', '12346', '12347', '12348']
+            ... )
+        """
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+
+        try:
+            # Update each leg with corresponding order_id
+            for leg_number, order_id in enumerate(order_ids, start=1):
+                cursor.execute('''
+                    UPDATE option_legs
+                    SET order_id = ?
+                    WHERE strategy_execution_id = ?
+                    AND leg_number = ?
+                ''', (order_id, strategy_execution_id, leg_number))
+
+            conn.commit()
+            self.logger.info(
+                f"Updated {len(order_ids)} option_legs with order IDs "
+                f"for strategy_execution_id={strategy_execution_id}"
+            )
+            return True
+
+        except Exception as e:
+            conn.rollback()
+            self.logger.error(f"Failed to update order IDs: {e}")
+            return False
+        finally:
+            conn.close()
