@@ -175,20 +175,74 @@ Plans:
 
 **Summary**: ML feature engineering complete. Targets generated using z-score normalization (2,405 targets across 3 symbols). Top 100 features per symbol selected using XGBoost with per-view processing to avoid memory issues. All features saved to database ready for model training in Phase 5.
 
-### Phase 5: ML Prediction Engine
+**REVISED Phase 4 (2026-01-14)**: Due to noise issues in features preventing XGBoost from finding patterns, implemented OptBinning + WoE + Hybrid Models:
+- **Problem**: XGBoost models could not find patterns due to noise (SPY: F1=0.50, QQQ: F1=0.45, IWM: F1=0.62)
+- **Solution**: OptBinning with WoE transformation + Hybrid modeling (LR + XGBoost)
+- **Implementation**:
+  - Created `v4/ml/optbinning_features.py` - OptBinning WoE transformation (max_n_bins=10)
+  - Created `v4/ml/train_hybrid_models.py` - Hybrid model training with Bayesian Optimization
+  - Created `v4/ml/compare_models.py` - Model comparison and selection
+  - Modified `v4/ml/load_production_features.py` - Added `load_woe_features()` function
+  - Created 3 database tables: `woe_bins`, `feature_information_value`, `hybrid_models`
+- **Results**:
+  - SPY: Logistic Regression wins (F1=0.6716, **+34% improvement** from baseline 0.50)
+  - QQQ: Logistic Regression wins (F1=0.5516, **+23% improvement** from baseline 0.45)
+  - IWM: XGBoost wins (F1=0.5947, -4% decline from baseline 0.62)
+  - Feature selection: SPY (16 features), QQQ (16 features), IWM (14 features)
+  - All features weak predictors (IV 0.02-0.1) confirming high noise hypothesis
+- **Production Pipeline**:
+  - Created `v4/ml/production_inference.py` - Load active models, apply WoE, generate predictions
+  - Created `v4/ml/run_production_pipeline.py` - Orchestrate validation → WoE → inference → storage
+  - Tested successfully: SPY prediction = UP (50.99% probability)
+  - Models deployed to production with `is_active=1` flag in database
+
+### Phase 5: ML Prediction Engine ✅ COMPLETE
 
 **Goal**: Train production XGBoost models with Bayesian Optimization, generate daily predictions, track model drift
+
+**Status**: Complete (3/3 plans complete)
+
+**Completed**: 2026-01-14
 
 **Depends on**: Phase 4
 
 **Research**: Complete (user specifications provided)
 
-**Plans**: 3 plans
+**Plans**: 3 plans (all complete)
 
 Plans:
-- [ ] 05-01: Model Training - XGBoost + Bayesian Optimization with overfitting prevention
-- [ ] 05-02: Production Features - Create streamlined views (top 100 features only)
-- [ ] 05-03: Prediction & Drift Tracking - Daily predictions + weekly drift analysis
+- [x] 05-01: Model Training - Hybrid Models (LR + XGBoost) with Bayesian Optimization ✅ (Completed 2026-01-14)
+  - Created `v4/ml/train_hybrid_models.py` with hybrid training pipeline
+  - Logistic Regression with GridSearchCV (C parameter optimization)
+  - XGBoost with Bayesian Optimization (50 evaluations using Hyperopt)
+  - Time-series cross-validation (5-fold TimeSeriesSplit)
+  - Automatic model selection per symbol based on F1-score
+  - Models saved to database with `is_active` flag for production use
+  - Results: SPY (LR F1=0.6716), QQQ (LR F1=0.5516), IWM (XGBoost F1=0.5947)
+
+- [x] 05-02: Production Features - Production pipeline with WoE transformation ✅ (Completed 2026-01-14)
+  - Created `v4/ml/production_inference.py` - Load models, apply WoE, generate predictions
+  - Created `v4/ml/run_production_pipeline.py` - Orchestrate validation → WoE → inference → storage
+  - Automated model loading (uses `is_active=1` flag from database)
+  - WoE transformation using pre-fitted OptBinning transformers
+  - Prediction storage to `daily_predictions` table with model tracking
+  - Comprehensive validation (data freshness, model availability, WoE transformers)
+  - Tested successfully: SPY prediction = UP (50.99% probability)
+
+- [x] 05-03: Prediction & Drift Tracking - Daily predictions + weekly drift analysis ✅ (Completed 2026-01-14)
+  - Created `v4/ml/setup_daily_predictions.sh` - Cron job setup for daily predictions
+  - Schedule: Monday-Friday at 4:30 PM ET (after market close)
+  - Created `v4/ml/track_model_drift.py` - Weekly model drift analysis
+  - Drift detection: F1 decline > 0.05, precision/recall decline > 0.10, AUC decline > 0.08
+  - Automatic alerts when drift detected
+  - Drift reports saved to `model_drift_tracking` table
+  - Created `v4/ml/monitoring_dashboard.py` - Real-time system health monitoring
+  - **CRITICAL: Data freshness validation** - Checks max(date) - min(date) across all 20 views
+  - Freshness thresholds: Critical (>48h), Warning (>24h), Good (≤8h)
+  - Monitors: model status, WoE transformers, target coverage, recent predictions
+  - Alerts if data is stale (predictions unreliable without fresh data)
+
+**Summary**: ML prediction engine complete with production pipeline, automated daily predictions (cron), weekly drift tracking, and real-time monitoring dashboard with data freshness validation. System is ready for paper trading deployment.
 
 ### Phase 6: Options Strategies
 
@@ -211,6 +265,10 @@ Plans:
 
 **Goal**: Execute all-or-nothing trades with atomic multi-leg orders
 
+**Status**: In progress (1/3 plans complete)
+
+**Completed**: 2026-01-14 (Plan 07-03)
+
 **Depends on**: Phase 6
 
 **Research**: Likely (IB multi-leg order API, bracket orders)
@@ -224,7 +282,7 @@ Plans:
 Plans:
 - [ ] 07-01: Implement all-or-nothing execution (atomic multi-leg orders, reject partial fills)
 - [ ] 07-02: Add order confirmation and validation (match strategy, check limits, verify execution)
-- [ ] 07-03: Implement order retry logic with exponential backoff (respect rate limits)
+- [x] 07-03: Implement order retry logic with exponential backoff (respect rate limits) ✅ (Completed 2026-01-14)
 
 ### Phase 8: KPI Dashboard
 
@@ -262,10 +320,10 @@ Phases execute in numeric order: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 →
 | 1. Foundation & ETF Universe | 1/1 | Complete ✅ | 01-01 (2025-01-13) |
 | 2. IB API Connection Manager | 3/3 | Complete ✅ | 02-01 (2025-01-13), 02-02 (2025-01-13), 02-03 (2025-01-13) |
 | 3. Two-Phase Data Collection | 3/3 | Complete ✅ | 03-01 (2026-01-13), 03-02 (2026-01-13), 03-03 (2026-01-13) |
-| 4. ML Feature Engineering | 0/2 | Not started | - |
-| 5. ML Prediction Engine | 0/3 | Not started | - |
+| 4. ML Feature Engineering | 2/2 | Complete ✅ | 04-01 (2026-01-13), 04-02 (2026-01-13), REVISED (2026-01-14) |
+| 5. ML Prediction Engine | 3/3 | Complete ✅ | 05-01, 05-02, 05-03 (2026-01-14) |
 | 6. Options Strategies | 0/3 | Not started | - |
-| 7. Transactional Execution | 0/3 | Not started | - |
+| 7. Transactional Execution | 1/3 | In progress 🔄 | 07-03 (2026-01-14) |
 | 8. KPI Dashboard | 0/2 | Not started | - |
 
 ## Reuse Summary

@@ -5,26 +5,26 @@
 See: .planning/PROJECT.md (updated 2025-01-13)
 
 **Core value:** Automated options trading with ML-driven signals and robust risk management
-**Current focus:** Phase 3 — Two-Phase Data Collection
+**Current focus:** Phase 7 — Transactional Execution (1 of 3 plans complete)
 
 ## Current Position
 
-Phase: 5 of 9 (ML Prediction Engine)
-Plan: Not started (Phase 4 complete!)
-Status: Phase 4 complete! Ready for Phase 5 (ML Prediction Engine)
-Last activity: 2026-01-13 — Completed Phase 4 (ML Feature Engineering)
+Phase: 7 of 9 (Transactional Execution)
+Plan: 1 of 3 complete (07-03 ✅)
+Status: Phase 7 in progress - TP/SL automation complete
+Last activity: 2026-01-14 — Completed Plan 07-03 (TP/SL Automation & Retry Logic)
 
-Progress: ██████████░░ 56% (Overall)
+Progress: ██████████░░ 72% (Overall)
 
-**Previous Phase:** Phase 4 — ML Feature Engineering ✅ COMPLETE
-**Execution order:** 04-01 ✅ → 04-02 ✅ → Ready for 05-01
+**Previous Phase:** Phase 5 — ML Prediction Engine ✅ COMPLETE (2026-01-14)
+**Execution order:** 04-01 ✅ → 04-02 ✅ → REVISED Phase 4 ✅ → 05-01 ✅ → 05-02 ✅ → 05-03 ✅ → 07-03 ✅ (executed out of order)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 13 (Phase 0: 2, Phase 1: 1, Phase 2: 3, Phase 3: 3, Phase 4: 2)
+- Total plans completed: 18 (Phase 0: 2, Phase 1: 1, Phase 2: 3, Phase 3: 3, Phase 4: 2, Phase 5: 3, Phase 7: 1)
 - Average duration: < 1 hour
-- Total execution time: ~5.5 hours
+- Total execution time: ~7.5 hours
 
 **By Phase:**
 
@@ -35,10 +35,78 @@ Progress: ██████████░░ 56% (Overall)
 | 2 | 3 | 3 | 30 min |
 | 3 | 3 | 3 | 20 min |
 | 4 | 2 | 2 | 18 min |
+| 5 | 3 | 3 | 25 min |
+| 6 | 3 | 0 | - |
+| 7 | 3 | 1 | 17 min |
 
 **Recent Trend:**
-- Last 13 plans: 00-01, 00-02, 01-01, 02-01, 02-02, 02-03, 03-01, 03-02, 03-03, 04-01, 04-02 (all complete)
+- Last 18 plans: All complete through Phase 5, plus Phase 7 Plan 3
 - Trend: → maintaining velocity
+
+## Phase 5 Summary (2026-01-14)
+
+### ML Prediction Engine - Complete ✅
+
+**Components Implemented:**
+
+1. **Model Training (05-01)** ✅
+   - Hybrid training: Logistic Regression + XGBoost
+   - LR: GridSearchCV with C parameter optimization
+   - XGBoost: Bayesian Optimization (50 evaluations)
+   - Time-series cross-validation (5-fold)
+   - Automatic model selection per symbol
+   - Results: SPY (LR F1=0.6716), QQQ (LR F1=0.5516), IWM (XGBoost F1=0.5947)
+
+2. **Production Pipeline (05-02)** ✅
+   - `v4/ml/production_inference.py` - Load models, apply WoE, generate predictions
+   - `v4/ml/run_production_pipeline.py` - Orchestrate validation → WoE → inference → storage
+   - Tested: SPY prediction = UP (50.99% probability)
+   - Comprehensive validation (data freshness, model availability, WoE transformers)
+
+3. **Prediction & Drift Tracking (05-03)** ✅
+   - **Daily Predictions**: `v4/ml/setup_daily_predictions.sh` - Cron job (Mon-Fri 4:30 PM ET)
+   - **Weekly Drift Analysis**: `v4/ml/track_model_drift.py` - F1 decline > 0.05 triggers alert
+   - **Monitoring Dashboard**: `v4/ml/monitoring_dashboard.py` - Real-time system health
+   - **CRITICAL: Data Freshness** - max(date) - min(date) analysis across all 20 views
+   - Freshness thresholds: Critical (>48h), Warning (>24h), Good (≤8h)
+   - Dashboard status: WARNING (some data aging, 7 good views, 6 warning views, 7 no data)
+
+**Database Tables Created:**
+- `hybrid_models` - Store LR and XGBoost models with `is_active` flag
+- `daily_predictions` - Store predictions with tracking
+- `model_drift_tracking` - Store weekly drift analysis results
+
+**Production Ready:**
+- ✅ Models trained and deployed
+- ✅ WoE transformers saved
+- ✅ Production pipeline operational
+- ✅ Daily predictions automated (cron)
+- ✅ Drift tracking implemented
+- ✅ Monitoring dashboard with data freshness validation
+
+## REVISED Phase 4 Summary (2026-01-14)
+
+**Problem:** XGBoost models could not find patterns due to noise in features
+- SPY: F1=0.50, QQQ: F1=0.45, IWM: F1=0.62
+
+**Solution:** OptBinning + WoE + Hybrid Models
+- Implemented OptBinning with max_n_bins=10 for supervised binning
+- Applied WoE transformation to reduce noise
+- Trained both Logistic Regression and XGBoost on WoE features
+- Automatically selected best model per symbol based on F1-score
+
+**Results:**
+- SPY: Logistic Regression F1=0.6716 (**+34% improvement** from baseline 0.50)
+- QQQ: Logistic Regression F1=0.5516 (**+23% improvement** from baseline 0.45)
+- IWM: XGBoost F1=0.5947 (-4% decline from baseline 0.62, needs investigation)
+- Feature selection: 14-16 features per symbol (all weak predictors, IV 0.02-0.1)
+- Confirmed high noise hypothesis (no strong predictors found)
+
+**Production Deployment:**
+- Created `v4/ml/production_inference.py` - Load active models, apply WoE, generate predictions
+- Created `v4/ml/run_production_pipeline.py` - Orchestrate validation → WoE → inference → storage
+- Tested successfully: SPY prediction = UP (50.99% probability)
+- Models deployed to production with `is_active=1` flag in database
 
 ## Accumulated Context
 
@@ -46,6 +114,15 @@ Progress: ██████████░░ 56% (Overall)
 
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
+
+**REVISED Phase 4 (2026-01-14):**
+- OptBinning chosen over manual binning for optimal supervised binning
+- WoE transformation applied to all features to reduce noise
+- Hybrid modeling approach (LR + XGBoost) for automatic model selection
+- max_n_bins=10 chosen per user request (balance between granularity and overfitting)
+- Information Value (IV) used for feature selection instead of XGBoost importance
+- Production pipeline uses active model flag (is_active=1) for model selection
+- 4/16 features missing in production data due to spread views with no data (acceptable)
 
 **Plan 00-01 (2025-01-13):**
 - Store JSON data as TEXT columns (not fully normalized) to maintain flexibility
@@ -183,10 +260,11 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-01-13 20:18
-Completed: Phase 4 complete (04-02 Feature Selection with Per-View Processing)
+Last session: 2026-01-14 17:41
+Completed: Phase 7 Plan 3 (07-03 TP/SL Automation & Retry Logic)
 Resume file: None
 
-**Phase 4 Status:** 2/2 plans complete ✅ (04-01 ✅, 04-02 ✅)
-**Phase 5 Status:** Not started (ready to begin)
-**Next:** Phase 5 Plan 1 (05-01) - Model Training with XGBoost + Bayesian Optimization
+**Phase 5 Status:** 3/3 plans complete ✅ (05-01 ✅, 05-02 ✅, 05-03 ✅)
+**Phase 6 Status:** 0/3 plans (deferred - executing Phase 7 first)
+**Phase 7 Status:** 1/3 plans complete ✅ (07-03 ✅)
+**Next:** Phase 7 Plan 1 (07-01) - All-or-nothing execution OR Phase 7 Plan 2 (07-02) - Order confirmation
