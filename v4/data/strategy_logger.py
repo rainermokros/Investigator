@@ -53,6 +53,8 @@ class StrategyLogger:
             >>> execution_id = logger.log_strategy_execution(...)
         """
         self.db_path = db_path
+        import logging
+        self.logger = logging.getLogger(__name__)
 
     def log_strategy_execution(
         self,
@@ -207,7 +209,7 @@ class StrategyLogger:
             SELECT
                 leg_number, action, right, strike, expiration, dte_entry,
                 entry_price, premium, quantity, exit_price, exit_date,
-                exit_reason, profit_loss, delta, vega, theta, gamma, status
+                exit_reason, profit_loss, delta, vega, theta, gamma, status, order_id
             FROM option_legs
             WHERE strategy_execution_id = ?
             ORDER BY leg_number
@@ -219,7 +221,7 @@ class StrategyLogger:
         columns = [
             'leg_number', 'action', 'right', 'strike', 'expiration', 'dte_entry',
             'entry_price', 'premium', 'quantity', 'exit_price', 'exit_date',
-            'exit_reason', 'profit_loss', 'delta', 'vega', 'theta', 'gamma', 'status'
+            'exit_reason', 'profit_loss', 'delta', 'vega', 'theta', 'gamma', 'status', 'order_id'
         ]
 
         return [dict(zip(columns, row)) for row in rows]
