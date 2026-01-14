@@ -7,7 +7,7 @@ Usage:
 
 Schedule:
     Run Monday-Friday during market hours (9:30 AM - 4:00 PM ET)
-    Checks positions every 60 seconds by default
+    Checks positions every 10 minutes by default (configurable)
     Auto-starts at 9:30 AM, auto-stops at 4:00 PM ET
 
 Conditions:
@@ -207,8 +207,8 @@ async def main():
     parser.add_argument(
         '--check-interval-seconds',
         type=int,
-        default=60,
-        help='Seconds between position checks (default: 60)'
+        default=600,
+        help='Seconds between position checks (default: 600 = 10 minutes)'
     )
 
     args = parser.parse_args()
