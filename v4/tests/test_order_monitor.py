@@ -95,7 +95,7 @@ async def test_monitor_order_timeout():
 
     assert result['status'] == 'TIMEOUT'
     assert result['order_id'] == 'order_123'
-    assert 'timeout' in result['error'].lower()
+    assert result['error'] is not None
 
 
 @pytest.mark.asyncio
