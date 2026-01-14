@@ -16,14 +16,79 @@ This plan integrates the strategy generation system (Phase 6) with the transacti
 - Paper trading test script to verify order flow
 
 **Key Safety Features:**
+- **GTT Orders**: Good-Till-Time with 1-hour auto-cancel (IB auto-cancels, prevents accumulation)
 - Use far OTM strikes (won't accidentally fill)
 - Conservative limit prices (50% of mid price)
-- Auto-cancel orders immediately after placement
 - Paper trading account (can reset anytime)
 
 ---
 
 ## Implementation Tasks
+
+### Task 0: Add GTT (Good Till Time) Support to TradeParams
+
+**File:** `v4/execution/types.py`
+
+**Purpose:** Add `time_in_force` field to support GTT orders with auto-cancel.
+
+**Changes:**
+```python
+@dataclass
+class TradeParams:
+    # ... existing fields ...
+
+    # NEW: Time in force for order
+    time_in_force: str = 'GTT'  # GTT = Good Till Time
+    gtt_expire_time: Optional[datetime] = None  # Auto-cancel time
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary."""
+        return {
+            # ... existing fields ...
+            'time_in_force': self.time_in_force,
+            'gtt_expire_time': self.gtt_expire_time.isoformat() if self.gtt_expire_time else None
+        }
+```
+
+**Usage in StrategyExecutor:**
+```python
+from datetime import datetime, timedelta
+
+def _signal_to_trade_params(self, trade_signal: TradeSignal) -> List[TradeParams]:
+    legs = []
+
+    for leg_dict in trade_signal.metadata.get('legs', []):
+        params = TradeParams(
+            symbol=trade_signal.symbol,
+            action=leg_dict['action'],
+            right=leg_dict['right'],
+            strike=leg_dict['strike'],
+            expiration=leg_dict['expiration'],
+            dte=leg_dict.get('dte', 30),
+            premium=leg_dict.get('premium', 1.0),
+            quantity=1,
+            order_type='LIMIT',
+            limit_price=leg_dict.get('limit_price'),
+            # NEW: Set GTT with 1-hour auto-cancel
+            time_in_force='GTT',
+            gtt_expire_time=datetime.now() + timedelta(hours=1)
+        )
+        legs.append(params)
+
+    return legs
+```
+
+**IB Order Configuration:**
+When creating IB Order objects in OrderManager, use:
+```python
+from ib_async import Order
+
+order = Order()
+order.orderType = 'LMT'  # Limit order
+order.lmtPrice = params.limit_price
+order.tif = 'GTT'  # Good Till Time
+order.goodTillDate = params.gtt_expire_time.strftime('%Y%m%d %H:%M:%S')
+```
 
 ### Task 1: Create StrategyExecutor Class
 
@@ -99,6 +164,8 @@ class StrategyExecutor:
   - quantity → 1 (default)
   - order_type → 'LIMIT'
   - limit_price → leg.get('limit_price') or calculate from premium
+  - **time_in_force → 'GTT'** (Good Till Time)
+  - **gtt_expire_time → datetime.now() + timedelta(hours=1)** (auto-cancel after 1 hour)
 
 ### Task 2: Update execute_ml_strategies.py
 
@@ -334,9 +401,10 @@ async def test_ml_prediction_to_execution():
 ```
 v4/
 ├── execution/
+│   ├── types.py                      (MODIFY - add time_in_force, gtt_expire_time)
 │   ├── strategy_executor.py          (NEW - 300 lines)
 │   ├── transactional_executor.py     (EXISTS - 489 lines)
-│   └── order_manager.py              (EXISTS - 16KB)
+│   └── order_manager.py              (MODIFY - use GTT in IB orders)
 ├── data/
 │   └── strategy_logger.py            (MODIFY - add update_option_leg_order_ids)
 ├── scripts/
@@ -421,25 +489,28 @@ python v4/sql/run_migration.py v4/sql/add_order_id_column.sql
 
 ## Execution Order
 
-1. Create database migration (add_order_id_column.sql)
-2. Run migration to add order_id column
-3. Create StrategyExecutor class
-4. Add update_option_leg_order_ids() to StrategyLogger
-5. Update execute_ml_strategies.py with paper trading flag
-6. Create test_paper_trading_orders.py
-7. Create test_strategy_integration.py
-8. Run unit tests (mock mode)
-9. Run integration tests (paper trading)
-10. Verify database logs order IDs
+1. Add GTT support to TradeParams (time_in_force, gtt_expire_time fields)
+2. Update OrderManager to use GTT when creating IB orders
+3. Create database migration (add_order_id_column.sql)
+4. Run migration to add order_id column
+5. Create StrategyExecutor class
+6. Add update_option_leg_order_ids() to StrategyLogger
+7. Update execute_ml_strategies.py with paper trading flag
+8. Create test_paper_trading_orders.py
+9. Create test_strategy_integration.py
+10. Run unit tests (mock mode)
+11. Run integration tests (paper trading)
+12. Verify GTT orders auto-cancel after 1 hour
 
 ---
 
 ## Notes
 
+- **GTT Orders**: All test orders use Good-Till-Time with 1-hour auto-cancel (IB auto-cancels, prevents accumulation)
 - **Async execution:** execute_ml_strategies.py is synchronous, need asyncio.run() for async executor
 - **IB connection:** Ensure paper trading account is connected before tests
 - **Market data:** Still using mock data (real IB data in Plan 07-02)
-- **Safety first:** All tests use far OTM strikes and auto-cancel
+- **Safety first:** All tests use far OTM strikes, conservative prices, and GTT auto-cancel
 - **Account reset:** Paper trading account can be reset if needed
 
 ---
