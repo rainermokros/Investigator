@@ -42,7 +42,7 @@ None (No specialized domain expertise skills available)
 - [x] **Phase 1: Foundation & ETF Universe** - Define 70+ ETF list, expand existing infrastructure ✅ COMPLETE
 - [x] **Phase 2: IB API Connection Manager** - Global connection with rate limiting (reuse existing `ib_connection.py`) ✅ COMPLETE
 - [x] **Phase 3: Two-Phase Data Collection** - After close + Before open collection (reuse `collect_entry_data.py`) ✅ COMPLETE
-- [ ] **Phase 4: ML Feature Engineering** - Build feature pool, generate targets, select top 100 features ⏳ IN PROGRESS
+- [x] **Phase 4: ML Feature Engineering** - Build feature pool, generate targets, select top 100 features ✅ COMPLETE
 - [ ] **Phase 5: ML Prediction Engine** - Train XGBoost models, generate predictions, track drift
 - [ ] **Phase 6: Options Strategies** - Iron Condor, Call/Put Spreads (enhance existing)
 - [ ] **Phase 7: Transactional Execution** - All-or-nothing trades (reuse `execute_prediction_trades.py`)
@@ -140,17 +140,19 @@ Plans:
 
 **Summary**: Two-phase data collection system complete. Morning scheduler collects historical data at 9:00 AM ET. Intraday scheduler collects option legs every 10 minutes from 9:30 AM - 4:00 PM ET. Both schedulers have validation and error handling to prevent "bad data = bad model".
 
-### Phase 4: ML Feature Engineering ⏳ IN PROGRESS
+### Phase 4: ML Feature Engineering ✅ COMPLETE
 
 **Goal**: Build feature pool from database views (~305 features), generate binary targets (z-score normalization), select top 100 features per asset
 
-**Status**: 1/2 plans complete (04-01 ✅, 04-02 ⏳)
+**Status**: Complete (2/2 plans complete)
+
+**Completed**: 2026-01-13
 
 **Depends on**: Phase 3
 
 **Research**: Complete (user specifications provided)
 
-**Plans**: 2 plans
+**Plans**: 2 plans (both complete)
 
 Plans:
 - [x] 04-01: Target Generation with Z-Score Normalization ✅ (Completed 2026-01-13)
@@ -162,9 +164,16 @@ Plans:
   - Generated 2,405 targets: SPY (763), QQQ (821), IWM (821)
   - Class balance: ~52% DOWN, ~48% UP (expected ~50/50)
   - Created 4 database tables: model_targets, production_models, feature_importance, daily_predictions
-- [ ] 04-02: Feature Selection - Select top 100 features per asset + IV NaN fixes
+- [x] 04-02: Feature Selection - Select top 100 features per asset + IV NaN fixes ✅ (Completed 2026-01-13)
+  - Created select_features.py with per-view processing (avoids memory issues)
+  - Fixed IV NaN issues with forward-fill strategy
+  - Selected top 100 features per asset (SPY, QQQ, IWM) using XGBoost
+  - Per-view processing: trades, bid, ask, iv processed independently to avoid OOM
+  - Saved feature importance to temporary JSON file for aggregation
+  - Completed in 76 seconds with 300 features selected (100 per symbol)
+  - Top features: oc_mid, max_open_close, min_open_close, prev_close, high, average, low, close
 
-**Summary**: Target generation complete with z-score normalization. Ready for feature selection using XGBoost to identify top 100 features per asset (SPY, QQQ, IWM).
+**Summary**: ML feature engineering complete. Targets generated using z-score normalization (2,405 targets across 3 symbols). Top 100 features per symbol selected using XGBoost with per-view processing to avoid memory issues. All features saved to database ready for model training in Phase 5.
 
 ### Phase 5: ML Prediction Engine
 
