@@ -30,6 +30,7 @@ from v4.utils.logging_setup import get_logger
 from v4.config import Config
 from v4.execution.types import TradeParams
 from v4.execution.transactional_executor import TransactionalExecutor
+from v4.execution.order_validator import OrderValidator, ValidationError
 from v4.data.strategy_logger import StrategyLogger
 from v4.strategies.base_strategy import Signal, TradeSignal, TradeAction
 
@@ -108,6 +109,9 @@ class StrategyExecutor:
         self.logger_db = logger_db or StrategyLogger()
         self.logger = get_logger(__name__)
 
+        # Initialize order validator
+        self.validator = OrderValidator(config)
+
         # Note: TransactionalExecutor requires IB connection
         # Will be created when needed in execute_strategy
         self.executor: Optional[TransactionalExecutor] = None
@@ -182,6 +186,31 @@ class StrategyExecutor:
                 )
 
             self.logger.info(f"Converted signal to {len(trade_params)} legs")
+
+            # Validate all legs before execution
+            all_errors = []
+            for leg in trade_params:
+                errors = self.validator.validate_order(
+                    leg,
+                    check_margin=not dry_run,  # Skip margin check for dry runs
+                    check_positions=not dry_run,  # Skip position check for dry runs
+                    check_option_chain=True
+                )
+                all_errors.extend(errors)
+
+            # Check for validation errors
+            if any(e.severity == 'ERROR' for e in all_errors):
+                error_messages = [e.message for e in all_errors if e.severity == 'ERROR']
+                self.logger.error(f"Order validation failed: {error_messages}")
+                return ExecutionResult(
+                    success=False,
+                    error='Validation failed: ' + '; '.join(error_messages)
+                )
+
+            # Log warnings if any
+            warnings = [e.message for e in all_errors if e.severity == 'WARNING']
+            if warnings:
+                self.logger.warning(f"Validation warnings: {warnings}")
 
             # Determine strategy type
             strategy_type = self._get_strategy_type(signal.trade_signal)
