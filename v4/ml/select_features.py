@@ -13,6 +13,7 @@ Usage:
 """
 
 import argparse
+import json
 import logging
 import sqlite3
 from datetime import datetime
@@ -43,17 +44,23 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Temporary JSON file for storing feature importance
+IMPORTANCE_JSON = Path(f"/tmp/feature_importance_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json")
 
-def load_features_from_views(conn):
+
+def get_all_feature_columns(conn, symbols):
     """
-    Load features from database views and merge them.
+    Get all feature column names from views without loading data.
+
+    Args:
+        conn: SQLite connection
+        symbols (list): List of symbols to filter
 
     Returns:
-        pd.DataFrame: Merged features with columns [date, symbol, feature1, feature2, ...]
+        list: All feature column names (excluding date, symbol)
     """
-    logger.info("Loading features from database views...")
+    logger.info("Getting all feature column names from views...")
 
-    # Core indicator views
     views = [
         'trades_indicators',
         'bid_indicators',
@@ -61,46 +68,112 @@ def load_features_from_views(conn):
         'iv_indicators'
     ]
 
-    dfs = []
+    all_feature_cols = []
     for view in views:
-        logger.info(f"  Loading {view}...")
-        # Filter to only SPY, QQQ, IWM to avoid memory explosion
-        df = pd.read_sql_query(
-            f"SELECT * FROM {view} WHERE symbol IN ('SPY', 'QQQ', 'IWM')",
-            conn
-        )
-        logger.info(f"    {len(df)} rows, {len(df.columns)} columns")
+        # Get column names from view schema
+        cursor = conn.cursor()
+        cursor.execute(f"PRAGMA table_info({view})")
+        columns = [row[1] for row in cursor.fetchall()]
 
-        # Only include views with 'symbol' column
-        if 'symbol' in df.columns:
-            # Normalize date format to match model_targets (YYYY-MM-DD)
-            # trades_indicators has timestamp with timezone, others may have date
+        # Exclude non-feature columns
+        feature_cols = [c for c in columns if c not in ['date', 'symbol']]
+
+        # Handle duplicates with suffixes (as would happen in merge)
+        for col in feature_cols:
+            suffix = f"_{view}" if col in all_feature_cols else ""
+            all_feature_cols.append(f"{col}{suffix}")
+
+    logger.info(f"  Total feature columns: {len(all_feature_cols)}")
+
+    return all_feature_cols
+
+
+def load_features_chunk(conn, symbols, feature_cols, chunk_size=50):
+    """
+    Load features in chunks to avoid memory issues.
+
+    Args:
+        conn: SQLite connection
+        symbols (list): List of symbols
+        feature_cols (list): All feature column names
+        chunk_size (int): Features per chunk (default: 50)
+
+    Yields:
+        tuple: (chunk_num, chunk_df, chunk_features)
+    """
+    # Split features into chunks
+    chunks = []
+    for i in range(0, len(feature_cols), chunk_size):
+        chunk_features = feature_cols[i:i + chunk_size]
+        chunks.append(chunk_features)
+
+    logger.info(f"Processing {len(feature_cols)} features in {len(chunks)} chunks (max {chunk_size} per chunk)")
+
+    for chunk_num, chunk_features in enumerate(chunks, 1):
+        logger.info(f"Loading chunk {chunk_num}/{len(chunks)} ({len(chunk_features)} features)...")
+
+        # Build SQL to load only this chunk
+        # We need to load from each view and select relevant columns
+        views = [
+            'trades_indicators',
+            'bid_indicators',
+            'ask_indicators',
+            'iv_indicators'
+        ]
+
+        dfs = []
+        for view_idx, view in enumerate(views):
+            # Get columns from this view that are in our chunk
+            cursor = conn.cursor()
+            cursor.execute(f"PRAGMA table_info({view})")
+            view_cols = [row[1] for row in cursor.fetchall()]
+
+            # Match chunk features to view columns
+            view_chunk_cols = []
+            for cf in chunk_features:
+                # Remove suffix if present
+                base_col = cf.rsplit('_', 1)[0] if f"_{view}" in cf else cf
+                if base_col in view_cols:
+                    view_chunk_cols.append(base_col)
+
+            if not view_chunk_cols:
+                continue
+
+            # Load only date, symbol, and chunk columns
+            cols_str = ', '.join(['date', 'symbol'] + view_chunk_cols)
+            df = pd.read_sql_query(
+                f"SELECT {cols_str} FROM {view} WHERE symbol IN ({','.join([repr(s) for s in symbols])})",
+                conn
+            )
+
+            # Normalize date format
             if 'date' in df.columns:
-                # Handle timezone offsets by parsing with ISO8601 format first
                 df['date'] = pd.to_datetime(df['date'], utc=True, errors='coerce')
                 df['date'] = df['date'].dt.strftime('%Y-%m-%d')
-                logger.info(f"    Normalized dates to YYYY-MM-DD format")
+
+            # Add suffix to avoid conflicts
+            if view_idx > 0:
+                df = df.rename(columns={col: f"{col}_{view_idx}" for col in view_chunk_cols})
 
             dfs.append(df)
-        else:
-            logger.warning(f"    Skipping {view} (no symbol column)")
+            logger.info(f"  {view}: {len(df)} rows, {len(view_chunk_cols)} features")
 
-    # Merge all views on date and symbol
-    logger.info("Merging views on date and symbol...")
-    merged = dfs[0]
-    for i, df in enumerate(dfs[1:], 1):
-        # Use inner join to avoid Cartesian product (only keep dates in all views)
-        # Add suffixes to avoid duplicate column names
-        merged = merged.merge(
-            df,
-            on=['date', 'symbol'],
-            how='inner',
-            suffixes=('', f'_{i}')
-        )
+        # Merge this chunk's dataframes
+        if not dfs:
+            logger.warning(f"  Chunk {chunk_num} has no data, skipping")
+            continue
 
-    logger.info(f"Merged features: {len(merged)} rows, {len(merged.columns)} columns")
+        merged = dfs[0]
+        for df in dfs[1:]:
+            merged = merged.merge(df, on=['date', 'symbol'], how='inner')
 
-    return merged
+        # Fix IV NaN for this chunk
+        iv_cols = [c for c in merged.columns if c not in ['date', 'symbol']]
+        merged[iv_cols] = merged.groupby('symbol')[iv_cols].fillna(method='ffill').fillna(0)
+
+        logger.info(f"  Chunk {chunk_num} merged: {len(merged)} rows, {len(merged.columns)} columns")
+
+        yield chunk_num, merged, chunk_features
 
 
 def fix_iv_nan_issues(df):
@@ -158,34 +231,34 @@ def load_targets(conn):
     return targets
 
 
-def prepare_training_data(features_df, targets_df, symbol):
+def prepare_training_data_chunk(chunk_df, targets_df, symbol):
     """
-    Prepare training data for a specific symbol.
+    Prepare training data for a specific symbol from a chunk.
 
     Args:
-        features_df (pd.DataFrame): Merged features
+        chunk_df (pd.DataFrame): Feature chunk
         targets_df (pd.DataFrame): Targets
         symbol (str): Symbol to prepare data for
 
     Returns:
-        tuple: (X, y, feature_cols)
+        tuple: (X, y, feature_cols) or (None, None, []) if no data
     """
-    logger.info(f"Preparing training data for {symbol}...")
-
     # Filter by symbol
-    symbol_features = features_df[features_df['symbol'] == symbol].copy()
+    symbol_features = chunk_df[chunk_df['symbol'] == symbol].copy()
+    if len(symbol_features) == 0:
+        return None, None, []
+
     symbol_targets = targets_df[targets_df['symbol'] == symbol].copy()
 
     # Merge features with targets
     df = symbol_features.merge(symbol_targets, on=['date', 'symbol'], how='inner')
 
-    logger.info(f"  Merged data: {len(df)} rows")
+    if len(df) == 0:
+        return None, None, []
 
     # Identify feature columns (exclude date, symbol, target_value)
     exclude_cols = ['date', 'symbol', 'target_value']
     feature_cols = [c for c in df.columns if c not in exclude_cols]
-
-    logger.info(f"  Total features: {len(feature_cols)}")
 
     # Prepare X and y
     X = df[feature_cols].copy()
@@ -194,45 +267,37 @@ def prepare_training_data(features_df, targets_df, symbol):
     # Remove columns with all NaN
     all_nan_cols = X.columns[X.isna().all()].tolist()
     if all_nan_cols:
-        logger.info(f"  Removing {len(all_nan_cols)} columns with all NaN")
         X = X.drop(columns=all_nan_cols)
         feature_cols = [c for c in feature_cols if c not in all_nan_cols]
 
     # Fill remaining NaN with 0
-    remaining_nan = X.isna().sum().sum()
-    if remaining_nan > 0:
-        logger.info(f"  Filling {remaining_nan} remaining NaN values with 0")
-        X = X.fillna(0)
+    X = X.fillna(0)
 
     # Check for infinite values
-    inf_count = np.isinf(X.select_dtypes(include=[np.number])).sum().sum()
-    if inf_count > 0:
-        logger.info(f"  Replacing {inf_count} infinite values with 0")
-        X = X.replace([np.inf, -np.inf], 0)
-
-    logger.info(f"  Final X shape: {X.shape}")
-    logger.info(f"  Class distribution: {y.value_counts().to_dict()}")
+    X = X.replace([np.inf, -np.inf], 0)
 
     return X, y, feature_cols
 
 
-def select_features_for_symbol(X, y, feature_cols, symbol, top_n=100):
+def train_chunk_and_save_importance(X, y, feature_cols, symbol, chunk_num, json_path):
     """
-    Select top N features for a symbol using XGBoost feature importance.
+    Train XGBoost on a chunk and save feature importance to JSON.
 
     Args:
         X (pd.DataFrame): Feature matrix
         y (pd.Series): Target vector
         feature_cols (list): Feature column names
         symbol (str): Symbol name
-        top_n (int): Number of top features to select
-
-    Returns:
-        pd.DataFrame: Top N features with importance scores
+        chunk_num (int): Chunk number
+        json_path (Path): Path to JSON file for storing importance
     """
-    logger.info(f"Training XGBoost for {symbol}...")
+    if X is None or len(X) == 0:
+        logger.warning(f"  No data for {symbol} chunk {chunk_num}, skipping")
+        return
 
-    # Train XGBoost with default params
+    logger.info(f"  Training {symbol} chunk {chunk_num} ({len(feature_cols)} features)...")
+
+    # Train XGBoost
     model = XGBClassifier(
         n_estimators=100,
         max_depth=6,
@@ -247,24 +312,77 @@ def select_features_for_symbol(X, y, feature_cols, symbol, top_n=100):
     # Get feature importance
     importance = model.feature_importances_
 
-    # Create feature importance DataFrame
-    feature_importance = pd.DataFrame({
-        'feature_name': feature_cols,
-        'importance': importance
-    }).sort_values('importance', ascending=False)
+    # Save to JSON
+    chunk_importance = {
+        'symbol': symbol,
+        'chunk': chunk_num,
+        'features': {
+            col: float(imp) for col, imp in zip(feature_cols, importance)
+        }
+    }
+
+    # Append to JSON file (create if not exists)
+    if json_path.exists():
+        with open(json_path, 'r') as f:
+            data = json.load(f)
+    else:
+        data = {'chunks': []}
+
+    data['chunks'].append(chunk_importance)
+
+    with open(json_path, 'w') as f:
+        json.dump(data, f, indent=2)
+
+    logger.info(f"  Saved {len(feature_cols)} feature importances to {json_path.name}")
+
+
+def aggregate_and_select_top_features(json_path, symbol, top_n=100):
+    """
+    Aggregate feature importance from all chunks and select top N.
+
+    Args:
+        json_path (Path): Path to JSON file with importance scores
+        symbol (str): Symbol name
+        top_n (int): Number of top features to select
+
+    Returns:
+        pd.DataFrame: Top N features with importance scores
+    """
+    logger.info(f"Aggregating feature importance for {symbol}...")
+
+    # Load JSON
+    with open(json_path, 'r') as f:
+        data = json.load(f)
+
+    # Aggregate importance for this symbol
+    feature_importance = {}
+
+    for chunk_data in data['chunks']:
+        if chunk_data['symbol'] != symbol:
+            continue
+
+        for feat, imp in chunk_data['features'].items():
+            # Take max importance across chunks if feature appears multiple times
+            if feat not in feature_importance or imp > feature_importance[feat]:
+                feature_importance[feat] = imp
+
+    # Convert to DataFrame and sort
+    df = pd.DataFrame([
+        {'feature_name': feat, 'importance': imp}
+        for feat, imp in feature_importance.items()
+    ]).sort_values('importance', ascending=False)
 
     # Select top N
-    top_features = feature_importance.head(top_n).copy()
+    top_features = df.head(top_n).copy()
     top_features['rank'] = range(1, len(top_features) + 1)
 
-    logger.info(f"  Top {top_n} features selected")
+    logger.info(f"  Selected top {top_n} features from {len(df)} total features")
     logger.info(f"  Importance range: [{top_features['importance'].min():.6f}, {top_features['importance'].max():.6f}]")
-    logger.info(f"  Average importance: {top_features['importance'].mean():.6f}")
 
-    # Log top 10 features
+    # Log top 10
     logger.info(f"  Top 10 features:")
-    for idx, row in top_features.head(10).iterrows():
-        logger.info(f"    {row['rank']}. {row['feature_name']} (importance: {row['importance']:.6f})")
+    for _, row in top_features.head(10).iterrows():
+        logger.info(f"    {int(row['rank'])}. {row['feature_name']} (importance: {row['importance']:.6f})")
 
     return top_features
 
@@ -297,7 +415,7 @@ def save_features_to_db(conn, symbol, feature_importance_df):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Select top features per asset using XGBoost')
+    parser = argparse.ArgumentParser(description='Select top features per asset using XGBoost (chunked processing)')
     parser.add_argument(
         '--symbols',
         type=str,
@@ -310,45 +428,65 @@ def main():
         default=100,
         help='Number of top features to select per symbol (default: 100)'
     )
+    parser.add_argument(
+        '--chunk-size',
+        type=int,
+        default=50,
+        help='Features per chunk (default: 50)'
+    )
 
     args = parser.parse_args()
     symbols = [s.strip().upper() for s in args.symbols.split(',')]
     top_n = args.top_n
+    chunk_size = args.chunk_size
 
     logger.info("=" * 80)
-    logger.info(f"Feature Selection - Top {top_n} features per symbol")
+    logger.info(f"Feature Selection - Top {top_n} features per symbol (CHUNKED)")
     logger.info("=" * 80)
     logger.info(f"Symbols: {symbols}")
     logger.info(f"Top N: {top_n}")
+    logger.info(f"Chunk size: {chunk_size}")
     logger.info(f"Database: {DB_PATH}")
     logger.info(f"Log file: {log_file}")
+    logger.info(f"Importance JSON: {IMPORTANCE_JSON}")
     logger.info("")
 
     # Connect to database
     conn = sqlite3.connect(DB_PATH)
 
     try:
-        # Load features from views
-        features_df = load_features_from_views(conn)
-
-        # Fix IV NaN issues
-        features_df = fix_iv_nan_issues(features_df)
-
-        # Load targets
+        # Load targets (we need these for training)
         targets_df = load_targets(conn)
 
-        # Process each symbol
+        # Get all feature columns
+        all_feature_cols = get_all_feature_columns(conn, symbols)
+
+        # Process features in chunks
+        logger.info("")
+        logger.info("=" * 80)
+        logger.info("Processing features in chunks")
+        logger.info("=" * 80)
+
+        for chunk_num, chunk_df, chunk_features in load_features_chunk(conn, symbols, all_feature_cols, chunk_size):
+            # Train each symbol on this chunk
+            for symbol in symbols:
+                X, y, feature_cols = prepare_training_data_chunk(chunk_df, targets_df, symbol)
+                if X is not None:
+                    train_chunk_and_save_importance(X, y, feature_cols, symbol, chunk_num, IMPORTANCE_JSON)
+
+        logger.info("")
+        logger.info("=" * 80)
+        logger.info("Aggregating and selecting top features")
+        logger.info("=" * 80)
+
+        # Process each symbol: aggregate and select top N
         for symbol in symbols:
             logger.info("")
-            logger.info("=" * 80)
-            logger.info(f"Processing {symbol}")
-            logger.info("=" * 80)
+            logger.info(f"Processing {symbol}...")
+            logger.info("-" * 80)
 
-            # Prepare training data
-            X, y, feature_cols = prepare_training_data(features_df, targets_df, symbol)
-
-            # Select features
-            top_features = select_features_for_symbol(X, y, feature_cols, symbol, top_n)
+            # Aggregate from JSON and select top N
+            top_features = aggregate_and_select_top_features(IMPORTANCE_JSON, symbol, top_n)
 
             # Save to database
             save_features_to_db(conn, symbol, top_features)
@@ -356,6 +494,7 @@ def main():
         logger.info("")
         logger.info("=" * 80)
         logger.info("Feature selection complete!")
+        logger.info(f"Temporary importance file: {IMPORTANCE_JSON}")
         logger.info("=" * 80)
 
     finally:
