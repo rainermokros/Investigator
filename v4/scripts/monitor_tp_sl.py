@@ -3,16 +3,19 @@
 Monitor open positions and auto-close on TP/SL conditions.
 
 Usage:
-    python v4/scripts/monitor_tp_sl.py [--dry-run]
+    python v4/scripts/monitor_tp_sl.py [--dry-run] [--check-interval-seconds N]
 
 Schedule:
-    Run Tuesday-Thursday (avoid Mon/Fri volatility)
-    Recommended: 9:30 AM ET (market open)
+    Run Monday-Friday during market hours (9:30 AM - 4:00 PM ET)
+    Checks positions every 60 seconds by default
+    Auto-starts at 9:30 AM, auto-stops at 4:00 PM ET
 
 Conditions:
     - TP: Premium down to 20% of entry (80% profit)
-    - SL: Premium up to 2x entry OR |delta| > 0.30
-    - Time Exit: DTE <= 5 days
+    - SL: Premium up to 2x entry
+    - Time Exit: DTE <= 21 days
+
+Note: Delta is tracked but does NOT trigger auto-close (informational only)
 """
 
 import sys
@@ -26,7 +29,8 @@ sys.path.insert(0, str(project_root))
 import argparse
 import asyncio
 import logging
-from datetime import datetime
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
 
 from v4.config import Config
 from v4.data.strategy_logger import StrategyLogger
@@ -39,40 +43,175 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+def is_market_hours() -> bool:
+    """
+    Check if current time is within market hours.
+
+    Returns:
+        True if Monday-Friday and 9:30 AM - 4:00 PM ET
+    """
+    now_et = datetime.now(ZoneInfo('America/New_York'))
+
+    # Check if weekday (Monday=0, Friday=4)
+    if now_et.weekday() > 4:  # Saturday (5) or Sunday (6)
+        return False
+
+    # Check if within market hours (9:30 AM - 4:00 PM ET)
+    market_open = time(9, 30)
+    market_close = time(16, 0)
+    current_time = now_et.time()
+
+    return market_open <= current_time < market_close
+
+
 def should_run_today() -> bool:
     """
     Check if monitoring should run today.
 
     Returns:
-        True if Tuesday-Thursday
+        True if Monday-Friday
     """
-    today = datetime.now().weekday()  # Monday=0, Sunday=6
+    today = datetime.now(ZoneInfo('America/New_York')).weekday()
+    return today <= 4  # Monday=0 through Friday=4
 
-    # Run on Tue (1), Wed (2), Thu (3)
-    # Skip Mon (0), Fri (4), Sat (5), Sun (6)
-    return today in [1, 2, 3]
+
+async def continuous_monitoring(
+    monitor: PositionMonitor,
+    dry_run: bool,
+    check_interval_seconds: int = 60
+):
+    """
+    Run continuous monitoring during market hours.
+
+    Args:
+        monitor: PositionMonitor instance
+        dry_run: If True, check conditions but don't close positions
+        check_interval_seconds: Seconds between position checks (default: 60)
+    """
+    logger.info("=" * 60)
+    logger.info("Continuous Position Monitoring Started")
+    logger.info(f"Check interval: {check_interval_seconds} seconds")
+    logger.info(f"Market hours: 9:30 AM - 4:00 PM ET (Mon-Fri)")
+    logger.info("=" * 60)
+
+    if dry_run:
+        logger.info("DRY RUN MODE - No positions will be closed")
+
+    check_count = 0
+
+    try:
+        while True:
+            # Check if still within market hours
+            if not is_market_hours():
+                logger.info(
+                    f"Outside market hours (9:30 AM - 4:00 PM ET). "
+                    f"Exiting monitoring."
+                )
+                break
+
+            # Perform position check
+            check_count += 1
+            now_et = datetime.now(ZoneInfo('America/New_York')).strftime('%Y-%m-%d %H:%M:%S %Z')
+
+            logger.info("-" * 60)
+            logger.info(f"Check #{check_count} at {now_et}")
+            logger.info("-" * 60)
+
+            results = await monitor.check_and_close_positions(dry_run=dry_run)
+
+            # Log results
+            logger.info(f"Positions checked: {results['positions_checked']}")
+            logger.info(f"Positions closed: {results['positions_closed']}")
+
+            if results['positions_closed'] > 0:
+                logger.info("Close reasons:")
+                for reason, count in results['close_reasons'].items():
+                    if count > 0:
+                        logger.info(f"  {reason}: {count}")
+
+            if results['errors']:
+                logger.error(f"Errors: {len(results['errors'])}")
+                for error in results['errors']:
+                    logger.error(f"  - {error}")
+
+            # Wait before next check
+            logger.info(f"Waiting {check_interval_seconds} seconds until next check...")
+            await asyncio.sleep(check_interval_seconds)
+
+    except KeyboardInterrupt:
+        logger.info("\nMonitoring stopped by user (Ctrl+C)")
+
+    logger.info("=" * 60)
+    logger.info(f"Monitoring Complete. Performed {check_count} checks.")
+    logger.info("=" * 60)
+
+
+async def single_check(monitor: PositionMonitor, dry_run: bool):
+    """
+    Perform a single position check (useful for testing).
+
+    Args:
+        monitor: PositionMonitor instance
+        dry_run: If True, check conditions but don't close positions
+    """
+    logger.info("=" * 60)
+    logger.info("Single Position Check")
+    logger.info("=" * 60)
+
+    if dry_run:
+        logger.info("DRY RUN MODE - No positions will be closed")
+
+    results = await monitor.check_and_close_positions(dry_run=dry_run)
+
+    # Log results
+    logger.info("=" * 60)
+    logger.info("Check Results")
+    logger.info("=" * 60)
+    logger.info(f"Positions checked: {results['positions_checked']}")
+    logger.info(f"Positions closed: {results['positions_closed']}")
+
+    if results['positions_closed'] > 0:
+        logger.info("Close reasons:")
+        for reason, count in results['close_reasons'].items():
+            if count > 0:
+                logger.info(f"  {reason}: {count}")
+
+    if results['errors']:
+        logger.error(f"Errors: {len(results['errors'])}")
+        for error in results['errors']:
+            logger.error(f"  - {error}")
+
+    logger.info("=" * 60)
 
 
 async def main():
     """Main monitoring flow."""
-    parser = argparse.ArgumentParser(description='Monitor and close positions on TP/SL')
-    parser.add_argument('--dry-run', action='store_true',
-                        help='Check conditions but don\'t close positions')
-    parser.add_argument('--force', action='store_true',
-                        help='Run even if not Tue-Thu')
+    parser = argparse.ArgumentParser(
+        description='Monitor and close positions on TP/SL conditions'
+    )
+    parser.add_argument(
+        '--dry-run',
+        action='store_true',
+        help='Check conditions but don\'t close positions'
+    )
+    parser.add_argument(
+        '--single-check',
+        action='store_true',
+        help='Perform single check instead of continuous monitoring'
+    )
+    parser.add_argument(
+        '--force',
+        action='store_true',
+        help='Run even if outside market hours (for testing)'
+    )
+    parser.add_argument(
+        '--check-interval-seconds',
+        type=int,
+        default=60,
+        help='Seconds between position checks (default: 60)'
+    )
+
     args = parser.parse_args()
-
-    logger.info("=" * 60)
-    logger.info("Position Monitoring Started")
-    logger.info("=" * 60)
-
-    # Check day of week
-    if not should_run_today() and not args.force:
-        logger.info("Skipping monitoring (not Tue-Thu). Use --force to override.")
-        return
-
-    if args.dry_run:
-        logger.info("DRY RUN MODE - No positions will be closed")
 
     # Load config
     config = Config()
@@ -81,23 +220,32 @@ async def main():
     logger_db = StrategyLogger()
     monitor = PositionMonitor(config, logger_db)
 
-    # Check and close positions
-    results = await monitor.check_and_close_positions(dry_run=args.dry_run)
+    # Single check mode (useful for testing)
+    if args.single_check or args.force:
+        await single_check(monitor, args.dry_run)
+        return
 
-    # Print summary
-    logger.info("=" * 60)
-    logger.info("Monitoring Results")
-    logger.info("=" * 60)
-    logger.info(f"Positions checked: {results['positions_checked']}")
-    logger.info(f"Positions closed: {results['positions_closed']}")
-    logger.info("Close reasons:")
-    for reason, count in results['close_reasons'].items():
-        logger.info(f"  {reason}: {count}")
-    if results['errors']:
-        logger.info(f"Errors: {len(results['errors'])}")
-        for error in results['errors']:
-            logger.error(f"  - {error}")
-    logger.info("=" * 60)
+    # Check if today is a trading day
+    if not should_run_today():
+        logger.info("Not a trading day (Mon-Fri). Use --force to override.")
+        return
+
+    # Check if within market hours
+    if not is_market_hours():
+        now_et = datetime.now(ZoneInfo('America/New_York')).strftime('%Y-%m-%d %H:%M:%S %Z')
+        logger.info(
+            f"Outside market hours (9:30 AM - 4:00 PM ET). "
+            f"Current time: {now_et}. "
+            f"Use --force to run anyway."
+        )
+        return
+
+    # Run continuous monitoring during market hours
+    await continuous_monitoring(
+        monitor,
+        args.dry_run,
+        args.check_interval_seconds
+    )
 
 
 if __name__ == '__main__':

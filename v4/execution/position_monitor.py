@@ -6,10 +6,11 @@ Monitors open positions and auto-closes on TP/SL conditions.
 Conditions:
     - TP (Take Profit): current_premium <= entry_premium * 0.20 (80% profit)
     - SL (Stop Loss): current_premium >= entry_premium * 2.0 (2x loss)
-    - SL (Delta): |current_delta| > 0.30
-    - Time Exit: DTE <= 5 days
+    - Time Exit: DTE <= 21 days
 
-Runs: Tuesday-Thursday (avoid Monday/Friday expiration volatility)
+Note: Delta monitoring is informational only (no auto-close on delta)
+
+Runs: Monday-Friday during market hours (9:30 AM - 4:00 PM ET)
 
 Usage:
     from v4.execution.position_monitor import PositionMonitor
@@ -42,10 +43,11 @@ class PositionMonitor:
     Conditions:
         - TP (Take Profit): current_premium <= entry_premium * 0.20 (80% profit)
         - SL (Stop Loss): current_premium >= entry_premium * 2.0 (2x loss)
-        - SL (Delta): |current_delta| > 0.30
-        - Time Exit: DTE <= 5 days
+        - Time Exit: DTE <= 21 days
 
-    Runs: Tuesday-Thursday (avoid Monday/Friday expiration volatility)
+    Note: Delta is tracked but does NOT trigger auto-close (informational only)
+
+    Runs: Monday-Friday during market hours (9:30 AM - 4:00 PM ET)
     """
 
     def __init__(
@@ -55,8 +57,7 @@ class PositionMonitor:
         order_executor=None,
         tp_percent: float = 0.20,
         sl_multiplier: float = 2.0,
-        sl_delta: float = 0.30,
-        min_dte: int = 5
+        min_dte: int = 21
     ):
         """
         Initialize position monitor.
@@ -67,8 +68,9 @@ class PositionMonitor:
             order_executor: Optional order executor for closing positions
             tp_percent: Take profit threshold (default: 0.20 = 80% profit)
             sl_multiplier: Stop loss multiplier (default: 2.0 = 2x loss)
-            sl_delta: Stop loss delta threshold (default: 0.30)
-            min_dte: Minimum days to expiration (default: 5)
+            min_dte: Minimum days to expiration (default: 21)
+
+        Note: Delta is tracked for information but does NOT trigger auto-close
 
         Example:
             >>> monitor = PositionMonitor(config, logger_db)
@@ -81,8 +83,7 @@ class PositionMonitor:
         # TP/SL parameters
         self.tp_percent = tp_percent  # Close at 80% profit
         self.sl_multiplier = sl_multiplier  # Close at 2x loss
-        self.sl_delta = sl_delta  # Close if |delta| > 0.30
-        self.min_dte = min_dte  # Close if DTE <= 5 days
+        self.min_dte = min_dte  # Close if DTE <= 21 days
 
         self.logger = logger
 
@@ -103,7 +104,6 @@ class PositionMonitor:
                 'close_reasons': {
                     'TP': int,  # Take profit
                     'SL_PREMIUM': int,  # Stop loss (premium)
-                    'SL_DELTA': int,  # Stop loss (delta)
                     'DTE': int  # Time exit
                 },
                 'errors': List[str]
@@ -122,7 +122,6 @@ class PositionMonitor:
             'close_reasons': {
                 'TP': 0,
                 'SL_PREMIUM': 0,
-                'SL_DELTA': 0,
                 'DTE': 0
             },
             'errors': []
@@ -210,14 +209,15 @@ class PositionMonitor:
         Check if position meets any exit condition.
 
         Args:
-            position: Position dict with entry_price, current_price, current_delta, current_dte
+            position: Position dict with entry_price, current_price, current_dte
 
         Returns:
-            Exit reason ('TP', 'SL_PREMIUM', 'SL_DELTA', 'DTE') or None
+            Exit reason ('TP', 'SL_PREMIUM', 'DTE') or None
+
+        Note: Delta is tracked but does NOT trigger auto-close
         """
         entry_price = position['entry_price']
         current_price = position['current_price']
-        current_delta = position.get('current_delta', 0.0)
         current_dte = position['current_dte']
 
         # Take Profit: premium down to 20% of entry (80% profit)
@@ -228,11 +228,7 @@ class PositionMonitor:
         if current_price >= entry_price * self.sl_multiplier:
             return 'SL_PREMIUM'
 
-        # Stop Loss (Delta): |delta| > 0.30
-        if abs(current_delta) > self.sl_delta:
-            return 'SL_DELTA'
-
-        # Time Exit: DTE <= 5 days
+        # Time Exit: DTE <= 21 days
         if current_dte <= self.min_dte:
             return 'DTE'
 
