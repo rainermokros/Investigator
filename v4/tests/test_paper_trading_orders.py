@@ -78,6 +78,7 @@ async def test_single_leg_order():
 
     # Create mock signal for single leg
     signal = create_mock_signal(legs=[{
+        'leg_number': 1,
         'action': 'BUY',
         'right': 'CALL',
         'strike': 600,  # Far OTM (SPY ~450)
@@ -118,6 +119,7 @@ async def test_vertical_spread_two_legs():
         action=TradeAction.SELL_CALL,
         legs=[
             {
+                'leg_number': 1,
                 'action': 'SELL',
                 'right': 'CALL',
                 'strike': 600,  # Far OTM
@@ -128,6 +130,7 @@ async def test_vertical_spread_two_legs():
                 'quantity': 1
             },
             {
+                'leg_number': 2,
                 'action': 'BUY',
                 'right': 'CALL',
                 'strike': 605,  # Further OTM
@@ -245,6 +248,7 @@ async def test_signal_to_trade_params_conversion():
     # Create signal
     signal = create_mock_signal(legs=[
         {
+            'leg_number': 1,
             'action': 'SELL',
             'right': 'CALL',
             'strike': 600,

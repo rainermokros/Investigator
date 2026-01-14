@@ -310,7 +310,6 @@ class StrategyExecutor:
             params = TradeParams(
                 symbol=trade_signal.symbol,
                 action=action_str,
-                right=right,  # Store for reference
                 strike=leg_dict.get('strike', 0.0),
                 expiration=expiration,
                 dte=leg_dict.get('dte', 30),
