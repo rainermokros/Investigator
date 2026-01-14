@@ -27,6 +27,8 @@ class TradeParams:
         stop_price: Stop price (for stop orders)
         probability: Model probability
         zone: Prediction zone
+        time_in_force: Time in force for order (GTT, DAY, GTC, etc.)
+        gtt_expire_time: Auto-cancel time for GTT orders
     """
 
     symbol: str
@@ -41,6 +43,8 @@ class TradeParams:
     stop_price: Optional[float] = None
     probability: Optional[float] = None
     zone: Optional[str] = None
+    time_in_force: str = 'GTT'  # GTT = Good Till Time
+    gtt_expire_time: Optional[datetime] = None  # Auto-cancel time
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary."""
@@ -56,7 +60,9 @@ class TradeParams:
             'limit_price': self.limit_price,
             'stop_price': self.stop_price,
             'probability': self.probability,
-            'zone': self.zone
+            'zone': self.zone,
+            'time_in_force': self.time_in_force,
+            'gtt_expire_time': self.gtt_expire_time.isoformat() if self.gtt_expire_time else None
         }
 
 
