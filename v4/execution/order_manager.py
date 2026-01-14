@@ -25,6 +25,7 @@ from enum import Enum
 from v4.utils.logging_setup import get_logger
 from v4.utils.errors import IBError, IBOrderError, TradeExecutionError
 from v4.config import Config
+from v4.execution.retry_helper import AsyncRetryExecutor
 
 # Try to import ib_async
 IB_AVAILABLE = False
@@ -169,6 +170,13 @@ class OrderManager:
         # Track active orders
         self.active_orders: Dict[int, OrderInfo] = {}
         self.order_counter = 0
+
+        # Add retry executor
+        self.retry_executor = AsyncRetryExecutor(
+            max_retries=getattr(config, 'order_max_retries', 3),
+            base_delay=getattr(config, 'order_retry_delay', 1.0),
+            max_delay=getattr(config, 'order_retry_max_delay', 10.0)
+        )
 
         self.logger.info("OrderManager initialized")
 
@@ -568,3 +576,56 @@ class OrderManager:
             limit_price=limit_price,
             stop_price=stop_price
         )
+
+    async def place_order_with_retry(
+        self,
+        contract: Any,
+        action: str,
+        quantity: int,
+        order_type: str = 'MARKET',
+        limit_price: Optional[float] = None,
+        stop_price: Optional[float] = None,
+        retryable_exceptions: Optional[List[Type[Exception]]] = None
+    ) -> OrderInfo:
+        """
+        Place order with automatic retry on transient failures.
+
+        Args:
+            contract: IB contract object
+            action: 'BUY' or 'SELL'
+            quantity: Number of contracts/shares
+            order_type: MARKET, LIMIT, or STOP
+            limit_price: Limit price (for LIMIT orders)
+            stop_price: Stop price (for STOP orders)
+            retryable_exceptions: Exception types to retry (default: ConnectionError, TimeoutError)
+
+        Returns:
+            OrderInfo with order_id and status
+
+        Raises:
+            RetryError: If all retries exhausted
+
+        Example:
+            >>> order = await order_mgr.place_order_with_retry(
+            ...     contract, 'SELL', 1, order_type='LIMIT', limit_price=1.50
+            ... )
+        """
+        async def _place_order():
+            if order_type == 'MARKET':
+                return await self.place_market_order(contract, action, quantity)
+            elif order_type == 'LIMIT':
+                return await self.place_limit_order(
+                    contract, action, quantity, limit_price
+                )
+            elif order_type == 'STOP':
+                return await self.place_stop_order(
+                    contract, action, quantity, stop_price
+                )
+            else:
+                raise ValueError(f"Unknown order type: {order_type}")
+
+        return await self.retry_executor.execute(
+            _place_order,
+            retryable_exceptions=retryable_exceptions or [ConnectionError, TimeoutError]
+        )
+
