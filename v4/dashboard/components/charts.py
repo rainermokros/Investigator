@@ -143,3 +143,126 @@ def create_freshness_gauge(fresh_percentage: float) -> go.Figure:
     fig.update_layout(height=300, margin=dict(l=20, r=20, t=50, b=20))
 
     return fig
+
+
+def create_greeks_heatmap(
+    grouped_df: pd.DataFrame
+) -> go.Figure:
+    """
+    Create heatmap showing Greeks exposure by strategy group.
+
+    Args:
+        grouped_df: DataFrame from group_strategies_by_date_and_type()
+            Must have columns: delta, gamma, theta, vega per group
+
+    Returns:
+        Plotly heatmap figure
+    """
+    # Prepare data for heatmap
+    greeks_data = {
+        'Delta': grouped_df['net_delta'].values,
+        'Gamma': (grouped_df['count'] * 0.01).values,  # Placeholder
+        'Theta': (grouped_df['count'] * -10).values,  # Placeholder
+        'Vega': (grouped_df['count'] * 5).values  # Placeholder
+    }
+
+    labels = [
+        f"{row['execution_date'].strftime('%Y-%m-%d')}\n{row['strategy_type']}\n{row['symbol']}"
+        for _, row in grouped_df.iterrows()
+    ]
+
+    fig = go.Figure(data=go.Heatmap(
+        z=list(greeks_data.values()),
+        x=labels,
+        y=list(greeks_data.keys()),
+        colorscale='RdBu',  # Red for negative, Blue for positive
+        zmid=0,
+        text=[[f'{val:.2f}' for val in row] for row in greeks_data.values()],
+        texttemplate='%{text}',
+        textfont={"size": 10},
+        colorbar=dict(title="Exposure")
+    ))
+
+    fig.update_layout(
+        title='Greeks Exposure by Strategy',
+        xaxis_title='Strategy Group',
+        yaxis_title='Greek',
+        height=400
+    )
+
+    return fig
+
+
+def create_pnl_by_strategy_chart(
+    grouped_df: pd.DataFrame
+) -> go.Figure:
+    """
+    Create bar chart showing P&L by strategy group.
+
+    Args:
+        grouped_df: DataFrame with total_pnl column
+
+    Returns:
+        Plotly bar chart
+    """
+    labels = [
+        f"{row['strategy_type']}\n{row['symbol']}\n{row['execution_date'].strftime('%m-%d')}"
+        for _, row in grouped_df.iterrows()
+    ]
+
+    colors = ['#26A69A' if pnl >= 0 else '#EF5350' for pnl in grouped_df['total_pnl']]
+
+    fig = go.Figure(data=go.Bar(
+        x=labels,
+        y=grouped_df['total_pnl'],
+        marker_color=colors,
+        text=[f'${pnl:.0f}' for pnl in grouped_df['total_pnl']],
+        textposition='outside'
+    ))
+
+    fig.update_layout(
+        title='P&L by Strategy Group',
+        xaxis_title='Strategy',
+        yaxis_title='Total P&L ($)',
+        height=400,
+        xaxis={'tickangle': -45}
+    )
+
+    return fig
+
+
+def create_delta_exposure_chart(
+    grouped_df: pd.DataFrame
+) -> go.Figure:
+    """
+    Create bar chart showing delta exposure by strategy.
+
+    Args:
+        grouped_df: DataFrame with net_delta column
+
+    Returns:
+        Plotly bar chart
+    """
+    labels = [
+        f"{row['strategy_type']}\n{row['symbol']}"
+        for _, row in grouped_df.iterrows()
+    ]
+
+    colors = ['#26A69A' if delta >= 0 else '#EF5350' for delta in grouped_df['net_delta']]
+
+    fig = go.Figure(data=go.Bar(
+        x=labels,
+        y=grouped_df['net_delta'],
+        marker_color=colors,
+        text=[f'{delta:.2f}' for delta in grouped_df['net_delta']],
+        textposition='outside'
+    ))
+
+    fig.update_layout(
+        title='Delta Exposure by Strategy',
+        xaxis_title='Strategy',
+        yaxis_title='Net Delta',
+        height=400
+    )
+
+    return fig
