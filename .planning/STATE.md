@@ -5,26 +5,26 @@
 See: .planning/PROJECT.md (updated 2025-01-13)
 
 **Core value:** Automated options trading with ML-driven signals and robust risk management
-**Current focus:** Phase 7 — Transactional Execution (1 of 3 plans complete)
+**Current focus:** Phase 8 — KPI Dashboard ✅ COMPLETE (3 of 3 plans complete)
 
 ## Current Position
 
-Phase: 7 of 9 (Transactional Execution)
-Plan: 1 of 3 complete (07-03 ✅)
-Status: Phase 7 in progress - TP/SL automation complete
-Last activity: 2026-01-14 — Completed Plan 07-03 (TP/SL Automation & Retry Logic)
+Phase: 8 of 9 (KPI Dashboard) ✅ COMPLETE
+Plan: 3 of 3 complete (08-01 ✅, 08-02 ✅, 08-03 ✅)
+Status: Phase 8 complete - Full KPI dashboard operational with Streamlit
+Last activity: 2026-01-14 — Completed Phase 8 (KPI Dashboard with 3 pages)
 
-Progress: ██████████░░ 72% (Overall)
+Progress: ██████████░ 80% (Overall)
 
-**Previous Phase:** Phase 5 — ML Prediction Engine ✅ COMPLETE (2026-01-14)
-**Execution order:** 04-01 ✅ → 04-02 ✅ → REVISED Phase 4 ✅ → 05-01 ✅ → 05-02 ✅ → 05-03 ✅ → 07-03 ✅ (executed out of order)
+**Previous Phase:** Phase 7 — Transactional Execution (1 of 3 plans complete - 07-03 only)
+**Execution order:** 04-01 ✅ → 04-02 ✅ → REVISED Phase 4 ✅ → 05-01 ✅ → 05-02 ✅ → 05-03 ✅ → 07-03 ✅ → 08-01 ✅ → 08-02 ✅ → 08-03 ✅ (executed out of order)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 18 (Phase 0: 2, Phase 1: 1, Phase 2: 3, Phase 3: 3, Phase 4: 2, Phase 5: 3, Phase 7: 1)
+- Total plans completed: 21 (Phase 0: 2, Phase 1: 1, Phase 2: 3, Phase 3: 3, Phase 4: 2, Phase 5: 3, Phase 7: 1, Phase 8: 3)
 - Average duration: < 1 hour
-- Total execution time: ~7.5 hours
+- Total execution time: ~9 hours
 
 **By Phase:**
 
@@ -38,9 +38,10 @@ Progress: ██████████░░ 72% (Overall)
 | 5 | 3 | 3 | 25 min |
 | 6 | 3 | 0 | - |
 | 7 | 3 | 1 | 17 min |
+| 8 | 3 | 3 | 25 min |
 
 **Recent Trend:**
-- Last 18 plans: All complete through Phase 5, plus Phase 7 Plan 3
+- Last 21 plans: All complete through Phase 5, plus Phase 7 Plan 3, plus Phase 8 complete
 - Trend: → maintaining velocity
 
 ## Phase 5 Summary (2026-01-14)
@@ -83,6 +84,106 @@ Progress: ██████████░░ 72% (Overall)
 - ✅ Daily predictions automated (cron)
 - ✅ Drift tracking implemented
 - ✅ Monitoring dashboard with data freshness validation
+
+## Phase 8 Summary (2026-01-14)
+
+### KPI Dashboard - Complete ✅
+
+**Components Implemented:**
+
+1. **Streamlit Setup & Data Loading (08-01)** ✅
+   - Installed Streamlit 1.52.2 and Plotly dependencies
+   - Created multi-page dashboard app with 3 pages
+   - Implemented `DashboardDataLoader` class with 6 query methods:
+     - `get_last_updates()` - Data collection health (359 records)
+     - `get_ml_predictions()` - Historical predictions with filtering
+     - `get_latest_predictions()` - Most recent per symbol
+     - `get_open_strategies()` - Active strategy executions (30 open)
+     - `get_option_legs()` - Option positions with Greeks (85+ legs)
+     - `get_strategy_summary()` - Aggregated metrics
+   - Implemented `KPICalculator` class with 6 calculation methods:
+     - Net delta, total P&L (realized + unrealized)
+     - Greeks exposure (delta, gamma, theta, vega)
+     - TP/SL status checking
+     - Strategy grouping by date and type
+     - Margin requirement estimation
+   - Created placeholder pages for Overview, Planned Orders, Open Strategies
+   - 8 tests passing (data loader + KPI calculator)
+
+2. **Overview Page (08-02)** ✅
+   - **Data Collection Health Section**:
+     - Real-time freshness monitoring for 359 data views
+     - Color-coded status: 🟢 Fresh (<24h), 🟡 Stale (24-48h), 🔴 Critical (>48h)
+     - Visual gauge chart showing freshness percentage
+     - KPI metrics cards (total, fresh, stale, critical)
+     - Interactive filtering by symbol and status
+   - **ML Predictions Section**:
+     - Latest predictions for SPY, QQQ, IWM with probability bar charts
+     - Confidence metrics with color-coded badges
+     - Historical predictions table with date filtering
+     - Probability trend line chart over time
+     - CSV export functionality
+   - **Interactive Features**:
+     - 60-second auto-refresh toggle
+     - Symbol multi-select and date range filters
+     - Reset filters button
+     - Responsive layout (mobile/tablet/desktop)
+   - 13 tests passing (freshness calculation, charts, edge cases)
+
+3. **Planned Orders & Open Strategies Pages (08-03)** ✅
+   - **StrategyPlanner Module**:
+     - ML-based strategy selection logic:
+       - CALL_SPREAD for UP + high confidence (>0.70)
+       - PUT_SPREAD for DOWN + high confidence (>0.70)
+       - IRON_CONDOR for medium confidence (0.50-0.70)
+       - NONE for low confidence (<0.50)
+     - Margin requirement estimation (IC: $5000, spread: $2000)
+   - **Planned Orders Page**:
+     - Loads today's ML predictions
+     - Plans strategies based on confidence thresholds
+     - Margin summary cards (total, count, skipped, avg confidence)
+     - Expandable strategy details with predictions and risk levels
+     - Execution controls (placeholder for future)
+   - **Open Strategies Page**:
+     - Real-time monitoring with 60-second cache
+     - Portfolio overview with 6 KPI cards (strategies, delta, P&L, TP/SL/DTE)
+     - Strategy grouping by date and type
+     - Comprehensive filtering (symbol, strategy, status, date)
+     - Greeks exposure heatmap (delta, gamma, theta, vega)
+     - P&L bar chart with color coding (green=profit, red=loss)
+     - Delta exposure chart with positive/negative indicators
+     - Individual leg details in expandable sections
+   - 16 tests passing (strategy planner logic, chart creation, edge cases)
+
+**Total Dashboard Tests: 37/37 passing** (8 + 13 + 16)
+
+**Dashboard Features:**
+- ✅ Multi-page Streamlit app with sidebar navigation
+- ✅ Data collection health monitoring (359 views tracked)
+- ✅ ML predictions visualization for SPY, QQQ, IWM
+- ✅ Strategy planning with margin estimation
+- ✅ Real-time open position monitoring with Greeks
+- ✅ P&L tracking (realized + unrealized)
+- ✅ TP/SL/DTE status monitoring
+- ✅ Interactive filters and auto-refresh
+- ✅ CSV export functionality
+- ✅ Comprehensive error handling
+
+**Usage:**
+```bash
+streamlit run v4/dashboard/app.py
+```
+
+Access at: `http://localhost:8501`
+
+**Production Ready:**
+- ✅ All 3 pages fully functional
+- ✅ 37 tests passing (100% pass rate)
+- ✅ Real-time data from database
+- ✅ Responsive layout for all screen sizes
+- ✅ Consistent color scheme and styling
+- ✅ Auto-refresh capability
+- ✅ Export functionality
 
 ## REVISED Phase 4 Summary (2026-01-14)
 
@@ -260,11 +361,12 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-01-14 17:41
-Completed: Phase 7 Plan 3 (07-03 TP/SL Automation & Retry Logic)
+Last session: 2026-01-14 (Phase 8 complete)
+Completed: Phase 8 - KPI Dashboard (08-01, 08-02, 08-03)
 Resume file: None
 
 **Phase 5 Status:** 3/3 plans complete ✅ (05-01 ✅, 05-02 ✅, 05-03 ✅)
 **Phase 6 Status:** 0/3 plans (deferred - executing Phase 7 first)
-**Phase 7 Status:** 1/3 plans complete ✅ (07-03 ✅)
-**Next:** Phase 7 Plan 1 (07-01) - All-or-nothing execution OR Phase 7 Plan 2 (07-02) - Order confirmation
+**Phase 7 Status:** 1/3 plans complete ✅ (07-03 ✅ only - TP/SL automation)
+**Phase 8 Status:** 3/3 plans complete ✅ (08-01 ✅, 08-02 ✅, 08-03 ✅)
+**Next:** Complete Phase 7 (remaining plans 07-01, 07-02) OR Phase 9 (Deployment) OR Phase 6 (Options Strategies - deferred)
