@@ -90,7 +90,7 @@ def render_data_health(last_updates_df: pd.DataFrame, selected_symbols: list):
     col1, col2 = st.columns([1, 2])
     with col1:
         fig = create_freshness_gauge(fresh_pct)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     with col2:
         st.info(f"""
         **Freshness Summary:**
@@ -127,7 +127,7 @@ def render_data_health(last_updates_df: pd.DataFrame, selected_symbols: list):
 
     st.dataframe(
         display_df,
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
 
@@ -189,7 +189,7 @@ def render_ml_predictions(
 
             # Probability bar chart
             fig = create_probability_bar_chart(prob_up, prob_down, symbol)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
 
     st.markdown("---")
 
@@ -234,7 +234,7 @@ def render_ml_predictions(
 
         st.dataframe(
             display_df,
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
 
@@ -254,7 +254,7 @@ def render_ml_predictions(
 
     with st.expander("📈 Show Trend Chart", expanded=False):
         fig = create_probability_trend_chart(historical_df, selected_symbols)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
 
 def show():
@@ -288,7 +288,7 @@ def show():
         help="Number of days of historical predictions to show"
     )
 
-    end_date = datetime.now().date()
+    end_date = pd.Timestamp(datetime.now())
     start_date = end_date - timedelta(days=days_back)
 
     # Auto-refresh

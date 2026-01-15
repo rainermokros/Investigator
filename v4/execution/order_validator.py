@@ -69,11 +69,12 @@ class OrderValidator:
         """
         self.config = config
         self.ib_connection = ib_connection
-        self.position_limits = config.get('POSITION_LIMITS', {
+        # Default position limits per symbol
+        self.position_limits = {
             'SPY': 100,
             'QQQ': 100,
             'IWM': 100
-        })
+        }
         self.logger = logging.getLogger(__name__)
 
     def validate_order(

@@ -1,0 +1,63 @@
+Before Market Open (8:00 - 9:15 AM ET)
+
+  8:00 AM - Start IB Gateway
+  - Open TWS/IB Gateway  dkbddd182 / mSAFRj01v3F8OPt3I
+  - Verify connection on port 4002 (Paper Trading)
+  - Keep it running all day
+  cd /home/bigballs/project/bot
+  python3 v4/scripts/refresh_market_data.py --update-db
+
+  8:30 AM - Generate ML Predictions
+  cd /home/bigballs/project/bot
+  python3 v4/ml/run_production_pipeline.py
+  ✅ This creates predictions for SPY, QQQ, IWM
+
+  9:00 AM - Start Dashboard
+  streamlit run v4/dashboard/app.py
+  ✅ Keep this open all day
+
+  ---
+  At Market Open (9:30 AM ET)
+
+  9:30 AM - Review Planned Orders
+  - Go to "📋 Planned Orders" page
+  - See what ML recommends
+  - Check margin requirements
+  - Review confidence levels
+
+  9:35 AM - Execute Strategies
+  - Click "⚡ Execute All Strategies"
+  - Make sure "📝 Paper Trading Mode" is CHECKED
+  - Wait for execution results
+  - Note the execution IDs
+
+  ---
+  During Market Hours (9:30 AM - 4:00 PM ET)
+
+  9:40 AM - Start Position Monitoring
+  python3 v4/scripts/monitor_tp_sl.py --force
+  Or run in background:
+  nohup python3 v4/scripts/monitor_tp_sl.py --force > /tmp/monitor.log 2>&1 &
+
+  10:00 AM - 3:50 PM - Monitor Positions
+  - Check "💼 Open Strategies" page occasionally
+  - Watch P&L, Greeks, TP/SL status
+  - Monitoring auto-closes positions at TP/SL
+
+  ---
+  After Market Close (4:00 PM ET)
+
+  4:05 PM - Review Day's Results
+  - Check "💼 Open Strategies" page
+  - See closed positions
+  - Review total P&L
+
+  4:10 PM - Stop Monitoring
+  - Press Ctrl+C in monitoring terminal
+  - Or let it stop automatically
+
+  4:15 PM - Done! 🎉
+
+
+Mejoras:
+.planning/phases/6.1-database-recovery/6.1-01-PLAN.md    

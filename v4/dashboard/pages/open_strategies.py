@@ -45,7 +45,7 @@ def show():
 
     total_strategies = grouped_df['count'].sum()
     total_delta = grouped_df['net_delta'].sum()
-    total_unrealized_pnl = grouped_df['total_unrealized_pnl'].sum()
+    total_unrealized_pnl = grouped_df['unrealized_pnl'].sum()
     legs_at_tp = grouped_df['tp_triggered'].sum()
     legs_at_sl = grouped_df['sl_triggered'].sum()
     legs_near_dte = grouped_df['dte_triggered'].sum()
@@ -183,11 +183,11 @@ def show():
 
                 with col1:
                     st.write("**Realized P&L:**")
-                    st.write(f"${row['total_realized_pnl']:,.0f}")
+                    st.write(f"${row['realized_pnl']:,.0f}")
 
                 with col2:
                     st.write("**Unrealized P&L:**")
-                    st.write(f"${row['total_unrealized_pnl']:,.0f}")
+                    st.write(f"${row['unrealized_pnl']:,.0f}")
 
                 with col3:
                     st.write("**Net Delta:**")
@@ -204,7 +204,7 @@ def show():
 
                 # Get legs for this strategy group
                 group_legs = legs_df[
-                    (legs_df['strategy_id'] == row['strategy_id'])
+                    (legs_df['strategy_execution_id'] == row['strategy_id'])
                 ]
 
                 if not group_legs.empty:
@@ -247,7 +247,7 @@ def show():
     if not filtered_df.empty:
         from v4.dashboard.components.charts import create_greeks_heatmap
         fig = create_greeks_heatmap(filtered_df)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     st.markdown("---")
 
@@ -259,7 +259,7 @@ def show():
         if not filtered_df.empty:
             from v4.dashboard.components.charts import create_pnl_by_strategy_chart
             fig = create_pnl_by_strategy_chart(filtered_df)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
         else:
             st.info("No data to display")
 
@@ -267,7 +267,7 @@ def show():
         if not filtered_df.empty:
             from v4.dashboard.components.charts import create_delta_exposure_chart
             fig = create_delta_exposure_chart(filtered_df)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
         else:
             st.info("No data to display")
 

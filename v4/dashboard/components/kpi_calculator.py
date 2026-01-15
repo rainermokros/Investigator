@@ -62,8 +62,8 @@ class KPICalculator:
         # Unrealized P&L (open legs with current premium)
         open_legs = option_legs_df[option_legs_df['status'] == 'OPEN']
         if not open_legs.empty:
-            # Use 'premium' as current price (should be updated by monitoring)
-            unrealized = ((open_legs['premium'] - open_legs['entry_price'])
+            # Use 'current_premium' as current price (updated by monitoring)
+            unrealized = ((open_legs['current_premium'] - open_legs['entry_price'])
                           * open_legs['quantity'] * 100).sum()
         else:
             unrealized = 0.0
@@ -135,7 +135,9 @@ class KPICalculator:
             option_legs_df: DataFrame from get_option_legs(strategy_ids)
 
         Returns:
-            DataFrame with columns: date, strategy_type, count, net_delta, total_pnl, tp_triggered, sl_triggered
+            DataFrame with columns: strategy_id, execution_date, strategy_type, symbol, count,
+                                   net_delta, realized_pnl, unrealized_pnl, total_pnl,
+                                   tp_triggered, sl_triggered, dte_triggered
         """
         if strategies_df.empty:
             return pd.DataFrame()
@@ -159,6 +161,7 @@ class KPICalculator:
             tp_sl = KPICalculator.check_tp_sl_status(legs)
 
             results.append({
+                'strategy_id': strategy_id,
                 'execution_date': strategy['execution_date'],
                 'strategy_type': strategy['strategy_type'],
                 'symbol': strategy['symbol'],

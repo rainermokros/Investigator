@@ -3,6 +3,8 @@
 import streamlit as st
 import pandas as pd
 from typing import Optional
+import asyncio
+from datetime import datetime
 
 
 @st.cache_data(ttl=300)
@@ -11,6 +13,113 @@ def load_todays_predictions():
     from v4.dashboard.components.data_loader import DashboardDataLoader
     loader = DashboardDataLoader()
     return loader.get_latest_predictions()
+
+
+def execute_strategies(planned_df, predictions_df, paper_trading=True):
+    """
+    Execute strategies using StrategyRouter and StrategyExecutor.
+
+    Args:
+        planned_df: DataFrame with planned strategies
+        predictions_df: DataFrame with ML predictions
+        paper_trading: If True, execute in paper trading mode
+
+    Returns:
+        Dict with execution results
+    """
+    from v4.config import Config
+    from v4.data.strategy_logger import StrategyLogger
+    from v4.strategies.strategy_router import StrategyRouter
+
+    results = {
+        'executed': [],
+        'failed': [],
+        'skipped': []
+    }
+
+    config = Config()
+    logger_db = StrategyLogger()
+    router = StrategyRouter(config)
+
+    for idx, row in planned_df.iterrows():
+        symbol = row['symbol']
+
+        try:
+            # Get ML probability for this symbol
+            pred_row = predictions_df[predictions_df['symbol'] == symbol].iloc[0]
+            ml_probability = float(pred_row['confidence'])
+
+            # Use the same load_market_data from execute_ml_strategies.py
+            market_data = load_market_data(symbol, config)
+
+            # Route to strategy - this creates the proper signal
+            signal = router.route(symbol, ml_probability, market_data)
+
+            if signal is None:
+                results['skipped'].append({
+                    'symbol': symbol,
+                    'strategy': row['strategy_type'],
+                    'error': 'No signal generated (probability too low?)'
+                })
+                continue
+
+            # Execute the strategy
+            from v4.execution.strategy_executor import StrategyExecutor
+            executor = StrategyExecutor(config, logger_db)
+
+            result = asyncio.run(executor.execute_strategy(
+                signal=signal,
+                symbol=symbol,
+                ml_probability=ml_probability,
+                execution_date=datetime.now().strftime('%Y-%m-%d'),
+                dry_run=not paper_trading
+            ))
+
+            if result.success:
+                results['executed'].append({
+                    'symbol': symbol,
+                    'strategy': row['strategy_type'],
+                    'execution_id': result.strategy_execution_id
+                })
+            else:
+                results['failed'].append({
+                    'symbol': symbol,
+                    'strategy': row['strategy_type'],
+                    'error': result.error
+                })
+
+        except Exception as e:
+            results['failed'].append({
+                'symbol': symbol,
+                'strategy': row['strategy_type'],
+                'error': str(e)
+            })
+
+    return results
+
+
+def load_market_data(symbol: str, config):
+    """
+    Load market data for symbol.
+
+    This is the same function from execute_ml_strategies.py.
+    It returns mock data for now - will be replaced with real IB data in Phase 6.
+    """
+    # Placeholder: Load from IB API or database
+    # For Phase 6, return mock data
+    logger = logging.getLogger(__name__)
+    logger.warning(f"Using MOCK market data for {symbol} (not implemented yet)")
+
+    mock_prices = {'SPY': 450.0, 'QQQ': 380.0, 'IWM': 190.0}
+
+    return {
+        'symbol': symbol,
+        'price': mock_prices.get(symbol, 100.0),
+        'option_chain': {},  # Empty (uses placeholder methods)
+        'greeks': {}
+    }
+
+import logging
 
 
 def show():
@@ -158,28 +267,62 @@ def show():
         st.markdown("---")
         st.subheader("Execution Controls")
 
+        # Mode selection
+        paper_trading = st.checkbox(
+            "📝 Paper Trading Mode",
+            value=True,
+            help="Uncheck to use live trading (USE WITH CAUTION!)"
+        )
+
+        if not paper_trading:
+            st.error("⚠️ **LIVE TRADING MODE** - Real money will be used!")
+
         col1, col2 = st.columns(2)
 
         with col1:
-            st.button(
+            if st.button(
                 "⚡ Execute All Strategies",
                 type="primary",
-                disabled=True,
-                help="Execution not implemented in dashboard. Use v4/scripts/execute_ml_strategies.py"
-            )
+                disabled=False
+            ):
+                # Confirmation dialog
+                if paper_trading:
+                    st.warning(f"Executing {strategies_count} strategies in paper trading mode...")
+                else:
+                    st.error(f"⚠️ EXECUTING {strategies_count} LIVE STRATEGIES!")
+
+                with st.spinner("Executing strategies..."):
+                    results = execute_strategies(active_strategies, predictions_df, paper_trading)
+
+                # Show results
+                st.markdown("### Execution Results")
+
+                if results['executed']:
+                    st.success(f"✅ Successfully executed {len(results['executed'])} strategies:")
+                    for r in results['executed']:
+                        st.write(f"- {r['symbol']}: {r['strategy']} (ID: {r['execution_id']})")
+
+                if results['failed']:
+                    st.error(f"❌ Failed to execute {len(results['failed'])} strategies:")
+                    for r in results['failed']:
+                        st.write(f"- {r['symbol']}: {r['strategy']} - Error: {r['error']}")
+
+                if results['skipped']:
+                    st.warning(f"⏭️ Skipped {len(results['skipped'])} strategies:")
+                    for r in results['skipped']:
+                        st.write(f"- {r['symbol']}: {r['strategy']} - Reason: {r['error']}")
+
+                if results['executed']:
+                    st.balloons()
+                    st.info("✅ Execution complete! Check 'Open Strategies' page to monitor positions.")
+                    # Clear cache so Open Strategies page shows new positions
+                    st.cache_data.clear()
 
         with col2:
-            st.button(
-                "✅ Execute Selected Strategies",
-                type="secondary",
-                disabled=True,
-                help="Execution not implemented in dashboard. Use v4/scripts/execute_ml_strategies.py"
+            st.info(
+                "💡 **Tip**: Use 'Execute All' to execute all planned strategies. "
+                "Individual strategy selection coming soon."
             )
-
-        st.warning(
-            "⚠️ **Execution not implemented in dashboard**. "
-            "Please use `v4/scripts/execute_ml_strategies.py` to execute strategies."
-        )
 
     else:
         st.info("No strategies to execute today. All predictions are below the confidence threshold.")

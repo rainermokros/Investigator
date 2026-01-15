@@ -158,8 +158,8 @@ class StrategyLogger:
                 cursor.execute('''
                     INSERT INTO option_legs
                     (strategy_execution_id, leg_number, action, right, strike, expiration,
-                     dte_entry, entry_price, premium, quantity, delta, vega, theta, gamma, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     dte_entry, entry_price, premium, current_premium, quantity, delta, vega, theta, gamma, status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (
                     strategy_execution_id,
                     leg['leg_number'],
@@ -170,6 +170,7 @@ class StrategyLogger:
                     leg['dte'],
                     leg['premium'],  # entry_price = premium for new legs
                     leg['premium'],
+                    leg['premium'],  # current_premium = premium for new legs
                     leg.get('quantity', 1),
                     leg.get('delta', 0.0),
                     leg.get('vega', 0.0),

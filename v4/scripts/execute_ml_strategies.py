@@ -54,7 +54,7 @@ def load_todays_predictions(db_path: str = 'db/sentiment_data.db') -> Dict[str, 
     Example:
         >>> predictions = load_todays_predictions()
         >>> print(predictions)
-        {'SPY': 0.25, 'QQQ': 0.55, 'IWM': 0.75}
+        {'SPY': 0.75, 'QQQ': 0.55, 'IWM': 0.65}
     """
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
@@ -62,7 +62,8 @@ def load_todays_predictions(db_path: str = 'db/sentiment_data.db') -> Dict[str, 
     query = """
         SELECT
             symbol,
-            probabilities
+            predicted_class,
+            confidence
         FROM daily_predictions
         WHERE date = (
             SELECT MAX(date) FROM daily_predictions
@@ -74,7 +75,8 @@ def load_todays_predictions(db_path: str = 'db/sentiment_data.db') -> Dict[str, 
     rows = cursor.fetchall()
     conn.close()
 
-    predictions = {symbol: prob for symbol, prob in rows}
+    # Return confidence as ML probability (higher = more confident in prediction)
+    predictions = {symbol: float(confidence) for symbol, predicted_class, confidence in rows}
 
     logger.info(f"Loaded {len(predictions)} predictions: {predictions}")
     return predictions

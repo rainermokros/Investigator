@@ -174,6 +174,13 @@ class PositionMonitor:
                 id, strategy_execution_id, leg_number, symbol, action, right,
                 strike, expiration, entry_price, quantity, delta, dte_entry
         """
+        import sqlite3
+
+        # Query database directly to get leg IDs
+        db_path = self.config.database.sentiment_db
+        conn = sqlite3.connect(db_path)
+        cursor = conn.cursor()
+
         query = """
             SELECT
                 ol.id,
@@ -194,15 +201,68 @@ class PositionMonitor:
             ORDER BY se.symbol, ol.expiration
         """
 
-        positions = self.logger_db.execute_query(query)
+        cursor.execute(query)
+        rows = cursor.fetchall()
+        conn.close()
 
-        # Add current market data to each position
+        # Convert to list of dicts
+        positions = []
+        for row in rows:
+            positions.append({
+                'id': row[0],
+                'strategy_execution_id': row[1],
+                'leg_number': row[2],
+                'symbol': row[3],
+                'action': row[4],
+                'right': row[5],
+                'strike': row[6],
+                'expiration': row[7],
+                'entry_price': row[8],
+                'quantity': row[9],
+                'delta': row[10],
+                'dte_entry': row[11]
+            })
+
+        # Add current market data to each position and update database
+        # Skip positions with invalid expiration dates
+        valid_positions = []
         for pos in positions:
-            pos['current_price'] = self._get_current_premium(pos)
-            pos['current_dte'] = self._calculate_dte(pos['expiration'])
-            pos['current_delta'] = self._get_current_delta(pos)
+            # Skip if expiration is missing or invalid
+            if not pos['expiration'] or pos['expiration'] == '' or pos['expiration'] == 'Price:0.5':
+                logger.warning(f"Skipping leg {pos['id']} - invalid expiration: {pos['expiration']}")
+                continue
 
-        return positions
+            try:
+                current_price = self._get_current_premium(pos)
+                pos['current_price'] = current_price
+                pos['current_dte'] = self._calculate_dte(pos['expiration'])
+                pos['current_delta'] = self._get_current_delta(pos)
+
+                # Update current_premium in database for dashboard
+                self._update_current_premium(pos['id'], current_price)
+
+                valid_positions.append(pos)
+            except Exception as e:
+                logger.warning(f"Skipping leg {pos['id']} - error processing: {e}")
+                continue
+
+        return valid_positions
+
+    def _update_current_premium(self, leg_id: int, current_price: float):
+        """Update current_premium in database for dashboard."""
+        import sqlite3
+        db_path = self.config.database.sentiment_db
+        conn = sqlite3.connect(db_path)
+        cursor = conn.cursor()
+
+        try:
+            cursor.execute(
+                'UPDATE option_legs SET current_premium = ? WHERE id = ?',
+                (current_price, leg_id)
+            )
+            conn.commit()
+        finally:
+            conn.close()
 
     def _check_exit_conditions(self, position: Dict[str, Any]) -> Optional[str]:
         """
@@ -259,13 +319,14 @@ class PositionMonitor:
             f"{position['strike']} {position['right']} {position['expiration']}"
         )
 
-        # Create closing order
+        # Create closing order (without 'right' parameter - not in TradeParams)
         closing_order = TradeParams(
             symbol=position['symbol'],
             action=opposite_action,
-            right=position['right'],
             strike=position['strike'],
             expiration=position['expiration'],
+            dte=position.get('current_dte', 21),
+            premium=position['current_price'],
             quantity=position['quantity'],
             order_type='MARKET'  # Use market order for quick exit
         )
@@ -282,34 +343,20 @@ class PositionMonitor:
         reason: str,
         closing_price: float
     ):
-        """Log position exit to database."""
-        query = """
-            UPDATE option_legs
-            SET
-                exit_price = ?,
-                exit_date = ?,
-                exit_reason = ?,
-                profit_loss = ?,
-                status = 'CLOSED',
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-        """
-
-        # Calculate P&L
+        """Log position exit to database using StrategyLogger."""
+        # Calculate P&L for logging
         if position['action'] == 'SELL':
             profit_loss = (position['entry_price'] - closing_price) * position['quantity'] * 100
         else:  # BUY
             profit_loss = (closing_price - position['entry_price']) * position['quantity'] * 100
 
-        params = (
-            closing_price,
-            datetime.now().strftime('%Y-%m-%d'),
-            reason,
-            profit_loss,
-            position['id']
+        # Use StrategyLogger's update_leg_exit method (no profit_loss parameter)
+        self.logger_db.update_leg_exit(
+            leg_id=position['id'],
+            exit_price=closing_price,
+            exit_date=datetime.now().strftime('%Y-%m-%d'),
+            exit_reason=reason
         )
-
-        self.logger_db.execute_update(query, params)
 
         logger.info(
             f"Logged exit for position {position['id']}: "

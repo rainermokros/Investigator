@@ -8,7 +8,7 @@ The `market_data` table uses a `what_to_show` column to differentiate data types
 
 ### 1. Trade Prices (for momentum, trend, volume features)
 ```sql
-SELECT date, close
+SELECT date, close, volume
 FROM market_data
 WHERE symbol = ? AND what_to_show = 'TRADES'
 ORDER BY date DESC
@@ -53,9 +53,9 @@ ORDER BY date DESC
 def load_market_data(self, symbol: str, days_back: int = 120) -> dict:
     """Load all required data from market_data table."""
 
-    # 1. Load trade prices (TRADES)
+    # 1. Load trade prices AND volume (TRADES has both columns)
     query_trades = f"""
-        SELECT date, close
+        SELECT date, close, volume
         FROM market_data
         WHERE symbol = ? AND what_to_show = 'TRADES'
         ORDER BY date DESC
@@ -165,12 +165,10 @@ Otherwise use Option B to calculate it yourself.
 
 ## Volume Features
 
-Note: Volume data might also be in the market_data table:
+Volume data is in the `volume` column of TRADES rows (what_to_show = 'TRADES').
 ```sql
-SELECT date, close as volume
+SELECT date, close, volume
 FROM market_data
-WHERE symbol = ? AND what_to_show = 'VOLUME'
+WHERE symbol = ? AND what_to_show = 'TRADES'
 ORDER BY date DESC
 ```
-
-Or volume might be a separate column in TRADES rows. Need to verify actual schema.
