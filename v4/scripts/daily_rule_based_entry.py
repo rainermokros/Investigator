@@ -40,7 +40,7 @@ from v4.execution.types import TradeParams
 from v4.data.strategy_logger import StrategyLogger
 from v4.data.rl_logger import RLExperienceLogger
 from v4.utils.logging_setup import get_logger
-from v4.utils.db import get_connection, DB_PATH
+from v4.utils.db import get_connection, DB_PATH, is_job_complete, get_job_status
 
 
 # =============================================================================
@@ -619,23 +619,48 @@ Examples:
     logger.info("HEALTH CHECK: Verifying option data availability")
     logger.info("="*70)
 
-    # RACE CONDITION WARNING:
-    # This script queries option_snapshots while fetch_daily_option_snapshots.py
-    # might still be writing to it (scheduled at 9:40 AM, this script at 10:00 AM).
-    # SQLite uses single-writer locking, so concurrent reads are safe, but:
-    # 1. If fetch is still running, we might read incomplete data
-    # 2. If fetch crashed mid-write, we might read partial data
-    #
-    # TODO: Implement coordination mechanism:
-    # - Option 1: Add a completion flag table (fetch_complete: bool)
-    # - Option 2: Add file lock (.fetch_complete sentinel file)
-    # - Option 3: Use timestamps to check for recent completion (<5 min ago)
-    # - Option 4: Make fetch_snapshots atomic (transaction + commit)
-    #
-    # Current mitigation: The 20-minute gap (9:40 AM to 10:00 AM) should be
-    # sufficient for fetch to complete under normal conditions.
-
+    # COORDINATION CHECK: Verify fetch_daily_option_snapshots has completed
+    # This prevents race conditions where we read incomplete data
     today = datetime.now().date().isoformat()
+
+    logger.info(f"Checking if fetch_daily_option_snapshots completed for {today}...")
+
+    fetch_status = get_job_status('fetch_daily_option_snapshots', today)
+
+    if fetch_status:
+        # Job has completed - verify it's recent
+        completed_at = datetime.fromisoformat(fetch_status['completed_at'])
+        age_minutes = (datetime.now() - completed_at).total_seconds() / 60
+
+        logger.info(f"✓ Fetch job completed at {completed_at.strftime('%H:%M:%S')} ({age_minutes:.1f} minutes ago)")
+        logger.info(f"  Records captured: {fetch_status['record_count']}")
+
+        if age_minutes > 30:
+            logger.warning(f"⚠️  Fetch completion is old ({age_minutes:.1f} minutes)")
+            logger.warning(f"   This might be stale data from yesterday")
+            logger.warning(f"   Consider re-running fetch_daily_option_snapshots")
+    else:
+        logger.error("="*70)
+        logger.error("❌ COORDINATION CHECK FAILED")
+        logger.error(f"   fetch_daily_option_snapshots has NOT completed for {today}")
+        logger.error("   This script requires fresh option data to build strategies")
+        logger.error("")
+        logger.error("   Possible causes:")
+        logger.error("   - fetch_daily_option_snapshots hasn't run yet")
+        logger.error("   - fetch_daily_option_snapshots failed or crashed")
+        logger.error("   - fetch_daily_option_snapshots is still running")
+        logger.error("")
+        logger.error("   Action required:")
+        logger.error("   - Check logs: v5/logs/data_refresh.log")
+        logger.error("   - Manually run: python v5/scripts/fetch_daily_option_snapshots.py")
+        logger.error("="*70)
+        logger.error("Exiting without executing trades...")
+        return
+
+    logger.info("✓ COORDINATION CHECK PASSED: Fetch job completed recently")
+    logger.info("="*70)
+
+    # Now check actual data counts
     conn = get_connection(DB_PATH)
     cursor = conn.cursor()
 

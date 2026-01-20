@@ -30,6 +30,7 @@ from v5.utils.nyse_calendar import (
 
 # Import database utility
 from v5.utils.db import get_connection, execute_with_retry, commit_with_retry, DB_PATH
+from v4.utils.db import mark_job_complete  # For job coordination
 
 # Configuration
 CLIENT_ID = 101  # Fixed ID for fetch daily option snapshots
@@ -611,6 +612,19 @@ def main():
         print("   Subsequent scripts (rule_based_entry, caretaker) should NOT run")
         print("   Note: Data was saved, but insufficient for strategy building")
         return 1  # Exit with error code
+
+    # Health check passed - mark job as complete
+    # This allows daily_rule_based_entry.py to proceed safely
+    try:
+        mark_job_complete(
+            job_name='fetch_daily_option_snapshots',
+            completion_date=snapshot_date,
+            record_count=inserted
+        )
+        print(f"\n✓ Job completion marked for {snapshot_date}")
+    except Exception as e:
+        print(f"\n⚠️  Warning: Failed to mark job completion: {e}")
+        print("   Continuing anyway (data was saved successfully)")
 
     # Health check passed
     print(f"\n✓ SUCCESS: Captured {inserted} option contracts")
