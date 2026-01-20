@@ -2,6 +2,25 @@
 """
 Daily option chain snapshot fetcher - PARALLEL/ASYNC VERSION
 
+⚠️  DEPRECATED - This script is NO LONGER MAINTAINED
+
+**Status:** SUPERSEDED by v5/scripts/fetch_daily_option_snapshots.py
+
+**Reason:**
+- V5 version has better error handling
+- V5 version integrates with job coordination system
+- V5 version uses focused strike selection (ATM ±3 vs ATM ±15 to +30)
+- V5 version has comprehensive health checks
+
+**Migration Path:**
+Use v5/scripts/fetch_daily_option_snapshots.py instead.
+
+**Documentation:** See SNAPSHOT_SCRIPTS_ARCHITECTURE.md
+
+---
+
+Legacy documentation below (for reference only):
+
 Runs once per day at 9:20 AM ET to capture:
 - Strikes ATM -15 to +30 (46 strikes total) ← WIDE RANGE!
 - Greeks (delta, gamma, theta, vega) for all strikes
