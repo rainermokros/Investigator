@@ -252,9 +252,14 @@ class StrategyRepository:
         exit_reason: str
     ) -> bool:
         """
-        Update leg when closed.
+        Update leg when closed (atomic operation using Delta Lake merge).
 
         Mirrors V4's StrategyLogger.update_leg_exit().
+
+        Uses atomic merge pattern to prevent race conditions:
+        - Read current leg
+        - Calculate new values
+        - Atomic merge operation (single transaction)
 
         Args:
             leg_id: Leg ID to update
@@ -288,25 +293,47 @@ class StrategyRepository:
                 leg['quantity']
             )
 
-            # Update the leg
-            updated_leg = legs_df.with_columns([
-                pl.lit(exit_price).alias('exit_price'),
-                pl.lit(exit_date).str.strptime(pl.Date, "%Y-%m-%d").alias('exit_date'),
-                pl.lit(exit_reason).alias('exit_reason'),
-                pl.lit(profit_loss).alias('profit_loss'),
-                pl.lit('CLOSED').alias('status'),
-                pl.lit(datetime.now()).cast(pl.Datetime).alias('updated_at'),
-            ])
+            # Prepare new data as pandas DataFrame for merge
+            import pandas as pd
+            new_data = pd.DataFrame([{
+                'id': leg_id,
+                'strategy_execution_id': leg['strategy_execution_id'],
+                'leg_number': leg['leg_number'],
+                'action': leg['action'],
+                'right': leg['right'],
+                'strike': leg['strike'],
+                'expiration': leg['expiration'],
+                'dte_entry': leg['dte_entry'],
+                'entry_price': leg['entry_price'],
+                'premium': leg['premium'],
+                'quantity': leg['quantity'],
+                'delta': leg['delta'],
+                'gamma': leg['gamma'],
+                'theta': leg['theta'],
+                'vega': leg['vega'],
+                'iv': leg.get('iv', 0.0),
+                'conid': leg.get('conid'),
+                'exit_price': exit_price,
+                'exit_date': exit_date,
+                'exit_reason': exit_reason,
+                'profit_loss': profit_loss,
+                'current_premium': leg.get('current_premium', leg['premium']),
+                'status': 'CLOSED',
+                'updated_at': datetime.now(),
+            }])
 
-            # Delete old record and insert updated one
-            # (Delta Lake doesn't support update directly in this version)
-            # For now, we'll use the merge operation via deleting old + writing new
-            dt_legs.delete(f"id = {leg_id}")
-
-            # Write updated leg
-            from v5.utils.delta_writer import OptionLegsWriter
-            writer = OptionLegsWriter()
-            writer.write(updated_leg, mode="append")
+            # ATOMIC: Use Delta Lake merge operation (single transaction)
+            # This prevents race conditions - no separate delete + append
+            (
+                dt_legs.merge(
+                    source=new_data,
+                    predicate=f"source.id = target.id AND target.id = {leg_id}",
+                    source_alias="source",
+                    target_alias="target"
+                )
+                .when_matched_update_all()
+                .execute()
+            )
 
             logger.info(f"Updated leg {leg_id} exit: {exit_reason} @ {exit_price}, P/L: ${profit_loss:.2f}")
             return True
@@ -322,9 +349,11 @@ class StrategyRepository:
         close_reason: Optional[str] = None
     ) -> bool:
         """
-        Update strategy execution status.
+        Update strategy execution status (atomic operation using Delta Lake merge).
 
         Mirrors V4's StrategyLogger.update_strategy_status().
+
+        Uses atomic merge pattern to prevent race conditions.
 
         Args:
             strategy_id: Strategy execution ID
@@ -346,17 +375,37 @@ class StrategyRepository:
                 logger.error(f"Strategy {strategy_id} not found")
                 return False
 
-            # Update status
-            updated_exec = exec_df.with_columns([
-                pl.lit(status).alias('status'),
-            ])
+            # Get the execution record
+            exec_record = exec_df.row(0, named=True)
 
-            # Delete old and insert new
-            dt_executions.delete(f"id = {strategy_id}")
+            # Prepare new data as pandas DataFrame for merge
+            import pandas as pd
+            new_data = pd.DataFrame([{
+                'id': strategy_id,
+                'execution_date': exec_record['execution_date'],
+                'symbol': exec_record['symbol'],
+                'strategy_type': exec_record['strategy_type'],
+                'total_premium': exec_record['total_premium'],
+                'ml_probability': exec_record['ml_probability'],
+                'status': status,
+                'oca_group': exec_record.get('oca_group'),
+                'close_reason': close_reason,
+                'created_at': exec_record.get('created_at'),
+                'updated_at': datetime.now(),
+            }])
 
-            from v5.utils.delta_writer import StrategyExecutionsWriter
-            writer = StrategyExecutionsWriter()
-            writer.write(updated_exec, mode="append")
+            # ATOMIC: Use Delta Lake merge operation (single transaction)
+            # This prevents race conditions - no separate delete + append
+            (
+                dt_executions.merge(
+                    source=new_data,
+                    predicate=f"source.id = target.id AND target.id = {strategy_id}",
+                    source_alias="source",
+                    target_alias="target"
+                )
+                .when_matched_update_all()
+                .execute()
+            )
 
             logger.info(f"Updated strategy {strategy_id} status to {status}")
             return True
