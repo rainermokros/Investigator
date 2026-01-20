@@ -20,7 +20,8 @@ def load_data():
     return {
         'last_updates': loader.get_last_updates(),
         'predictions': loader.get_ml_predictions(days_back=7),
-        'latest': loader.get_latest_predictions()
+        'latest': loader.get_latest_predictions(),
+        'accuracy': loader.get_prediction_accuracy(days_back=60)
     }
 
 
@@ -135,6 +136,7 @@ def render_data_health(last_updates_df: pd.DataFrame, selected_symbols: list):
 def render_ml_predictions(
     predictions_df: pd.DataFrame,
     latest_df: pd.DataFrame,
+    accuracy_df: pd.DataFrame,
     selected_symbols: list,
     date_range
 ):
@@ -144,6 +146,7 @@ def render_ml_predictions(
     Args:
         predictions_df: DataFrame with historical predictions
         latest_df: DataFrame with latest predictions per symbol
+        accuracy_df: DataFrame with prediction accuracy results
         selected_symbols: List of selected symbols
         date_range: Tuple of (start_date, end_date)
     """
@@ -154,42 +157,74 @@ def render_ml_predictions(
         return
 
     # Filter latest by selected symbols
-    latest_filtered = latest_df[latest_df['symbol'].isin(selected_symbols)]
+    latest_filtered = latest_df[latest_df['symbol'].isin(selected_symbols)].copy()
 
-    # Latest Predictions Card
+    # Latest Predictions - Compact Table
     st.markdown("### Latest Predictions")
 
-    symbols_display = sorted(latest_filtered['symbol'].unique())
-    cols = st.columns(len(symbols_display))
+    # Format the table data
+    display_df = latest_filtered[[
+        'symbol', 'date', 'predicted_class', 'confidence',
+        'current_price', 'volume', 'iv_close'
+    ]].copy()
 
-    for idx, symbol in enumerate(symbols_display):
-        with cols[idx]:
-            symbol_data = latest_filtered[latest_filtered['symbol'] == symbol].iloc[0]
+    # Add arrow indicators and color
+    display_df['direction'] = display_df['predicted_class'].apply(
+        lambda x: '↑' if x == 1 else '↓'
+    )
+    display_df['prediction_colored'] = display_df.apply(
+        lambda row: (
+            f"<span style='color: #26A69A; font-weight: bold; font-size: 1.2em;'>↑ UP</span>"
+            if row['predicted_class'] == 1
+            else f"<span style='color: #EF5350; font-weight: bold; font-size: 1.2em;'>↓ DOWN</span>"
+        ),
+        axis=1
+    )
 
-            pred_class = symbol_data['predicted_class']
-            confidence = symbol_data['confidence'] * 100
-            prob_up = symbol_data['prob_UP']
-            prob_down = symbol_data['prob_DOWN']
-            pred_date = symbol_data['date'].strftime('%Y-%m-%d')
+    # Format values - convert to numeric first
+    display_df['date'] = display_df['date'].dt.strftime('%Y-%m-%d')
+    display_df['confidence'] = pd.to_numeric(display_df['confidence'], errors='coerce') * 100
+    display_df['confidence'] = display_df['confidence'].round(1)
 
-            # Color coding
-            color = '#26A69A' if pred_class == 1 else '#EF5350'  # Green for UP, Red for DOWN
-            pred_label = 'UP 📈' if pred_class == 1 else 'DOWN 📉'
+    # Convert price to numeric, round, and format
+    display_df['current_price'] = pd.to_numeric(display_df['current_price'], errors='coerce')
+    display_df['current_price'] = display_df['current_price'].round(2)
 
-            st.markdown(f"#### {symbol}")
-            st.markdown(f"<small>{pred_date}</small>", unsafe_allow_html=True)
+    # Convert volume to numeric, format as millions
+    display_df['volume'] = pd.to_numeric(display_df['volume'], errors='coerce')
+    display_df['volume'] = (display_df['volume'] / 1_000_000).round(2).astype(str) + 'M'
 
-            # Prediction badge
-            st.markdown(
-                f"<h3 style='text-align: center; color: {color};'>{pred_label}</h3>",
-                unsafe_allow_html=True
-            )
+    # Convert IV to numeric and round
+    display_df['iv_close'] = pd.to_numeric(display_df['iv_close'], errors='coerce')
+    display_df['iv_close'] = display_df['iv_close'].round(3)
 
-            st.metric("Confidence", f"{confidence:.1f}%")
+    # Create final display dataframe
+    table_df = pd.DataFrame({
+        'Symbol': display_df['symbol'],
+        'Date': display_df['date'],
+        'Prediction': display_df['prediction_colored'],
+        'Conf %': display_df['confidence'],
+        'Price': display_df['current_price'],
+        'Volume': display_df['volume'],
+        'IV': display_df['iv_close']
+    })
 
-            # Probability bar chart
-            fig = create_probability_bar_chart(prob_up, prob_down, symbol)
-            st.plotly_chart(fig, width="stretch")
+    # Display as table
+    st.write(table_df.to_html(escape=False, index=False), unsafe_allow_html=True)
+
+    # Summary metrics below table
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        up_count = len(display_df[display_df['predicted_class'] == 1])
+        down_count = len(display_df[display_df['predicted_class'] == 0])
+        st.metric("Bullish", up_count, delta_color="normal")
+
+    with col2:
+        st.metric("Bearish", down_count, delta_color="inverse")
+
+    with col3:
+        avg_conf = display_df['confidence'].mean()
+        st.metric("Avg Confidence", f"{avg_conf:.1f}%")
 
     st.markdown("---")
 
@@ -256,6 +291,116 @@ def render_ml_predictions(
         fig = create_probability_trend_chart(historical_df, selected_symbols)
         st.plotly_chart(fig, width="stretch")
 
+    st.markdown("---")
+
+    # Prediction vs Reality - Accuracy Section
+    st.markdown("### 🎯 Prediction vs Reality (Backtesting)")
+
+    if accuracy_df.empty:
+        st.info("""
+        **No accuracy data available yet**
+
+        Prediction accuracy requires at least 5 days of data to verify predictions.
+        Check back after predictions have had time to materialize!
+        """)
+    else:
+        # Filter by selected symbols
+        accuracy_filtered = accuracy_df[accuracy_df['symbol'].isin(selected_symbols)].copy()
+
+        # Summary metrics
+        total_pred = len(accuracy_filtered)
+        correct_pred = len(accuracy_filtered[accuracy_filtered['is_correct'] == 1])
+        accuracy_pct = (correct_pred / total_pred * 100) if total_pred > 0 else 0
+
+        col1, col2, col3, col4 = st.columns(4)
+        with col1:
+            st.metric("Total Predictions", total_pred)
+        with col2:
+            st.metric("Correct", correct_pred, delta_color="normal")
+        with col3:
+            st.metric("Accuracy", f"{accuracy_pct:.1f}%")
+        with col4:
+            avg_move = accuracy_filtered['actual_move_pct'].abs().mean()
+            st.metric("Avg Move", f"{avg_move:.2f}%")
+
+        st.markdown("---")
+
+        # Filter by days ahead
+        days_filter = st.selectbox(
+            "Show Results For:",
+            [1, 3, 5],
+            index=2,
+            format_func=lambda x: f"{x} Days Ahead",
+            key="accuracy_days_filter"
+        )
+
+        accuracy_by_days = accuracy_filtered[accuracy_filtered['days_ahead'] == days_filter].copy()
+
+        if accuracy_by_days.empty:
+            st.info(f"No predictions available for {days_filter} days ahead")
+        else:
+            # Calculate accuracy by symbol
+            accuracy_by_symbol = accuracy_by_days.groupby('symbol').agg({
+                'is_correct': ['count', 'sum'],
+                'actual_move_pct': 'mean'
+            }).reset_index()
+            accuracy_by_symbol.columns = ['symbol', 'total', 'correct', 'avg_move']
+            accuracy_by_symbol['accuracy'] = (accuracy_by_symbol['correct'] / accuracy_by_symbol['total'] * 100).round(1)
+
+            # Display accuracy table
+            display_acc = accuracy_by_days[[
+                'symbol', 'prediction_date', 'predicted_direction',
+                'pred_price', 'target_price', 'actual_move_pct', 'is_correct'
+            ]].copy()
+
+            display_acc['prediction_date'] = display_acc['prediction_date'].dt.strftime('%Y-%m-%d')
+            display_acc['pred_price'] = display_acc['pred_price'].round(2)
+            display_acc['target_price'] = display_acc['target_price'].round(2)
+            display_acc['actual_move_pct'] = display_acc['actual_move_pct'].round(2)
+            display_acc['result'] = display_acc['is_correct'].apply(
+                lambda x: "✅ Correct" if x == 1 else "❌ Wrong"
+            )
+
+            # Color the result
+            display_acc['result_colored'] = display_acc.apply(
+                lambda row: (
+                    f"<span style='color: #26A69A; font-weight: bold;'>✅ Correct</span>"
+                    if row['is_correct'] == 1
+                    else f"<span style='color: #EF5350; font-weight: bold;'>❌ Wrong</span>"
+                ),
+                axis=1
+            )
+
+            display_acc = display_acc[[
+                'symbol', 'prediction_date', 'predicted_direction',
+                'pred_price', 'target_price', 'actual_move_pct', 'result_colored'
+            ]]
+
+            display_acc.columns = [
+                'Symbol', 'Date', 'Prediction',
+                'Pred Price', 'Target Price', 'Move %', 'Result'
+            ]
+
+            st.dataframe(
+                display_acc,
+                width="stretch",
+                hide_index=True
+            )
+
+            # Accuracy by symbol summary
+            st.markdown("#### Accuracy Summary")
+
+            summary_acc = accuracy_by_symbol[[
+                'symbol', 'total', 'correct', 'accuracy', 'avg_move'
+            ]].copy()
+
+            summary_acc.columns = ['Symbol', 'Total', 'Correct', 'Accuracy %', 'Avg Move %']
+            st.dataframe(
+                summary_acc,
+                width="stretch",
+                hide_index=True
+            )
+
 
 def show():
     """Display overview page."""
@@ -266,16 +411,20 @@ def show():
     last_updates_df = data['last_updates']
     predictions_df = data['predictions']
     latest_df = data['latest']
+    accuracy_df = data['accuracy']
 
     # Sidebar filters
     st.sidebar.markdown("### Filters")
 
-    # Symbol filter
-    all_symbols = ['SPY', 'QQQ', 'IWM']
+    # Symbol filter - get all unique symbols from database
+    all_symbols = sorted(last_updates_df['symbol'].unique().tolist())
+    if not all_symbols:
+        all_symbols = ['SPY', 'QQQ', 'IWM']  # Fallback
+
     selected_symbols = st.sidebar.multiselect(
         "Select Symbols",
         all_symbols,
-        default=all_symbols
+        default=all_symbols  # Show all by default
     )
 
     # Date range filter for predictions
@@ -296,8 +445,17 @@ def show():
     auto_refresh = st.sidebar.checkbox("Enable auto-refresh (60s)", value=False)
 
     if auto_refresh:
-        st.sidebar.info("🔄 Page will refresh every 60 seconds")
-        st.runtime.scriptrunner.add_rerun_scheduler(60)
+        st.sidebar.info("🔄 Auto-refresh enabled")
+
+        # Check if 60 seconds have passed since last refresh
+        if 'last_auto_refresh' not in st.session_state:
+            st.session_state.last_auto_refresh = datetime.now()
+
+        time_since_refresh = (datetime.now() - st.session_state.last_auto_refresh).total_seconds()
+
+        if time_since_refresh >= 60:
+            st.session_state.last_auto_refresh = datetime.now()
+            st.rerun()
 
     # Last refresh timestamp
     if 'last_refresh' not in st.session_state:
@@ -317,4 +475,4 @@ def show():
         render_data_health(last_updates_df, selected_symbols)
 
     with tab2:
-        render_ml_predictions(predictions_df, latest_df, selected_symbols, (start_date, end_date))
+        render_ml_predictions(predictions_df, latest_df, accuracy_df, selected_symbols, (start_date, end_date))

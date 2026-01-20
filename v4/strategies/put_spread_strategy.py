@@ -34,6 +34,7 @@ from v4.strategies.base_strategy import (
     TradeAction
 )
 from typing import Dict, Any, List
+from datetime import datetime, timedelta
 
 
 class PutSpreadStrategy(AbstractStrategy):
@@ -70,7 +71,7 @@ class PutSpreadStrategy(AbstractStrategy):
         Args:
             config: V4 configuration object
             **kwargs: Strategy-specific parameters
-                - target_dte: Target days to expiration (default: 35)
+                - target_dte: Target days to expiration (default: 45)
                 - min_premium: Minimum premium (default: 0.50)
                 - delta_short: Short put delta (default: 0.25)
                 - wing_width: Wing width in dollars (default: 5.0)
@@ -80,13 +81,13 @@ class PutSpreadStrategy(AbstractStrategy):
         Example:
             >>> strategy = PutSpreadStrategy(
             ...     config,
-            ...     target_dte=35,
+            ...     target_dte=45,
             ...     delta_short=0.25,
             ...     wing_width=5.0
             ... )
         """
         super().__init__(config)
-        self.target_dte = kwargs.get('target_dte', 35)
+        self.target_dte = kwargs.get('target_dte', 45)
         self.min_premium = kwargs.get('min_premium', 0.50)
         self.delta_short = kwargs.get('delta_short', 0.25)  # Higher magnitude than IC (more OTM)
         self.wing_width = kwargs.get('wing_width', 5.0)
@@ -138,9 +139,26 @@ class PutSpreadStrategy(AbstractStrategy):
         signals = []
         ml_prob = market_data.get('ml_probability', 0.5)
 
+        # IV rank filter - skip if IV too low
+        iv_rank = market_data.get('iv_rank', 50.0)
+        iv_threshold = self.config.STRATEGY.IV_RANK_THRESHOLD
+
+        if iv_rank < iv_threshold:
+            self.logger.info(
+                f"IV rank {iv_rank:.1f}% below {iv_threshold:.0f}% threshold - "
+                f"skipping Put Spread for {market_data['symbol']}"
+            )
+            return []
+
         # Check if in bearish zone (≤ 0.33)
         if ml_prob <= 0.33:
-            legs = self._build_put_spread(market_data)
+            try:
+                legs = self._build_put_spread(market_data)
+            except ValueError as e:
+                # NO IB DATA - fail loudly
+                print(f"❌ CANNOT BUILD STRATEGY: {e}")
+                print(f"   → NO SIGNAL GENERATED for {market_data['symbol']}")
+                return []
 
             trade_signal = TradeSignal(
                 symbol=market_data['symbol'],
@@ -197,8 +215,41 @@ class PutSpreadStrategy(AbstractStrategy):
             >>> print(f"Long put: {legs[1]['strike']}")
         """
         symbol = market_data['symbol']
+
+        # Check if ib_conn is available (direct IB connection - WORKING WAY)
+        ib_conn = market_data.get('ib_conn')
+        if ib_conn:
+            self.logger.info(f"Using direct IB connection for {symbol}")
+            try:
+                from v4.strategies.strategy_builder import StrategyBuilder
+                builder = StrategyBuilder(self.config)
+                # Use asyncio to run the async method
+                import asyncio
+                legs = asyncio.run(builder.build_put_spread(
+                    symbol,
+                    ib_conn,
+                    target_dte=self.target_dte,
+                    width=self.wing_width
+                ))
+                return legs
+            except Exception as e:
+                self.logger.error(f"Error using StrategyBuilder: {e}")
+                raise ValueError(f"Cannot build Put Spread: {e}")
+
+        # FALLBACK: Use old option_chain method (NOT WORKING WELL)
         current_price = market_data['price']
-        option_chain = market_data['option_chain']
+        option_chain = market_data.get('option_chain', {})
+
+        # MUST have real IB data - no fallbacks
+        if not option_chain:
+            raise ValueError(f"❌ NO IB DATA for {symbol} - option_chain is empty")
+
+        if 'expiration_yyyymmdd' not in option_chain:
+            raise ValueError(f"❌ NO IB EXPIRATION in option_chain for {symbol}")
+
+        # Use REAL IB expiration from option chain
+        exp_yyyymmdd = option_chain['expiration_yyyymmdd']
+        expiration = f"{exp_yyyymmdd[:4]}-{exp_yyyymmdd[4:6]}-{exp_yyyymmdd[6:8]}"
 
         legs = []
 
@@ -212,6 +263,7 @@ class PutSpreadStrategy(AbstractStrategy):
             'right': 'PUT',
             'strike': short_put_strike,
             'quantity': 1,
+            'expiration': expiration,
             'dte': self._get_dte(option_chain, short_put_strike, 'PUT'),
             'premium': self._get_premium(option_chain, short_put_strike, 'PUT', 'SELL'),
             'delta': self._get_greek(option_chain, short_put_strike, 'PUT', 'delta'),
@@ -228,6 +280,7 @@ class PutSpreadStrategy(AbstractStrategy):
             'right': 'PUT',
             'strike': long_put_strike,
             'quantity': 1,
+            'expiration': expiration,
             'dte': self._get_dte(option_chain, long_put_strike, 'PUT'),
             'premium': self._get_premium(option_chain, long_put_strike, 'PUT', 'BUY'),
             'delta': self._get_greek(option_chain, long_put_strike, 'PUT', 'delta'),
@@ -246,29 +299,32 @@ class PutSpreadStrategy(AbstractStrategy):
         current_price: float
     ) -> float:
         """
-        Find strike with closest delta to target.
+        Find strike with closest delta to target from IB option chain data.
 
-        Args:
-            option_chain: Option chain data
-            right: PUT or CALL
-            target_delta: Target delta value
-            current_price: Current underlying price
-
-        Returns:
-            Strike price rounded to nearest $5
-
-        Note:
-            This is a placeholder implementation.
-            In production, scan option_chain for closest delta.
+        Raises:
+            ValueError: If no IB data available
         """
-        if right == 'PUT':
-            # OTM PUT: strike below current price
-            # Approximate: delta -0.25 ≈ 5-7% below current price
-            offset_percent = 0.05
-            return round((current_price * (1 - offset_percent)) / 5) * 5  # Round to nearest $5
-        else:
-            # Not used for put spread
-            return current_price
+        # MUST have real IB data - no fallbacks
+        if not option_chain or right not in option_chain or not option_chain[right]:
+            raise ValueError(f"❌ NO IB DATA for {right} options - cannot find strike")
+
+        options_by_right = option_chain[right]
+        closest_strike = None
+        min_delta_diff = float('inf')
+
+        for strike, option_data in options_by_right.items():
+            delta = option_data.get('delta')
+            if delta is None:
+                continue
+            delta_diff = abs(delta - target_delta)
+            if delta_diff < min_delta_diff:
+                min_delta_diff = delta_diff
+                closest_strike = strike
+
+        if closest_strike is None:
+            raise ValueError(f"❌ NO DELTA DATA in IB option chain for {right} - cannot find strike")
+
+        return round(closest_strike / 5) * 5
 
     def _get_dte(self, option_chain: Dict[str, Any], strike: float, right: str) -> int:
         """
@@ -289,42 +345,64 @@ class PutSpreadStrategy(AbstractStrategy):
 
     def _get_premium(self, option_chain: Dict[str, Any], strike: float, right: str, action: str) -> float:
         """
-        Get premium for option (mid price).
+        Get premium for option from IB option chain data.
 
-        Args:
-            option_chain: Option chain data
-            strike: Strike price
-            right: PUT or CALL
-            action: BUY or SELL
-
-        Returns:
-            Premium per share
-
-        Note:
-            Placeholder implementation - returns min_premium
+        Raises:
+            ValueError: If no IB data available or strike not found
         """
-        return self.min_premium
+        # MUST have real IB data - no fallbacks
+        if not option_chain or right not in option_chain:
+            raise ValueError(f"❌ NO IB DATA for {right} options - cannot get premium")
+
+        options_by_right = option_chain[right]
+        closest_strike = None
+        min_diff = float('inf')
+
+        for available_strike in options_by_right.keys():
+            diff = abs(available_strike - strike)
+            if diff < min_diff:
+                min_diff = diff
+                closest_strike = available_strike
+
+        if closest_strike is None or min_diff > 1.0:
+            raise ValueError(f"❌ NO STRIKE ${strike:.2f} in IB option chain for {right}")
+
+        option_data = options_by_right[closest_strike]
+        premium = option_data.get('premium')
+
+        if premium is None:
+            raise ValueError(f"❌ NO PREMIUM data for {right} ${closest_strike} in IB option chain")
+
+        return premium
 
     def _get_greek(self, option_chain: Dict[str, Any], strike: float, right: str, greek: str) -> float:
         """
-        Get Greek value for option.
+        Get Greek value from IB option chain data.
 
-        Args:
-            option_chain: Option chain data
-            strike: Strike price
-            right: PUT or CALL
-            greek: Greek name (delta, gamma, theta, vega)
-
-        Returns:
-            Greek value
-
-        Note:
-            Placeholder implementation - returns default values
+        Raises:
+            ValueError: If no IB data available
         """
-        greek_defaults = {
-            'delta': -0.25,  # Negative for puts
-            'gamma': 0.01,
-            'theta': -0.05,
-            'vega': 0.1
-        }
-        return greek_defaults.get(greek, 0.0)
+        # MUST have real IB data - no fallbacks
+        if not option_chain or right not in option_chain:
+            raise ValueError(f"❌ NO IB DATA for {right} options - cannot get {greek}")
+
+        options_by_right = option_chain[right]
+        closest_strike = None
+        min_diff = float('inf')
+
+        for available_strike in options_by_right.keys():
+            diff = abs(available_strike - strike)
+            if diff < min_diff:
+                min_diff = diff
+                closest_strike = available_strike
+
+        if closest_strike is None or min_diff > 1.0:
+            raise ValueError(f"❌ NO STRIKE ${strike:.2f} in IB option chain for {right} - cannot get {greek}")
+
+        option_data = options_by_right[closest_strike]
+        value = option_data.get(greek)
+
+        if value is None:
+            return 0.0  # Greeks might be None for illiquid options
+
+        return value

@@ -1,0 +1,418 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "created": "2026-01-17",
+    "purpose": "V4 to V5 skills transfer inventory",
+    "total_skills": 0,
+    "categories": {
+      "trading": 0,
+      "ib_integration": 0,
+      "ml_pipeline": 0,
+      "data_collection": 0,
+      "risk_management": 0,
+      "utility": 0,
+      "strategy": 0
+    },
+    "tiers": {
+      "tier_1_critical": 0,
+      "tier_2_high": 0,
+      "tier_3_medium": 0,
+      "tier_4_low": 0
+    }
+  },
+  "skills": [
+    {
+      "id": "001",
+      "name": "Greeks Calculator",
+      "source_file": "v4/utils/calculations.py",
+      "line_range": "29-117",
+      "functions": [
+        "calculate_delta()",
+        "calculate_gamma()",
+        "calculate_theta()",
+        "calculate_vega()",
+        "calculate_rho()"
+      ],
+      "category": "trading",
+      "tier": "tier_1_critical",
+      "dependencies": {
+        "external": ["numpy", "scipy"],
+        "internal": [],
+        "v4_specific": []
+      },
+      "test_coverage": 0.0,
+      "complexity": "medium",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/trading/greeks_calculator.py",
+      "notes": "Black-Scholes Greeks calculations for options pricing",
+      "estimated_effort_hours": 2,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "002",
+      "name": "Strike Selector",
+      "source_file": "v4/strategies/strategy_builder.py",
+      "line_range": "45-103",
+      "functions": [
+        "select_strike_by_delta()"
+      ],
+      "category": "trading",
+      "tier": "tier_1_critical",
+      "dependencies": {
+        "external": ["numpy"],
+        "internal": ["Greeks Calculator"],
+        "v4_specific": ["v4.config"]
+      },
+      "test_coverage": 0.0,
+      "complexity": "medium",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/trading/strike_selector.py",
+      "notes": "Delta-based strike selection for options strategies",
+      "estimated_effort_hours": 3,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "003",
+      "name": "Rate Limiter",
+      "source_file": "v4/execution/ib_connection.py",
+      "line_range": "TBD",
+      "functions": [
+        "RateLimiter class"
+      ],
+      "category": "ib_integration",
+      "tier": "tier_1_critical",
+      "dependencies": {
+        "external": ["asyncio", "time"],
+        "internal": [],
+        "v4_specific": []
+      },
+      "test_coverage": 0.0,
+      "complexity": "low",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/integration/rate_limiter.py",
+      "notes": "Token bucket rate limiting for IB API compliance",
+      "estimated_effort_hours": 2,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "004",
+      "name": "Connection Pool Manager",
+      "source_file": "v4/execution/connection_pool.py",
+      "line_range": "TBD",
+      "functions": [
+        "ConnectionPool class"
+      ],
+      "category": "ib_integration",
+      "tier": "tier_1_critical",
+      "dependencies": {
+        "external": ["ib_async", "asyncio"],
+        "internal": ["Rate Limiter"],
+        "v4_specific": []
+      },
+      "test_coverage": 0.0,
+      "complexity": "medium",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/integration/connection_pool.py",
+      "notes": "IB connection pooling and management",
+      "estimated_effort_hours": 4,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "005",
+      "name": "Market Data Collector",
+      "source_file": "v4/data/market_data.py",
+      "line_range": "TBD",
+      "functions": [
+        "fetch_option_chain()",
+        "fetch_market_data()"
+      ],
+      "category": "data_collection",
+      "tier": "tier_1_critical",
+      "dependencies": {
+        "external": ["ib_async", "pandas"],
+        "internal": ["Connection Pool", "Rate Limiter"],
+        "v4_specific": ["v4.data.storage"]
+      },
+      "test_coverage": 0.0,
+      "complexity": "high",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/data/market_data_collector.py",
+      "notes": "Fetch option chains and market data from IB",
+      "estimated_effort_hours": 6,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "006",
+      "name": "WoE Transformer",
+      "source_file": "v4/ml/optbinning_features.py",
+      "line_range": "TBD",
+      "functions": [
+        "fit_woe_transformer()",
+        "transform_woe()"
+      ],
+      "category": "ml_pipeline",
+      "tier": "tier_2_high",
+      "dependencies": {
+        "external": ["optbinning", "pandas", "numpy"],
+        "internal": [],
+        "v4_specific": []
+      },
+      "test_coverage": 0.0,
+      "complexity": "high",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/ml_pipeline/woe_transformer.py",
+      "notes": "Weight of Evidence transformation using OptBinning",
+      "estimated_effort_hours": 8,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "007",
+      "name": "Order Executor",
+      "source_file": "v4/execution/transactional_executor.py",
+      "line_range": "TBD",
+      "functions": [
+        "execute_order()",
+        "monitor_fill()",
+        "cancel_order()"
+      ],
+      "category": "ib_integration",
+      "tier": "tier_2_high",
+      "dependencies": {
+        "external": ["ib_async"],
+        "internal": ["Connection Pool", "Order Validator"],
+        "v4_specific": ["v4.data.storage"]
+      },
+      "test_coverage": 0.0,
+      "complexity": "high",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/integration/order_executor.py",
+      "notes": "Transactional order execution with OCA groups and fill monitoring",
+      "estimated_effort_hours": 10,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "008",
+      "name": "Volatility Calculator",
+      "source_file": "v4/utils/volatility.py",
+      "line_range": "TBD",
+      "functions": [
+        "calculate_historical_volatility()",
+        "calculate_implied_volatility()"
+      ],
+      "category": "utility",
+      "tier": "tier_3_medium",
+      "dependencies": {
+        "external": ["numpy", "scipy"],
+        "internal": [],
+        "v4_specific": []
+      },
+      "test_coverage": 0.0,
+      "complexity": "medium",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/utilities/volatility.py",
+      "notes": "Historical and implied volatility calculations",
+      "estimated_effort_hours": 3,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "009",
+      "name": "Spread Calculator",
+      "source_file": "v4/utils/calculations.py",
+      "line_range": "TBD",
+      "functions": [
+        "calculate_vertical_spread()",
+        "calculate_iron_condor()"
+      ],
+      "category": "trading",
+      "tier": "tier_2_high",
+      "dependencies": {
+        "external": ["numpy"],
+        "internal": ["Greeks Calculator"],
+        "v4_specific": []
+      },
+      "test_coverage": 0.0,
+      "complexity": "medium",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/trading/spread_calculator.py",
+      "notes": "Options spread calculations (credit/debit spreads, iron condors)",
+      "estimated_effort_hours": 4,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "010",
+      "name": "Model Trainer",
+      "source_file": "v4/ml/train_hybrid_models.py",
+      "line_range": "TBD",
+      "functions": [
+        "train_xgboost_model()",
+        "train_logistic_model()",
+        "train_hybrid_model()"
+      ],
+      "category": "ml_pipeline",
+      "tier": "tier_2_high",
+      "dependencies": {
+        "external": ["xgboost", "sklearn", "pandas"],
+        "internal": ["WoE Transformer", "Feature Engineering"],
+        "v4_specific": []
+      },
+      "test_coverage": 0.0,
+      "complexity": "high",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/ml_pipeline/model_trainer.py",
+      "notes": "XGBoost + Logistic Regression hybrid model training",
+      "estimated_effort_hours": 12,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "011",
+      "name": "Iron Condor Strategy Builder",
+      "source_file": "v4/strategies/iron_condor_strategy.py",
+      "line_range": "TBD",
+      "functions": [
+        "build_iron_condor()"
+      ],
+      "category": "strategy",
+      "tier": "tier_3_medium",
+      "dependencies": {
+        "external": ["pandas"],
+        "internal": ["Strike Selector", "Spread Calculator", "Greeks Calculator"],
+        "v4_specific": []
+      },
+      "test_coverage": 0.0,
+      "complexity": "high",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/strategies/iron_condor_builder.py",
+      "notes": "Iron condor strategy construction and validation",
+      "estimated_effort_hours": 6,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "012",
+      "name": "Feature Engineering",
+      "source_file": "v4/ml/",
+      "line_range": "TBD",
+      "functions": [
+        "calculate_technical_indicators()",
+        "calculate_iv_features()",
+        "calculate_hv_features()"
+      ],
+      "category": "ml_pipeline",
+      "tier": "tier_2_high",
+      "dependencies": {
+        "external": ["pandas", "numpy", "talib"],
+        "internal": ["Volatility Calculator"],
+        "v4_specific": []
+      },
+      "test_coverage": 0.0,
+      "complexity": "high",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/ml_pipeline/feature_engineering.py",
+      "notes": "Technical, IV, and HV feature calculation for ML",
+      "estimated_effort_hours": 8,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "013",
+      "name": "Position Monitor",
+      "source_file": "v4/execution/position_monitor.py",
+      "line_range": "TBD",
+      "functions": [
+        "monitor_positions()",
+        "check_assignment()"
+      ],
+      "category": "ib_integration",
+      "tier": "tier_2_high",
+      "dependencies": {
+        "external": ["ib_async"],
+        "internal": ["Connection Pool"],
+        "v4_specific": ["v4.data.storage"]
+      },
+      "test_coverage": 0.0,
+      "complexity": "medium",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/integration/position_monitor.py",
+      "notes": "Real-time position monitoring and assignment detection",
+      "estimated_effort_hours": 5,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "014",
+      "name": "Order Validator",
+      "source_file": "v4/execution/order_validator.py",
+      "line_range": "TBD",
+      "functions": [
+        "validate_order()",
+        "check_margin_requirement()"
+      ],
+      "category": "ib_integration",
+      "tier": "tier_2_high",
+      "dependencies": {
+        "external": [],
+        "internal": [],
+        "v4_specific": []
+      },
+      "test_coverage": 0.0,
+      "complexity": "medium",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/integration/order_validator.py",
+      "notes": "Pre-flight order validation and margin checks",
+      "estimated_effort_hours": 3,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    },
+    {
+      "id": "015",
+      "name": "Inference Engine",
+      "source_file": "v4/ml/production_inference.py",
+      "line_range": "TBD",
+      "functions": [
+        "load_model()",
+        "predict()",
+        "get_prediction_with_probability()"
+      ],
+      "category": "ml_pipeline",
+      "tier": "tier_2_high",
+      "dependencies": {
+        "external": ["xgboost", "joblib"],
+        "internal": ["Feature Engineering", "WoE Transformer"],
+        "v4_specific": []
+      },
+      "test_coverage": 0.0,
+      "complexity": "medium",
+      "status": "pending_analysis",
+      "v5_location": "v5/skills/ml_pipeline/inference_engine.py",
+      "notes": "ML model loading and prediction for production",
+      "estimated_effort_hours": 4,
+      "extraction_date": null,
+      "extracted_by": null,
+      "validated": false
+    }
+  ]
+}

@@ -1,0 +1,248 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    V4 FEATURE ENGINEERING ARCHITECTURE                      ║
+║                         Complete Data Flow Diagram                          ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+║  PHASE 1: RAW DATA                                                         ║
+├─────────────────────────────────────────────────────────────────────────────┤
+║                                                                             ║
+║  73 SYMBOLS                                                                ║
+║  ├─ SPY, QQQ, IWM (target symbols)                                        ║
+║  ├─ GLD, TLT, XLE, XLK, XLV, XLI, XLP, XLB, XLU, XLY, XLU, XRT (sectors)  ║
+║  ├─ VIX, UVXY (volatility)                                                 ║
+║  ├─ ARKK, ARKF, BOTZ, WCLD (thematic)                                      ║
+║  └─ ... (70 more ETFs/stocks)                                              ║
+║                                                                             ║
+║  market_data TABLE                                                          ║
+║  ├─ 1,889,101 rows (multiple intraday bars per day)                       ║
+║  ├─ ROW_NUMBER() deduplication → keep LAST bar per day                     ║
+║  └─ what_to_show: TRADES, IV, HV, ASK, BID                               ║
+║                                                                             ║
+└─────────────────────────────────────┬───────────────────────────────────────┘
+                                      │
+                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+║  PHASE 2: DAILY FEATURE TABLES                                            ║
+├─────────────────────────────────────────────────────────────────────────────┤
+║                                                                             ║
+║  market_data_daily (537,728 rows)                                          ║
+║  │                                                                          ║
+║  ├─► trades_features_daily ◄──────────────────────────────────┐          ║
+║  │   ├─ 30 features per symbol                                 │          ║
+║  │   ├─ 2,190 total features (30 × 73)                        │          ║
+║  │   ├─ 110,722 rows                                           │          ║
+║  │   └─ Source: TRADES what_to_show                           │          ║
+║  │                                                              │          ║
+║  ├─► iv_features_daily                                          │          ║
+║  │   ├─ 47 features per symbol                                 │          ║
+║  │   ├─ 3,431 total features (47 × 73)                         │          ║
+║  │   ├─ 100,056 rows                                           │          ║
+║  │   └─ Source: OPTION_IMPLIED_VOLATILITY                      │          ║
+║  │                                                              │          ║
+║  ├─► hv_features_daily                                          │          ║
+║  │   ├─ 0 features (metadata only: hv_close, hv_high, etc.)    │          ║
+║  │   └─ 108,464 rows                                           │          ║
+║  │                                                              │          ║
+║  └─► spread_features_daily                                      │          ║
+║      ├─ 10 market-wide spread features                          │          ║
+║      └─ 1,535 rows                                              │          ║
+║                                                              │          ║
+║                                                              │          ║
+║  TOTAL: 77 features per symbol × 73 symbols = 5,621 features  │          ║
+║                                                              │          ║
+└──────────────────────────────────────────────────────────────────┘          ║
+                                                                        │        ║
+                           ┌────────────────────────────────────────────┘        ║
+                           │                                                     ║
+                           ▼                                                     ║
+┌─────────────────────────────────────────────────────────────────────────────┐║
+║  PHASE 3: FEATURE TRANSFORMATIONS                                           ║║
+├─────────────────────────────────────────────────────────────────────────────┤║
+║                                                                              ║║
+║  ┌─────────────────────────────────────────────────────────────────────┐    ║║
+║  │ Z-SCORE NORMALIZATION (126-day rolling window)                      │    ║║
+║  │                                                                     │    ║║
+║  │  trades_features_z_daily: 30 z-score features                      │    ║║
+║  │  iv_features_z_daily:     47 z-score features                      │    ║║
+║  │  spread_features_z_daily: 10 z-score features                      │    ║║
+║  └─────────────────────────────────────────────────────────────────────┘    ║║
+║                                        │                                     ║║
+║                                        ▼                                     ║║
+║  ┌─────────────────────────────────────────────────────────────────────┐    ║║
+║  │ 40 NEW FEATURES (calculated from daily data)                        │    ║║
+║  │                                                                     │    ║║
+║  │  new_features_daily: 100,024 rows × 40 features                     │    ║║
+║  │                                                                     │    ║║
+║  │  Momentum (10):                                                     │    ║║
+║  │    momentum_1d, momentum_2d, ..., momentum_10d                      │    ║║
+║  │                                                                     │    ║║
+║  │  Trend (10):                                                        │    ║║
+║  │    trend_z_10, trend_z_20, ..., trend_z_100                        │    ║║
+║  │                                                                     │    ║║
+║  │  Alpha (10):                                                        │    ║║
+║  │    alpha_1d, alpha_2d, ..., alpha_10d                              │    ║║
+║  │                                                                     │    ║║
+║  │  Volume (10):                                                       │    ║║
+║  │    volume_ratio_1d, volume_ratio_2d, ..., volume_ratio_10d          │    ║║
+║  │                                                                     │    ║║
+║  │  STATUS: ✅ COMPLETE                                                │    ║║
+║  └─────────────────────────────────────────────────────────────────────┘    ║║
+║                                        │                                     ║║
+║                                        ▼                                     ║║
+║  ┌─────────────────────────────────────────────────────────────────────┐    ║║
+║  │ WOE TRANSFORMATION (OptBinning)                                     │    ║║
+║  │                                                                     │    ║║
+║  │  For EACH target symbol (SPY, QQQ, IWM):                            │    ║║
+║  │    Fit WoE transformers for features from ALL 73 symbols            │    ║║
+║  │                                                                     │    ║║
+║  │  Total: 3 × 73 × 77 = 16,423 WoE transformers                       │    ║║
+║  │                                                                     │    ║║
+║  │  Parameters:                                                        │    ║║
+║  │    - max_n_bins: 5                                                 │    ║║
+║  │    - min_bin_size: 0.05 (5%)                                       │    ║║
+║  │    - Output: IV (Information Value)                                │    ║║
+║  │                                                                     │    ║║
+║  │  STATUS: 🔄 IN PROGRESS (PAUSED at 1.7%)                           │    ║║
+║  │    Current: 285 / 16,423 transformers                               │    ║║
+║  └─────────────────────────────────────────────────────────────────────┘    ║║
+║                                                                              ║║
+└──────────────────────────────────────────────────────────────────────────────┘║
+                                                                               ║
+                           ┌────────────────────────────────────────────────────┘║
+                           │                                                       ║
+                           ▼                                                       ║
+┌─────────────────────────────────────────────────────────────────────────────┐ ║
+║  PHASE 4: FEATURE SELECTION BY IV                                           ║ ║
+├─────────────────────────────────────────────────────────────────────────────┤ ║
+║                                                                              ║ ║
+║  Input: All WoE transformers with IV scores                                  ║ ║
+║                                                                              ║ ║
+║  Process:                                                                    ║ ║
+║    ┌────────────────────────────────────────────────────────────────────┐   ║ ║
+║    │ For SPY target:                                                     │   ║ ║
+║    │   1. Load all WoE transformers where symbol='SPY'                   │   ║ ║
+║    │   2. Rank by IV (descending)                                       │   ║ ║
+║    │   3. Select top 400 features                                       │   ║ ║
+║    │   4. Save to selected_features table                               │   ║ ║
+║    └────────────────────────────────────────────────────────────────────┘   ║ ║
+║                                                                              ║ ║
+║    ┌────────────────────────────────────────────────────────────────────┐   ║ ║
+║    │ For QQQ target:                                                     │   ║ ║
+║    │   1. Load all WoE transformers where symbol='QQQ'                   │   ║ ║
+║    │   2. Rank by IV (descending)                                       │   ║ ║
+║    │   3. Select top 400 features                                       │   ║ ║
+║    │   4. Save to selected_features table                               │   ║ ║
+║    └────────────────────────────────────────────────────────────────────┘   ║ ║
+║                                                                              ║ ║
+║    ┌────────────────────────────────────────────────────────────────────┐   ║ ║
+║    │ For IWM target:                                                     │   ║ ║
+║    │   1. Load all WoE transformers where symbol='IWM'                   │   ║ ║
+║    │   2. Rank by IV (descending)                                       │   ║ ║
+║    │   3. Select top 400 features                                       │   ║ ║
+║    │   4. Save to selected_features table                               │   ║ ║
+║    └────────────────────────────────────────────────────────────────────┘   ║ ║
+║                                                                              ║ ║
+║  Output: selected_features table                                             ║ ║
+║    ├─ SPY: 400 features (SPY-IntraBaStrength_SPY, SPY-IVMomentum_QQQ...)    ║ ║
+║    ├─ QQQ: 400 features (QQQ-IntraBaStrength_SPY, QQQ-IVMomentum_QQQ...)    ║ ║
+║    └─ IWM: 400 features (IWM-IntraBaStrength_SPY, IWM-IVMomentum_QQQ...)    ║ ║
+║                                                                              ║ ║
+║  Total: 1,200 selected features (400 per target)                             ║ ║
+║                                                                              ║ ║
+║  STATUS: 📋 PENDING (waiting for WoE fitting to complete)                    ║ ║
+║                                                                              ║ ║
+└──────────────────────────────────────────────────────────────────────────────┘║
+                                                                               ║
+                           ┌────────────────────────────────────────────────────┘║
+                           │                                                       ║
+                           ▼                                                       ║
+┌─────────────────────────────────────────────────────────────────────────────┐ ║
+║  PHASE 5: FINAL TRAINING DATASET                                            ║ ║
+├─────────────────────────────────────────────────────────────────────────────┤ ║
+║                                                                              ║ ║
+║  For EACH target symbol (SPY, QQQ, IWM):                                    ║ ║
+║                                                                              ║ ║
+║    ┌───────────────────────────────────────────────────────────────────┐    ║ ║
+║    │ SPY Training Dataset                                               │    ║ ║
+║    │                                                                   │    ║ ║
+║    │   Features:                                                       │    ║ ║
+║    │   ├─ 40 NEW features (RAW)                    [new_features_daily]│    ║ ║
+║    │   │   momentum_1d ... momentum_10d                              │    ║ ║
+║    │   │   trend_z_10 ... trend_z_100                                 │    ║ ║
+║    │   │   alpha_1d ... alpha_10d                                     │    ║ ║
+║    │   │   volume_ratio_1d ... volume_ratio_10d                        │    ║ ║
+║    │   │                                                              │    ║ ║
+║    │   └─ 400 WOE features (selected)             [woe transformation] │    ║ ║
+║    │       SPY-IntraBaStrength_SPY                                    │    ║ ║
+║    │       SPY-IVMomentum_QQQ                                         │    ║ ║
+║    │       SPY-FearGauge_GLD                                          │    ║ ║
+║    │       ... (400 features from all 73 symbols)                     │    ║ ║
+║    │                                                                   │    ║ ║
+║    │   Target: binary_forward_5d_zscore                              │    ║ ║
+║    │                                                                   │    ║ ║
+║    │   Total: 440 features + target                                   │    ║ ║
+║    │   Samples: ~764                                                  │    ║ ║
+║    └───────────────────────────────────────────────────────────────────┘    ║ ║
+║                                                                              ║ ║
+║    ┌───────────────────────────────────────────────────────────────────┐    ║ ║
+║    │ QQQ Training Dataset                                               │    ║ ║
+║    │   Same structure: 40 NEW + 400 WOE = 440 features                │    ║ ║
+║    │   Samples: ~822                                                    │    ║ ║
+║    └───────────────────────────────────────────────────────────────────┘    ║ ║
+║                                                                              ║ ║
+║    ┌───────────────────────────────────────────────────────────────────┐    ║ ║
+║    │ IWM Training Dataset                                               │    ║ ║
+║    │   Same structure: 40 NEW + 400 WOE = 440 features                │    ║ ║
+║    │   Samples: ~822                                                    │    ║ ║
+║    └───────────────────────────────────────────────────────────────────┘    ║ ║
+║                                                                              ║ ║
+║  STATUS: 📋 PENDING                                                          ║ ║
+║                                                                              ║ ║
+└──────────────────────────────────────────────────────────────────────────────┘║
+                                                                               ║
+                           ┌────────────────────────────────────────────────────┘║
+                           │                                                       ║
+                           ▼                                                       ║
+┌─────────────────────────────────────────────────────────────────────────────┐ ║
+║  PHASE 6: MODEL TRAINING (NEXT PHASE)                                       ║ ║
+├─────────────────────────────────────────────────────────────────────────────┤ ║
+║                                                                              ║ ║
+║  For EACH target symbol:                                                     ║ ║
+║    ├─ Train Logistic Regression on 440 features                             ║ ║
+║    ├─ Train XGBoost on 440 features                                         ║ ║
+║    └─ Evaluate with time-series cross-validation                            ║ ║
+║                                                                              ║ ║
+║  Output: 3 trained models (one per target symbol)                            ║ ║
+║                                                                              ║ ║
+║  STATUS: 📋 PENDING                                                          ║ ║
+║                                                                              ║ ║
+└──────────────────────────────────────────────────────────────────────────────┘║
+                                                                               ║
+                                                                               ║
+╔══════════════════════════════════════════════════════════════════════════════╗║
+║                         KEY INSIGHTS                                          ║║
+╠══════════════════════════════════════════════════════════════════════════════╣║
+║                                                                              ║║
+║  1. CROSS-ASSET FEATURE ENGINEERING                                          ║║
+║     Each target (SPY/QQQ/IWM) uses features from ALL 73 symbols              ║║
+║     Example: SPY model can use QQQ momentum, GLD fear, VIX volatility        ║║
+║                                                                              ║║
+║  2. FEATURE SELECTION BY IV                                                  ║║
+║     Each target gets its OWN top 400 features (ranked by IV)                ║║
+║     SPY's best features ≠ QQQ's best features ≠ IWM's best features          ║║
+║                                                                              ║║
+║  3. TWO-TIER FEATURE SET                                                     ║║
+║     - 40 NEW features: Keep RAW (no WoE)                                    ║║
+║     - 400 WOE features: WoE transformed, selected by IV                      ║║
+║                                                                              ║║
+║  4. DATABASE-ONLY ARCHITECTURE                                              ║║
+║     All features pre-calculated and stored                                   ║║
+║     No runtime calculations during model training                            ║║
+║                                                                              ║║
+║  5. SEPARATE MODELS PER TARGET                                               ║║
+║     SPY model: Predicts SPY price movements                                  ║║
+║     QQQ model: Predicts QQQ price movements                                  ║║
+║     IWM model: Predicts IWM price movements                                  ║║
+║                                                                              ║║
+╚══════════════════════════════════════════════════════════════════════════════╝║

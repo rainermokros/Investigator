@@ -113,11 +113,9 @@ class StrategyPlanner:
         quantity: int = 1
     ) -> float:
         """
-        Estimate margin requirement for a strategy.
+        Get margin requirement from IB (NO ESTIMATES).
 
-        Simplified calculation (production would use IB API):
-        - Iron Condor: ~$5,000 per contract
-        - Call/Put Spread: ~$2,000 per contract
+        This is a placeholder - real margin comes from IB's whatIfOrder during execution.
 
         Args:
             strategy_type: IRON_CONDOR, CALL_SPREAD, PUT_SPREAD
@@ -125,11 +123,7 @@ class StrategyPlanner:
             quantity: Number of contracts
 
         Returns:
-            Estimated margin requirement (float)
+            0.0 (real margin calculated during execution)
         """
-        if strategy_type == 'IRON_CONDOR':
-            return 5000.0 * quantity
-        elif strategy_type in ['CALL_SPREAD', 'PUT_SPREAD']:
-            return 2000.0 * quantity
-        else:
-            return 0.0
+        # NO IMAGINARY NUMBERS - Real margin from IB during execution only
+        return 0.0

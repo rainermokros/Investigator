@@ -58,12 +58,31 @@ class IBConnection:
         config: V4 configuration object
         state: Current connection state
         ib: IB instance (None if not connected)
+
+    Class Constants:
+        DEFAULT_HOST: Default IB host (127.0.0.1)
+        PAPER_PORT: Paper trading port (4002)
+        LIVE_PORT: Live trading port (7497)
+        DEFAULT_CLIENT_ID: Default client ID (1)
+        CONNECT_TIMEOUT: Default connection timeout (30 seconds)
+        RECONNECT_DELAY: Initial reconnect delay (5 seconds)
+        MAX_RECONNECT_ATTEMPTS: Maximum reconnect attempts (3)
     """
+
+    # IB Connection Constants
+    DEFAULT_HOST = "127.0.0.1"
+    PAPER_PORT = 4002
+    LIVE_PORT = 7497
+    DEFAULT_CLIENT_ID = 1
+    CONNECT_TIMEOUT = 30
+    RECONNECT_DELAY = 5
+    MAX_RECONNECT_ATTEMPTS = 3
 
     def __init__(
         self,
         config: Config,
-        reconnect_callbacks: Optional[List[Callable]] = None
+        reconnect_callbacks: Optional[List[Callable]] = None,
+        client_id: Optional[int] = None
     ):
         """
         Initialize IB connection manager.
@@ -71,6 +90,7 @@ class IBConnection:
         Args:
             config: V4 configuration object
             reconnect_callbacks: Optional callbacks to execute on reconnect
+            client_id: Optional client ID (overrides config)
 
         Example:
             >>> config = load_config()
@@ -80,6 +100,7 @@ class IBConnection:
         self.config = config
         self.logger = get_logger(__name__)
         self.reconnect_callbacks = reconnect_callbacks or []
+        self._override_client_id = client_id  # Store override
 
         # Connection state
         self.state = ConnectionState.DISCONNECTED
@@ -97,6 +118,10 @@ class IBConnection:
         # Rate limiting
         self.rate_limiter: Optional[RateLimiter] = None
         self._initialize_rate_limiter()
+
+        # Order manager (for tracking order status via callbacks)
+        # Initialized lazily when needed to avoid circular imports
+        self.order_manager = None
 
         self.logger.info("IBConnection initialized")
 
@@ -221,7 +246,9 @@ class IBConnection:
 
     @property
     def client_id(self) -> int:
-        """Get IB client ID from config."""
+        """Get IB client ID from config or override."""
+        if self._override_client_id is not None:
+            return self._override_client_id
         return self.config.ib.client_id
 
     async def connect(self) -> bool:
@@ -283,6 +310,11 @@ class IBConnection:
             self.reconnect_attempts = 0
 
             self.logger.info(f"✓ Connected to IB (Account: {self.account})")
+
+            # Initialize OrderManager for order status tracking
+            from v4.execution.order_manager import OrderManager
+            self.order_manager = OrderManager(self, self.config)
+            self.logger.info("✓ OrderManager initialized for order status callbacks")
 
             # Start health monitoring
             self._start_health_monitoring()
@@ -421,6 +453,78 @@ class IBConnection:
                 else:
                     self.logger.debug(f"IB error (reqId={reqId}): {error}")
 
+        # =========================================================================
+        # Order Status Event Handler - CRITICAL for tracking fills
+        # =========================================================================
+        @self.ib.orderStatusEvent
+        def on_order_status(
+            trade,
+            order,
+            status,
+            filled_quantity,
+            remaining_quantity,
+            avg_fill_price,
+            perm_id,
+            client_id,
+            parent_id,
+            last_liquidity
+        ):
+            """
+            Handle order status updates from IB.
+
+            This callback fires whenever an order's status changes:
+            - Pending → Submitted → Filled → Cancelled
+            IB calls this automatically when orders are filled/cancelled.
+            """
+            from v4.execution.order_manager import OrderStatus
+
+            # Map IB status strings to our OrderStatus enum
+            status_map = {
+                'PendingSubmit': OrderStatus.PENDING,
+                'Submitted': OrderStatus.SUBMITTED,
+                'ApiPending': OrderStatus.SUBMITTED,
+                'ApiCancelled': OrderStatus.CANCELLED,
+                'Cancelled': OrderStatus.CANCELLED,
+                'Filled': OrderStatus.FILLED,
+                'PartiallyFilled': OrderStatus.PARTIALLY_FILLED,
+                'PreSubmitted': OrderStatus.PENDING,
+            }
+
+            mapped_status = status_map.get(status, OrderStatus.PENDING)
+
+            self.logger.info(
+                f"📊 Order {order.orderId} status: {status} → {mapped_status.value} "
+                f"(filled={filled_quantity}, remaining={remaining_quantity}, "
+                f"avg_price={avg_fill_price:.2f if avg_fill_price else 0})"
+            )
+
+            # Update OrderInfo in OrderManager (if available)
+            if hasattr(self, 'order_manager') and self.order_manager:
+                self.order_manager.update_order_status(
+                    order_id=order.orderId,
+                    status=mapped_status,
+                    filled_quantity=filled_quantity,
+                    avg_fill_price=avg_fill_price
+                )
+
+        # =========================================================================
+        # Execution Details Event Handler - CRITICAL for fill information
+        # =========================================================================
+        @self.ib.execDetailsEvent
+        def on_exec_details(trade, fill):
+            """
+            Handle execution details (fills) from IB.
+
+            This callback fires with detailed fill information:
+            - Execution price
+            - Execution time
+            - Fill quantity
+            """
+            self.logger.info(
+                f"💰 Execution: Order {fill.orderId} filled {fill.shares} "
+                f"shares @ ${fill.price1:.2f} at {fill.time}"
+            )
+
     async def _handle_disconnect(self) -> None:
         """Handle unexpected disconnect by attempting reconnect."""
         # Don't reconnect if we're intentionally disconnected
@@ -554,3 +658,177 @@ class IBConnection:
     def __repr__(self) -> str:
         """String representation."""
         return f"IBConnection(state={self.state.value}, host={self.host}, port={self.port})"
+
+    async def get_margin_requirement(
+        self,
+        symbol: str,
+        legs: List[Dict[str, Any]]
+    ) -> float:
+        """
+        Get margin requirement using IB's whatIfOrder API.
+
+        Creates a SINGLE combo order (Bag) with all legs and queries IB once.
+        This is MUCH faster than calling whatIf for each leg separately.
+
+        Args:
+            symbol: Underlying symbol (SPY, QQQ, IWM)
+            legs: List of leg dicts with:
+                - action: BUY or SELL
+                - right: CALL or PUT
+                - strike: Strike price
+                - expiration: Expiration date (YYYY-MM-DD or YYYYMMDD)
+                - quantity: Number of contracts
+                - premium: Premium per share
+
+        Returns:
+            Margin requirement in dollars
+
+        Example:
+            >>> legs = [
+            ...     {'action': 'SELL', 'right': 'PUT', 'strike': 440, ...},
+            ...     {'action': 'BUY', 'right': 'PUT', 'strike': 435, ...}
+            ... ]
+            >>> margin = await ib_conn.get_margin_requirement('SPY', legs)
+        """
+        if not IB_AVAILABLE or not self.is_connected:
+            self.logger.warning("IB not available - using fallback margin calculation")
+            return self._fallback_margin_calculation(symbol, legs)
+
+        if not legs or len(legs) == 0:
+            return 0.0
+
+        try:
+            from ib_async import LimitOrder
+            from ib_async.contract import Option, ComboLeg
+
+            # For multi-leg strategies, we need to:
+            # 1. Qualify each individual option contract to get conIds
+            # 2. Create a Bag (combo) contract with all legs
+            # 3. Call whatIf ONCE for the entire combo
+
+            combo_legs = []
+            all_same_expiration = True
+            first_expiration = None
+
+            # Step 1: Qualify all individual contracts IN PARALLEL and build combo legs
+            async def qualify_and_create_leg(leg):
+                """Qualify one contract and create its combo leg."""
+                # Format expiration to YYYYMMDD
+                expiration = leg.get('expiration', '').replace('-', '')
+                right = leg.get('right', 'CALL')
+                strike = leg.get('strike', 0.0)
+                action = leg.get('action', 'BUY')
+                quantity = leg.get('quantity', 1)
+
+                # Create individual option contract
+                opt_contract = Option(
+                    symbol=symbol,
+                    lastTradeDateOrContractMonth=expiration,
+                    strike=strike,
+                    right=right,
+                    exchange='SMART',
+                    currency='USD'
+                )
+
+                # Qualify to get conId
+                qualified = await self.ib.qualifyContractsAsync(opt_contract)
+                if not qualified or len(qualified) == 0:
+                    self.logger.warning(f"Could not qualify contract for {symbol} {right} {strike}")
+                    return None
+
+                con_id = qualified[0].conId
+
+                # Create combo leg
+                # ratio: positive for long, negative for short
+                combo_leg = ComboLeg(
+                    conId=con_id,
+                    ratio=quantity if action == 'BUY' else -quantity,
+                    exchange='SMART'
+                )
+
+                return combo_leg
+
+            # Qualify all contracts in parallel
+            leg_results = await asyncio.gather(*[
+                qualify_and_create_leg(leg) for leg in legs
+            ], return_exceptions=True)
+
+            # Collect successful results
+            for result in leg_results:
+                if isinstance(result, Exception):
+                    self.logger.warning(f"Error qualifying leg: {result}")
+                    continue
+                if result is not None:
+                    combo_legs.append(result)
+
+            if not combo_legs:
+                self.logger.warning(f"No valid combo legs for {symbol} - using fallback")
+                return self._fallback_margin_calculation(symbol, legs)
+
+            # Step 2: Create Bag (combo) contract
+            from ib_async.contract import Bag
+
+            bag_contract = Bag(
+                symbol=symbol,
+                currency='USD',
+                exchange='SMART',
+                comboLegs=combo_legs
+            )
+
+            # Step 3: Create limit order
+            # Use net premium as limit price
+            total_premium = sum(
+                leg.get('premium', 0.0) * (1 if leg.get('action') == 'BUY' else -1)
+                for leg in legs
+            )
+
+            order = LimitOrder(
+                action='BUY' if total_premium < 0 else 'SELL',  # Debit = BUY, Credit = SELL
+                totalQuantity=1,
+                lmtPrice=abs(total_premium)
+            )
+
+            # Step 4: Get whatIf info from IB - ONE CALL for the entire combo!
+            what_if = await self.ib.whatIfOrderAsync(bag_contract, order)
+
+            if what_if and hasattr(what_if, 'initMarginChange'):
+                margin = abs(what_if.initMarginChange)
+                self.logger.info(f"Total margin for {symbol} ({len(legs)} legs): ${margin:.2f}")
+                return margin
+            else:
+                self.logger.warning(f"Could not get margin for {symbol} - using fallback")
+                return self._fallback_margin_calculation(symbol, legs)
+
+        except Exception as e:
+            self.logger.error(f"Error getting margin from IB: {e}")
+            import traceback
+            traceback.print_exc()
+            return self._fallback_margin_calculation(symbol, legs)
+
+    def _fallback_margin_calculation(
+        self,
+        symbol: str,
+        legs: List[Dict[str, Any]]
+    ) -> float:
+        """
+        Fallback margin calculation when IB API unavailable.
+
+        Calculates max loss based on wing width.
+
+        Args:
+            symbol: Underlying symbol
+            legs: List of leg dicts
+
+        Returns:
+            Estimated margin requirement
+        """
+        # Get wing width from legs (difference between strikes)
+        strikes = [leg.get('strike', 0.0) for leg in legs]
+        if len(strikes) >= 2:
+            wing_width = max(strikes) - min(strikes)
+        else:
+            # Default wing widths
+            wing_width = 5.0 if symbol != 'IWM' else 3.0
+
+        # Max loss = wing_width × 100 shares per contract
+        return wing_width * 100

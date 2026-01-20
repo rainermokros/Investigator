@@ -133,6 +133,17 @@ class StrategyParams:
     # Learning mode thresholds
     PROB_LEARNING_MIN: float = 0.35
 
+    # Delta-based strike selection (Phase 6.2-01)
+    USE_DELTA_SELECTION: bool = True
+    DELTA_TARGET_IRON_CONDOR: float = 0.15  # 15 delta for IC short strikes
+    DELTA_TARGET_VERTICALS: float = 0.20    # 20 delta for vertical spreads
+
+    # IV rank filter (Phase 6.2-01)
+    USE_IV_RANK_FILTER: bool = True
+    IV_RANK_THRESHOLD: float = 20.0         # Minimum IV rank to trade (%)
+    IV_RANK_MIN_HISTORY: int = 20           # Days of history required
+    IV_RANK_LOOKBACK_DAYS: int = 252        # 1 year lookback for IV history
+
 
 # ============================================================================
 # Database Constants

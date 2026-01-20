@@ -79,7 +79,8 @@ class CaretakerBot:
         lake_dir: Optional[Path] = None,
         config: Dict[str, Any] = None,
         dry_run: bool = False,
-        enable_rl_logger: bool = True
+        enable_rl_logger: bool = True,
+        shutdown_event: Optional[asyncio.Event] = None
     ):
         """
         Initialize caretaker bot.
@@ -89,9 +90,11 @@ class CaretakerBot:
             config: Caretaker configuration (default: CARETAKER_CONFIG)
             dry_run: If True, simulate execution without placing orders
             enable_rl_logger: If False, don't initialize RL logger (for testing)
+            shutdown_event: Optional asyncio.Event for graceful shutdown signal
         """
         self.config = config if config else CARETAKER_CONFIG
         self.dry_run = dry_run
+        self.shutdown_event = shutdown_event or asyncio.Event()  # Default: never set
 
         # Initialize components
         self.strategy_repo = StrategyRepository(lake_dir)
@@ -237,7 +240,19 @@ class CaretakerBot:
             self.logger.info(f"Current time: {ib_time.strftime('%H:%M:%S')}")
             self.logger.info(f"Market opens: {market_open.strftime('%H:%M:%S')}")
 
-            await asyncio.sleep(wait_seconds)
+            # Wait in 30-second increments to check for shutdown signal
+            check_interval = 30  # seconds
+            elapsed = 0
+            while elapsed < wait_seconds:
+                if self.shutdown_event.is_set():
+                    self.logger.warning("Shutdown signal received - stopping wait for market open")
+                    return
+
+                remaining = wait_seconds - elapsed
+                sleep_time = min(check_interval, remaining)
+                await asyncio.sleep(sleep_time)
+                elapsed += sleep_time
+
             self.logger.info("Market open! Starting monitoring...")
         else:
             self.logger.warning(
@@ -251,6 +266,11 @@ class CaretakerBot:
         """
         while True:
             try:
+                # Check for shutdown signal
+                if self.shutdown_event.is_set():
+                    self.logger.warning("Shutdown signal received - stopping monitoring")
+                    break
+
                 # Check current time from IB server (converts UTC → ET)
                 server_time_utc = await self.ib_conn.ib.reqCurrentTimeAsync()
                 server_time = self._utc_to_et(server_time_utc)

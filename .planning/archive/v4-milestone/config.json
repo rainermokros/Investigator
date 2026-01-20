@@ -1,0 +1,14 @@
+{
+  "workflow_mode": "interactive",
+  "depth": "standard",
+  "gates": {
+    "confirm_phases": true,
+    "confirm_roadmap": true,
+    "confirm_plans": true
+  },
+  "parallelization": {
+    "max_concurrent_agents": 3,
+    "skip_checkpoints": false,
+    "min_plans_for_parallel": 2
+  }
+}

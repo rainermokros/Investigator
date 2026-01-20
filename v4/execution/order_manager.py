@@ -497,6 +497,103 @@ class OrderManager:
         self.logger.warning(f"Order {order_id} not found in active orders")
         return None
 
+    def update_order_status(
+        self,
+        order_id: int,
+        status: OrderStatus,
+        filled_quantity: int = None,
+        avg_fill_price: float = None
+    ) -> bool:
+        """
+        Update order status from IB callback (synchronous).
+
+        This is called by IBConnection.orderStatusEvent handler
+        when IB sends order status updates.
+
+        Args:
+            order_id: IB order ID
+            status: New order status (OrderStatus enum)
+            filled_quantity: Quantity filled so far
+            avg_fill_price: Average fill price
+
+        Returns:
+            True if order found and updated, False otherwise
+
+        Example:
+            >>> order_mgr.update_order_status(
+            ...     order_id=12345,
+            ...     status=OrderStatus.FILLED,
+            ...     filled_quantity=1,
+            ...     avg_fill_price=2.50
+            ... )
+        """
+        # Find order in active_orders
+        if order_id in self.active_orders:
+            order_info = self.active_orders[order_id]
+
+            # Log status change
+            old_status = order_info.status
+            self.logger.info(
+                f"Updating order {order_id}: {old_status.value} → {status.value}"
+            )
+
+            # Update status
+            order_info.status = status
+
+            # Update fill details
+            if filled_quantity is not None:
+                order_info.filled_quantity = filled_quantity
+
+            if avg_fill_price is not None:
+                order_info.avg_fill_price = avg_fill_price
+
+            # Set fill time if newly filled
+            if status == OrderStatus.FILLED and old_status != OrderStatus.FILLED:
+                order_info.fill_time = datetime.now()
+                self.logger.info(
+                    f"✓ Order {order_id} FILLED at ${avg_fill_price:.2f}"
+                )
+
+            # Move to completed_orders if done
+            if status in [OrderStatus.FILLED, OrderStatus.CANCELLED]:
+                self.completed_orders[order_id] = self.active_orders.pop(order_id)
+                self.logger.info(
+                    f"Moved order {order_id} to completed ({status.value})"
+                )
+
+            return True
+
+        self.logger.warning(f"Order {order_id} not found in active_orders")
+        return False
+
+    def get_order_info(self, order_id: int) -> Optional[OrderInfo]:
+        """
+        Get OrderInfo by order ID (synchronous).
+
+        Checks both active and completed orders.
+
+        Args:
+            order_id: IB order ID
+
+        Returns:
+            OrderInfo or None if not found
+
+        Example:
+            >>> info = order_mgr.get_order_info(12345)
+            >>> if info:
+            ...     print(f"Status: {info.status}, Filled: {info.filled_quantity}")
+        """
+        # Check active first
+        if order_id in self.active_orders:
+            return self.active_orders[order_id]
+
+        # Check completed
+        if order_id in self.completed_orders:
+            return self.completed_orders[order_id]
+
+        self.logger.debug(f"Order {order_id} not found")
+        return None
+
     async def await_fill(
         self,
         order_id: int,

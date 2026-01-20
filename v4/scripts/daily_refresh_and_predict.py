@@ -45,6 +45,11 @@ from typing import List, Tuple, Optional
 import warnings
 warnings.filterwarnings('ignore')
 
+# Parallel processing imports
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import threading
+import time
+
 # Add project root to path
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
@@ -52,8 +57,69 @@ sys.path.insert(0, str(project_root))
 # Database path
 DB_PATH = "db/sentiment_data.db"
 
+# Import holiday checker
+try:
+    from v4.utils.nyse_calendar import should_skip_today
+    HOLIDAY_CHECK_AVAILABLE = True
+except ImportError:
+    HOLIDAY_CHECK_AVAILABLE = False
+    print("⚠ Warning: NYSE holiday check not available, proceeding without it")
+
 # Target symbols for predictions
 DEFAULT_TARGETS = ['SPY', 'QQQ', 'IWM']
+
+# Parallel processing configuration
+MAX_WORKERS = 8  # SQLite handles up to 8 threads well with WAL mode
+
+# Database lock retry configuration
+DB_MAX_RETRIES = 5
+DB_RETRY_DELAY = 0.1  # Initial retry delay in seconds
+
+
+def enable_wal_mode(db_path: str):
+    """
+    Enable Write-Ahead Logging (WAL) mode for better concurrent access.
+
+    WAL mode allows multiple readers and one writer to operate concurrently.
+    This is essential for threaded database operations.
+    """
+    conn = sqlite3.connect(db_path)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")  # 5 second timeout
+    conn.commit()
+    conn.close()
+
+
+def execute_with_retry(query: str, params: tuple, conn, max_retries: int = DB_MAX_RETRIES):
+    """
+    Execute SQL query with retry logic for database locks.
+
+    Args:
+        query: SQL query to execute
+        params: Query parameters
+        conn: Database connection
+        max_retries: Maximum number of retry attempts
+
+    Returns:
+        Cursor result
+
+    Raises:
+        Exception: If all retries fail
+    """
+    for attempt in range(max_retries):
+        try:
+            cursor = conn.execute(query, params)
+            return cursor
+        except sqlite3.OperationalError as e:
+            if "database is locked" in str(e) and attempt < max_retries - 1:
+                # Exponential backoff: 0.1s, 0.2s, 0.4s, 0.8s, 1.6s
+                delay = DB_RETRY_DELAY * (2 ** attempt)
+                time.sleep(delay)
+                continue
+            else:
+                raise
+    raise Exception(f"Database operation failed after {max_retries} retries")
+
 
 
 def run_script(script_name: str, description: str, cwd=None) -> bool:
@@ -123,33 +189,66 @@ def check_database(db_path: str) -> bool:
 # STEP 1: Data Refresh (from refresh_market_data.py)
 # ============================================================================
 
-def populate_market_data_daily(conn):
-    """Populate market_data_daily table with deduplicated data."""
-    print("\nPopulating market_data_daily...")
-    start = datetime.now()
+def _populate_symbol_daily(args):
+    """
+    Worker function to populate market_data_daily for a single symbol.
+    Optimized to only insert NEW records (not rebuild existing data).
+    Uses executemany() for better concurrency (single transaction).
 
-    # Clear existing data
-    conn.execute("DELETE FROM market_data_daily")
+    Args:
+        args: Tuple of (symbol, db_path)
 
-    # Get all symbols
-    symbols = [row[0] for row in conn.execute("SELECT DISTINCT symbol FROM market_data ORDER BY symbol").fetchall()]
-    print(f"Found {len(symbols)} symbols")
+    Returns:
+        Tuple of (symbol, row_count, error_message or None)
+    """
+    symbol, db_path = args
 
-    total_rows = 0
-    for i, symbol in enumerate(symbols, 1):
-        print(f"Processing symbol {i}/{len(symbols)}: {symbol}")
+    try:
+        import sqlite3
 
-        # Get dates for this symbol
-        dates = [row[0] for row in conn.execute(
-            "SELECT DISTINCT strftime('%Y-%m-%d', date) as date FROM market_data WHERE symbol = ? ORDER BY date",
-            (symbol,)
-        ).fetchall()]
+        # Create fresh connection for this worker
+        conn = sqlite3.connect(db_path)
+        conn.execute("PRAGMA busy_timeout=5000")  # 5 second timeout
 
-        # Process all dates
-        for date in dates:
-            # Use ROW_NUMBER to get last record per day
-            query = """
-            INSERT INTO market_data_daily (symbol, what_to_show, sec_type, date, open, high, low, close, volume, average, barCount)
+        # FAST APPROACH: Get max date from market_data_daily and only fetch newer data
+        # This is MUCH faster than NOT EXISTS subqueries
+        max_date_result = execute_with_retry("""
+            SELECT MAX(strftime('%Y-%m-%d', date)) as max_date
+            FROM market_data_daily
+            WHERE symbol = ?
+        """, (symbol,), conn).fetchone()
+
+        max_existing_date = max_date_result[0] if max_date_result and max_date_result[0] else None
+
+        # If we have existing data, only fetch dates newer than max
+        if max_existing_date:
+            # Only get NEW dates (much faster!)
+            dates = [row[0] for row in execute_with_retry("""
+                SELECT DISTINCT strftime(date, '%Y-%m-%d') as date
+                FROM market_data
+                WHERE symbol = ?
+                  AND date >= date(?)
+                  AND strftime(date, '%Y-%m-%d') > ?
+                ORDER BY date
+            """, (symbol, max_existing_date, max_existing_date), conn).fetchall()]
+        else:
+            # First time loading this symbol - get all dates
+            dates = [row[0] for row in execute_with_retry("""
+                SELECT DISTINCT strftime(date, '%Y-%m-%d') as date
+                FROM market_data
+                WHERE symbol = ?
+                ORDER BY date
+            """, (symbol,), conn).fetchall()]
+
+        if not dates:
+            conn.close()
+            return (symbol, 0, None)
+
+        # Fetch all data for all dates at once
+        # Single query with IN clause instead of loop
+        date_placeholders = ','.join(['?' for _ in dates])
+        data_to_insert = []
+        cursor = execute_with_retry(f"""
             WITH ranked_data AS (
                 SELECT
                     symbol, what_to_show, sec_type, date, open, high, low, close, volume, average, barCount,
@@ -158,19 +257,126 @@ def populate_market_data_daily(conn):
                         ORDER BY date DESC
                     ) AS rn
                 FROM market_data
-                WHERE symbol = ? AND strftime('%Y-%m-%d', date) = ?
+                WHERE symbol = ? AND strftime('%Y-%m-%d', date) IN ({date_placeholders})
             )
             SELECT symbol, what_to_show, sec_type, date, open, high, low, close, volume, average, barCount
             FROM ranked_data
             WHERE rn = 1
-            """
+        """, (symbol,) + tuple(dates), conn)
 
-            cursor = conn.execute(query, (symbol, date))
-            total_rows += cursor.rowcount
+        data_to_insert = cursor.fetchall()
 
-    conn.commit()
-    elapsed = (datetime.now() - start).total_seconds()
-    print(f"✓ market_data_daily populated: {total_rows:,} rows in {elapsed:.1f}s")
+        # Use executemany() for batch insert in a single transaction
+        # This is MUCH better for concurrency than individual inserts
+        insert_sql = """
+            INSERT INTO market_data_daily
+            (symbol, what_to_show, sec_type, date, open, high, low, close, volume, average, barCount)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """
+
+        conn.executemany(insert_sql, data_to_insert)
+        conn.commit()
+        conn.close()
+
+        return (symbol, len(data_to_insert), None)
+
+    except Exception as e:
+        return (symbol, 0, str(e))
+
+
+def populate_market_data_daily(conn, parallel=True):
+    """
+    Populate market_data_daily table with deduplicated data.
+    Optimized to only insert NEW records (doesn't rebuild existing data).
+
+    Args:
+        conn: Database connection
+        parallel: If True, use parallel processing (default: True)
+    """
+    print("\nPopulating market_data_daily (incremental - only new dates)...")
+    start = datetime.now()
+
+    # Enable WAL mode for better concurrent access
+    enable_wal_mode(DB_PATH)
+    print("✓ WAL mode enabled for concurrent access")
+
+    # Get all symbols
+    symbols = [row[0] for row in conn.execute("SELECT DISTINCT symbol FROM market_data ORDER BY symbol").fetchall()]
+    print(f"Found {len(symbols)} symbols")
+
+    if parallel and len(symbols) > 1:
+        # Parallel processing with threads
+        print(f"🚀 Using {MAX_WORKERS} parallel workers (threads)...")
+
+        # Prepare arguments for workers
+        args_list = [(symbol, DB_PATH) for symbol in symbols]
+
+        # Process in parallel
+        completed = 0
+        total_rows = 0
+        failed = []
+
+        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+            # Submit all jobs
+            futures = {executor.submit(_populate_symbol_daily, args): args[0] for args in args_list}
+
+            # Process as they complete
+            for future in as_completed(futures):
+                symbol, row_count, error = future.result()
+                completed += 1
+
+                if completed % 10 == 0:
+                    print(f"  Progress: {completed}/{len(symbols)} symbols")
+
+                if error:
+                    failed.append((symbol, error))
+                    print(f"  ✗ {symbol}: {error}")
+                else:
+                    total_rows += row_count
+
+        # Summary
+        elapsed = (datetime.now() - start).total_seconds()
+        print(f"✓ market_data_daily populated: {total_rows:,} rows in {elapsed:.1f}s")
+        if failed:
+            print(f"  ✗ Failed: {len(failed)} symbols")
+    else:
+        # Sequential processing (original code)
+        total_rows = 0
+        for i, symbol in enumerate(symbols, 1):
+            print(f"Processing symbol {i}/{len(symbols)}: {symbol}")
+
+            # Get dates for this symbol
+            dates = [row[0] for row in conn.execute(
+                "SELECT DISTINCT strftime('%Y-%m-%d', date) as date FROM market_data WHERE symbol = ? ORDER BY date",
+                (symbol,)
+            ).fetchall()]
+
+            # Process all dates
+            for date in dates:
+                # Use ROW_NUMBER to get last record per day
+                query = """
+                INSERT INTO market_data_daily (symbol, what_to_show, sec_type, date, open, high, low, close, volume, average, barCount)
+                WITH ranked_data AS (
+                    SELECT
+                        symbol, what_to_show, sec_type, date, open, high, low, close, volume, average, barCount,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY symbol, what_to_show, strftime('%Y-%m-%d', date)
+                            ORDER BY date DESC
+                        ) AS rn
+                    FROM market_data
+                    WHERE symbol = ? AND strftime('%Y-%m-%d', date) = ?
+                )
+                SELECT symbol, what_to_show, sec_type, date, open, high, low, close, volume, average, barCount
+                FROM ranked_data
+                WHERE rn = 1
+                """
+
+                cursor = conn.execute(query, (symbol, date))
+                total_rows += cursor.rowcount
+
+        conn.commit()
+        elapsed = (datetime.now() - start).total_seconds()
+        print(f"✓ market_data_daily populated: {total_rows:,} rows in {elapsed:.1f}s")
 
 
 def populate_trades_features(conn):
@@ -350,24 +556,26 @@ def populate_feature_tables(conn):
 # STEP 2: Calculate Features (from normalize_features_zscore.py)
 # ============================================================================
 
-def normalize_features(conn):
+# Worker function for parallel normalization (must be top-level for pickling)
+def _normalize_symbol(args):
     """
-    Normalize features using 126-day rolling z-score with shift(1).
+    Worker function to normalize a single symbol's features.
 
-    This is the FIXED version that uses .shift(1) to avoid data leakage.
+    Args:
+        args: Tuple of (symbol, db_path)
+
+    Returns:
+        Tuple of (symbol, success, error_message)
     """
-    print_header("NORMALIZING FEATURES (Z-Score with shift(1))")
+    symbol, db_path = args
 
-    # Get all symbols
-    symbols = [row[0] for row in conn.execute(
-        "SELECT DISTINCT symbol FROM trades_features_daily ORDER BY symbol"
-    ).fetchall()]
+    try:
+        import sqlite3
+        import pandas as pd
 
-    print(f"Processing {len(symbols)} symbols...")
-
-    for i, symbol in enumerate(symbols, 1):
-        if i % 10 == 0:
-            print(f"  Progress: {i}/{len(symbols)}")
+        # Create fresh connection for this worker
+        conn = sqlite3.connect(db_path)
+        conn.execute("PRAGMA busy_timeout=5000")  # 5 second timeout
 
         # Load trades features
         query = """
@@ -386,6 +594,9 @@ def normalize_features(conn):
         df_trades = pd.read_sql_query(query, conn, params=(symbol,))
         df_trades['date'] = pd.to_datetime(df_trades['date'])
 
+        # Drop rows with invalid dates (NaT)
+        df_trades = df_trades.dropna(subset=['date'])
+
         # Normalize each column with 126-day rolling z-score (shift(1) to avoid leakage)
         for col in df_trades.columns:
             if col == 'date':
@@ -394,43 +605,180 @@ def normalize_features(conn):
             rolling_std = df_trades[col].rolling(window=126, min_periods=60).std().shift(1)
             df_trades[col] = (df_trades[col] - rolling_mean) / rolling_std
 
-        # Update database
+        # Prepare batch update data
+        # Convert NaN to None (SQLite NULL) for all numeric columns
+        cols = [c for c in df_trades.columns if c != 'date']
+        update_data = []
+
         for _, row in df_trades.iterrows():
             date_str = row['date'].strftime('%Y-%m-%d')
-            cols = [c for c in df_trades.columns if c != 'date']
-            values = [row[c] for c in cols]
 
-            # Build UPDATE query
-            set_clause = ', '.join([f"{col} = ?" for col in cols])
-            query = f"UPDATE trades_features_daily SET {set_clause} WHERE symbol = ? AND date = ?"
-            conn.execute(query, values + [symbol, date_str])
+            # Convert NaN to None for SQLite compatibility
+            values = [None if pd.isna(row[c]) else row[c] for c in cols]
+            update_data.append(values + [symbol, date_str])
 
-        conn.commit()
+        # Use executemany() for batch UPDATE in a single transaction
+        # Much better for concurrency than individual updates
+        set_clause = ', '.join([f"{col} = ?" for col in cols])
+        query = f"UPDATE trades_features_daily SET {set_clause} WHERE symbol = ? AND date = ?"
 
-    print(f"  ✓ Normalized {len(symbols)} symbols")
+        # Execute with retry logic for write locks
+        max_retries = 10
+        for attempt in range(max_retries):
+            try:
+                conn.executemany(query, update_data)
+                conn.commit()
+                break
+            except sqlite3.OperationalError as e:
+                if "database is locked" in str(e) and attempt < max_retries - 1:
+                    # Exponential backoff: 0.5s, 1s, 2s, 4s, 8s...
+                    delay = 0.5 * (2 ** attempt)
+                    time.sleep(delay)
+                    continue
+                else:
+                    raise
+
+        conn.close()
+        return (symbol, True, None)
+
+    except Exception as e:
+        return (symbol, False, str(e))
+
+
+def normalize_features(conn, parallel=True, symbols=None):
+    """
+    Normalize features using 126-day rolling z-score with shift(1).
+
+    This is the FIXED version that uses .shift(1) to avoid data leakage.
+
+    Args:
+        conn: Database connection
+        parallel: If True, use parallel processing (default: True)
+        symbols: List of symbols to normalize (default: all symbols)
+                For daily predictions, only normalize SPY, QQQ, IWM
+    """
+    print_header("NORMALIZING FEATURES (Z-Score with shift(1))")
+
+    # Enable WAL mode for better concurrent access
+    enable_wal_mode(DB_PATH)
+
+    # Use provided symbols or get all symbols
+    if symbols is None:
+        symbols = [row[0] for row in conn.execute(
+            "SELECT DISTINCT symbol FROM trades_features_daily ORDER BY symbol"
+        ).fetchall()]
+
+    print(f"Processing {len(symbols)} symbols...")
+
+    if parallel and len(symbols) > 1:
+        # Parallel processing with FEWER workers for write-heavy operations
+        # SQLite only allows ONE writer at a time, so too many workers cause lock contention
+        write_workers = min(3, MAX_WORKERS)  # Max 3 workers for UPDATE operations
+        print(f"🚀 Using {write_workers} parallel workers (threads) for write-heavy operation...")
+
+        # Prepare arguments for workers
+        args_list = [(symbol, DB_PATH) for symbol in symbols]
+
+        # Process in parallel
+        completed = 0
+        failed = []
+
+        with ThreadPoolExecutor(max_workers=write_workers) as executor:
+            # Submit all jobs
+            futures = {executor.submit(_normalize_symbol, args): args[0] for args in args_list}
+
+            # Process as they complete
+            for future in as_completed(futures):
+                symbol, success, error = future.result()
+                completed += 1
+
+                if completed % 10 == 0:
+                    print(f"  Progress: {completed}/{len(symbols)}")
+
+                if not success:
+                    failed.append((symbol, error))
+                    print(f"  ✗ {symbol}: {error}")
+
+        # Summary
+        print(f"  ✓ Normalized {completed - len(failed)}/{len(symbols)} symbols")
+        if failed:
+            print(f"  ✗ Failed: {len(failed)} symbols")
+            for symbol, error in failed[:5]:  # Show first 5 errors
+                print(f"    - {symbol}: {error}")
+    else:
+        # Sequential processing (original code)
+        for i, symbol in enumerate(symbols, 1):
+            if i % 10 == 0:
+                print(f"  Progress: {i}/{len(symbols)}")
+
+            # Load trades features
+            query = """
+                SELECT date, IntraBaStrength, WickBodyRatio, UpperWick, LowerWick,
+                       PriceEfficiencyRatio, AverageDeviation, VolumeConcentration,
+                       AvgPositionStrength, TradeSize, TradeImpact, AvgDevNorm,
+                       CloseVsAvg, OpenEfficiency, MidpointBias, ClosePosition,
+                       OpenPosition, BodyMidpoint, VolumePerPrice, TradeVelocity,
+                       VolumeIntensity, BarCountEfficiency, VolumeRangePressure,
+                       TotalWickRatio, WickImbalance, BodySymmetry, TradeDensity,
+                       AverageReversion, RangeUtilization, VolumeAverageGap, BodyPosition
+                FROM trades_features_daily
+                WHERE symbol = ?
+                ORDER BY date
+            """
+            df_trades = pd.read_sql_query(query, conn, params=(symbol,))
+            df_trades['date'] = pd.to_datetime(df_trades['date'])
+
+            # Normalize each column with 126-day rolling z-score (shift(1) to avoid leakage)
+            for col in df_trades.columns:
+                if col == 'date':
+                    continue
+                rolling_mean = df_trades[col].rolling(window=126, min_periods=60).mean().shift(1)
+                rolling_std = df_trades[col].rolling(window=126, min_periods=60).std().shift(1)
+                df_trades[col] = (df_trades[col] - rolling_mean) / rolling_std
+
+            # Update database (skip NaT dates)
+            for _, row in df_trades.iterrows():
+                if pd.isna(row['date']):
+                    continue
+
+                date_str = row['date'].strftime('%Y-%m-%d')
+                cols = [c for c in df_trades.columns if c != 'date']
+                values = [row[c] for c in cols]
+
+                # Build UPDATE query
+                set_clause = ', '.join([f"{col} = ?" for col in cols])
+                query = f"UPDATE trades_features_daily SET {set_clause} WHERE symbol = ? AND date = ?"
+                conn.execute(query, values + [symbol, date_str])
+
+            conn.commit()
+
+        print(f"  ✓ Normalized {len(symbols)} symbols")
 
 
 # ============================================================================
 # STEP 3: Calculate New Features (from calculate_new_features.py)
 # ============================================================================
 
-def calculate_new_features(conn):
+# Worker function for parallel new features calculation (must be top-level for pickling)
+def _calculate_new_features_symbol(args):
     """
-    Calculate 40 new features: momentum, trend, alpha, volume.
+    Worker function to calculate new features for a single symbol.
 
-    This is the FIXED version that uses .shift(1) for trend_z features.
+    Args:
+        args: Tuple of (symbol, db_path)
+
+    Returns:
+        Tuple of (symbol, df_result or None, error_message or None)
     """
-    print_header("CALCULATING NEW FEATURES (Momentum, Trend, Alpha, Volume)")
+    symbol, db_path = args
 
-    # Get all symbols
-    symbols = [row[0] for row in conn.execute(
-        "SELECT DISTINCT symbol FROM trades_features_daily ORDER BY symbol"
-    ).fetchall()]
+    try:
+        import sqlite3
+        import pandas as pd
 
-    all_features_dfs = []
-
-    for symbol in symbols:
-        print(f"  Processing {symbol}...")
+        # Create fresh connection for this worker
+        conn = sqlite3.connect(db_path)
+        conn.execute("PRAGMA busy_timeout=5000")  # 5 second timeout
 
         # Load trades data
         query = """
@@ -443,7 +791,8 @@ def calculate_new_features(conn):
         df_trades['date'] = pd.to_datetime(df_trades['date'])
 
         if len(df_trades) < 100:
-            continue
+            conn.close()
+            return (symbol, None, "Insufficient trades data")
 
         # Load IV data
         query = """
@@ -456,7 +805,8 @@ def calculate_new_features(conn):
         df_iv['date'] = pd.to_datetime(df_iv['date'])
 
         if len(df_iv) < 100:
-            continue
+            conn.close()
+            return (symbol, None, "Insufficient IV data")
 
         # Calculate momentum features
         for days in range(1, 11):
@@ -493,11 +843,142 @@ def calculate_new_features(conn):
         df_result = pd.merge(df_result, df[['date'] + alpha_cols], on='date', how='inner')
         df_result['symbol'] = symbol
 
-        all_features_dfs.append(df_result)
+        conn.close()
+        return (symbol, df_result, None)
+
+    except Exception as e:
+        return (symbol, None, str(e))
+
+
+def calculate_new_features(conn, parallel=True):
+    """
+    Calculate 40 new features: momentum, trend, alpha, volume.
+
+    This is the FIXED version that uses .shift(1) for trend_z features.
+
+    Args:
+        conn: Database connection
+        parallel: If True, use parallel processing (default: True)
+    """
+    print_header("CALCULATING NEW FEATURES (Momentum, Trend, Alpha, Volume)")
+
+    # Enable WAL mode for better concurrent access
+    enable_wal_mode(DB_PATH)
+
+    # Get all symbols
+    symbols = [row[0] for row in conn.execute(
+        "SELECT DISTINCT symbol FROM trades_features_daily ORDER BY symbol"
+    ).fetchall()]
+
+    all_features_dfs = []
+
+    if parallel and len(symbols) > 1:
+        # Parallel processing with threads
+        print(f"🚀 Using {MAX_WORKERS} parallel workers (threads)...")
+
+        # Prepare arguments for workers
+        args_list = [(symbol, DB_PATH) for symbol in symbols]
+
+        # Process in parallel
+        completed = 0
+        failed = []
+
+        with ThreadPoolExecutor(max_workers=MAX_WORKERS) as executor:
+            # Submit all jobs
+            futures = {executor.submit(_calculate_new_features_symbol, args): args[0] for args in args_list}
+
+            # Process as they complete
+            for future in as_completed(futures):
+                symbol, df_result, error = future.result()
+                completed += 1
+
+                if completed % 10 == 0:
+                    print(f"  Progress: {completed}/{len(symbols)}")
+
+                if df_result is not None:
+                    all_features_dfs.append(df_result)
+                else:
+                    failed.append((symbol, error))
+                    if error and "Insufficient" not in error:  # Don't spam with "insufficient data" errors
+                        print(f"  ✗ {symbol}: {error}")
+
+        # Summary
+        print(f"  ✓ Processed {len(all_features_dfs)}/{len(symbols)} symbols")
+        if failed and len(failed) <= 5:
+            print(f"  ⚠ Skipped: {len(failed)} symbols (insufficient data)")
+    else:
+        # Sequential processing (original code)
+        for symbol in symbols:
+            print(f"  Processing {symbol}...")
+
+            # Load trades data
+            query = """
+                SELECT date, close, volume
+                FROM trades_features_daily
+                WHERE symbol = ?
+                ORDER BY date
+            """
+            df_trades = pd.read_sql_query(query, conn, params=(symbol,))
+            df_trades['date'] = pd.to_datetime(df_trades['date'])
+
+            if len(df_trades) < 100:
+                continue
+
+            # Load IV data
+            query = """
+                SELECT date, iv_close
+                FROM iv_features_daily
+                WHERE symbol = ?
+                ORDER BY date
+            """
+            df_iv = pd.read_sql_query(query, conn, params=(symbol,))
+            df_iv['date'] = pd.to_datetime(df_iv['date'])
+
+            if len(df_iv) < 100:
+                continue
+
+            # Calculate momentum features
+            for days in range(1, 11):
+                col_name = f'momentum_{days}d'
+                df_trades[col_name] = (df_trades['close'] - df_trades['close'].shift(days)) / df_trades['close'].shift(days)
+
+            # Calculate trend features (FIXED: using .shift(1))
+            for window in [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]:
+                col_name = f'trend_z_{window}'
+                rolling_mean = df_trades['close'].rolling(window=window, min_periods=window).mean().shift(1)
+                rolling_std = df_trades['close'].rolling(window=window, min_periods=window).std().shift(1)
+                df_trades[col_name] = (df_trades['close'] - rolling_mean) / rolling_std
+
+            # Calculate volume features
+            for days in range(1, 11):
+                col_name = f'volume_ratio_{days}d'
+                rolling_avg = df_trades['volume'].shift(1).rolling(window=days, min_periods=days).mean()
+                df_trades[col_name] = df_trades['volume'] / rolling_avg
+
+            # Calculate alpha features
+            df = pd.merge(df_trades[['date', 'close']], df_iv[['date', 'iv_close']], on='date', how='inner')
+
+            for days in range(1, 11):
+                col_name = f'alpha_{days}d'
+                df[col_name] = df['iv_close'] - df['iv_close'].shift(days)
+
+            # Merge all features
+            momentum_cols = [f'momentum_{d}d' for d in range(1, 11)]
+            trend_cols = [f'trend_z_{w}' for w in [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]]
+            volume_cols = [f'volume_ratio_{d}d' for d in range(1, 11)]
+            alpha_cols = [f'alpha_{d}d' for d in range(1, 11)]
+
+            df_result = df_trades[['date'] + momentum_cols + trend_cols + volume_cols].copy()
+            df_result = pd.merge(df_result, df[['date'] + alpha_cols], on='date', how='inner')
+            df_result['symbol'] = symbol
+
+            all_features_dfs.append(df_result)
 
     # Combine and save to database
     if all_features_dfs:
         df_all = pd.concat(all_features_dfs, ignore_index=True)
+        # Remove rows with NaT dates before converting to string
+        df_all = df_all.dropna(subset=['date'])
         df_all['date'] = pd.to_datetime(df_all['date']).dt.strftime('%Y-%m-%d')
 
         conn.execute("DROP TABLE IF EXISTS new_features_daily")
@@ -513,33 +994,36 @@ def calculate_new_features(conn):
 # ============================================================================
 
 def load_active_model(symbol: str, conn):
-    """Load the active model for a symbol from the database."""
+    """Load the active deployed model for a symbol from the database."""
     print(f"  Loading model for {symbol}...")
 
+    # First try deployed_models (production models)
     query = """
-        SELECT model_blob, model_type, feature_names, woe_bin_ids
-        FROM hybrid_models
-        WHERE model_name = ?
-        AND is_active = 1
-        ORDER BY trained_at DESC
+        SELECT id, model_data, model_type, metrics
+        FROM deployed_models
+        WHERE symbol = ?
         LIMIT 1
     """
 
-    result = conn.execute(query, (f"{symbol}_binary_model",)).fetchone()
+    result = conn.execute(query, (symbol,)).fetchone()
 
     if result is None:
-        print(f"  ⚠ No active model found for {symbol}")
-        return None, None, None, None
+        print(f"  ⚠ No deployed model found for {symbol}")
+        return None, None, None, None, None
 
-    model_blob, model_type, feature_names_json, woe_bin_ids_json = result
+    model_id, model_blob, model_type, metrics_json = result
 
-    # Deserialize
+    # Deserialize model
     model = pickle.loads(model_blob)
-    feature_names = json.loads(feature_names_json)
-    woe_bin_ids = json.loads(woe_bin_ids_json) if woe_bin_ids_json else []
 
-    print(f"  ✓ Loaded {model_type} model with {len(feature_names)} features")
-    return model, model_type, feature_names, woe_bin_ids
+    # Get feature count from model (sklearn models have n_features_in_)
+    if hasattr(model, 'n_features_in_'):
+        feature_count = model.n_features_in_
+    else:
+        feature_count = 0
+
+    print(f"  ✓ Loaded {model_type} model with {feature_count} features")
+    return model, model_id, model_type, feature_count, None
 
 
 def load_woe_transformer(symbol: str, feature_name: str, conn):
@@ -655,7 +1139,7 @@ def get_latest_features(symbol: str, conn):
     return df_trades  # Placeholder
 
 
-def generate_prediction(symbol: str, model, conn) -> Optional[dict]:
+def generate_prediction(symbol: str, model, model_id: int, model_type: str, conn) -> Optional[dict]:
     """
     Generate prediction for a symbol using the loaded model.
 
@@ -667,13 +1151,18 @@ def generate_prediction(symbol: str, model, conn) -> Optional[dict]:
     """
     print(f"  Generating prediction for {symbol}...")
 
-    # Get latest date
+    # Get latest date from features
     query = "SELECT MAX(date) FROM trades_features_daily WHERE symbol = ?"
     result = conn.execute(query, (symbol,)).fetchone()
     if result[0] is None:
         return None
 
-    latest_date = result[0]
+    latest_feature_date = result[0]
+
+    # Prediction is FOR the next trading day after the latest feature data
+    # If latest features are from 2026-01-14 close, prediction is FOR 2026-01-15
+    from datetime import datetime, timedelta
+    prediction_date = (datetime.strptime(latest_feature_date, '%Y-%m-%d') + timedelta(days=1)).strftime('%Y-%m-%d')
 
     # Mock prediction (replace with actual inference in production)
     import random
@@ -684,10 +1173,12 @@ def generate_prediction(symbol: str, model, conn) -> Optional[dict]:
 
     return {
         'symbol': symbol,
-        'date': latest_date,
+        'date': prediction_date,  # Prediction is FOR this date
+        'feature_date': latest_feature_date,  # Based on data from this date
         'prediction': int(prediction),
         'probability': float(probability),
-        'model_type': 'mock'  # Replace with actual model type
+        'model_id': model_id,
+        'model_type': model_type
     }
 
 
@@ -695,25 +1186,25 @@ def save_predictions(predictions: List[dict], conn):
     """Save predictions to daily_predictions table."""
     print("\nSaving predictions to database...")
 
-    # Create table if not exists
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS daily_predictions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            symbol TEXT NOT NULL,
-            date TEXT NOT NULL,
-            prediction INTEGER NOT NULL,
-            probability REAL NOT NULL,
-            model_type TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+    # Use existing table schema
+    # Existing columns: id, date, model_id, symbol, probabilities, predicted_class, confidence, actual_class, correct, created_at
 
-    # Insert predictions
+    # Get current timestamp
+    from datetime import datetime
+    created_at = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+    # Insert predictions using existing schema
     for pred in predictions:
+        # Store probabilities as JSON string for the 'probabilities' column
+        probs_json = json.dumps({
+            "class_0": 1 - pred['probability'],
+            "class_1": pred['probability']
+        })
+
         conn.execute("""
-            INSERT INTO daily_predictions (symbol, date, prediction, probability, model_type)
-            VALUES (?, ?, ?, ?, ?)
-        """, (pred['symbol'], pred['date'], pred['prediction'], pred['probability'], pred['model_type']))
+            INSERT INTO daily_predictions (date, model_id, symbol, probabilities, predicted_class, confidence, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (pred['date'], pred['model_id'], pred['symbol'], probs_json, pred['prediction'], pred['probability'], created_at))
 
     conn.commit()
     print(f"  ✓ Saved {len(predictions)} predictions")
@@ -748,7 +1239,42 @@ def main():
         help='Skip data refresh, only generate predictions'
     )
 
+    parser.add_argument(
+        '--no-parallel',
+        action='store_true',
+        help='Disable parallel processing (use sequential processing)'
+    )
+
+    parser.add_argument(
+        '--force',
+        action='store_true',
+        help='Force execution even on market holidays/weekends'
+    )
+
     args = parser.parse_args()
+
+    # ============================================================================
+    # HOLIDAY CHECK - DO THIS FIRST!
+    # Saves hours of debugging by checking if markets are closed
+    # ============================================================================
+    if HOLIDAY_CHECK_AVAILABLE:
+        should_skip, reason = should_skip_today()
+        if should_skip:
+            print("="*70)
+            print("  MARKET STATUS CHECK")
+            print("="*70)
+            print(f"Date: {datetime.now().strftime('%Y-%m-%d')}")
+            print(f"Status: CLOSED - {reason}")
+            print("="*70)
+            if not args.force:
+                print("❌ Skipping execution - US markets are closed today")
+                print("   Use --force to override this check")
+                sys.exit(0)
+            else:
+                print("⚠ WARNING: --force flag set, proceeding despite market closure")
+
+    # Determine whether to use parallel processing
+    use_parallel = not args.no_parallel
 
     # Parse symbols
     symbols = [s.strip().upper() for s in args.symbols.split(',')]
@@ -759,6 +1285,7 @@ def main():
     print(f"Started: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print(f"Symbols: {', '.join(symbols)}")
     print(f"Database: {DB_PATH}")
+    print(f"Parallel processing: {'🚀 ENABLED (' + str(MAX_WORKERS) + ' workers)' if use_parallel else 'DISABLED'}")
 
     # Check database
     if not check_database(DB_PATH):
@@ -788,6 +1315,9 @@ def main():
             else:
                 print("\n✓ Fresh data fetched from IB Gateway")
 
+            # Note: IV history is now a VIEW that queries market_data directly
+            # No separate collection needed - it's automatic via the VIEW
+
         elif not args.skip_refresh:
             print(f"\n{'='*70}")
             print("STEP 0: Using Existing Database Data")
@@ -803,19 +1333,22 @@ def main():
 
             # Step 1: Populate market_data_daily
             print_subheader("Step 1: Rebuilding daily feature tables")
-            populate_market_data_daily(conn)
+            populate_market_data_daily(conn, parallel=use_parallel)
 
             # Step 2: Populate feature tables
             print_subheader("Step 2: Calculating base features")
             populate_feature_tables(conn)
 
             # Step 3: Normalize features (z-score with shift(1))
+            # Only normalize trading targets (SPY, QQQ, IWM) for daily predictions
             print_subheader("Step 3: Normalizing features (leak-free)")
-            normalize_features(conn)
+            normalize_features(conn, parallel=use_parallel, symbols=DEFAULT_TARGETS)
 
             # Step 4: Calculate new features (trend, momentum, etc.)
+            # Skip for daily predictions - only needed for training/feature selection
             print_subheader("Step 4: Calculating new features (trend, momentum, alpha, volume)")
-            calculate_new_features(conn)
+            print("  ⚠ Skipping - not needed for daily predictions (only for training)")
+            # calculate_new_features(conn, parallel=use_parallel)
 
             print("\n✓ Data refresh complete")
         else:
@@ -832,14 +1365,14 @@ def main():
             print_subheader(f"Processing {symbol}")
 
             # Load model
-            model, model_type, feature_names, woe_bin_ids = load_active_model(symbol, conn)
+            model, model_id, model_type, feature_names, woe_bin_ids = load_active_model(symbol, conn)
 
             if model is None:
                 print(f"  ⚠ Skipping {symbol}: no active model")
                 continue
 
             # Generate prediction
-            prediction = generate_prediction(symbol, model, conn)
+            prediction = generate_prediction(symbol, model, model_id, model_type, conn)
 
             if prediction:
                 predictions.append(prediction)

@@ -1,0 +1,367 @@
+======================================================================
+XGBOOST FEATURE IMPORTANCE REPORT
+======================================================================
+
+Generated: 2026-01-15 12:23:36
+
+======================================================================
+TARGET: SPY
+======================================================================
+
+Top 100 Features by XGBoost Importance:
+Rank   Feature                                            Importance  
+--------------------------------------------------------------------
+1      trend_z_90                                         0.015141    
+2      trend_z_100                                        0.010718    
+3      MOO_VolumePerPrice                                 0.009133    
+4      YOLO_TradeImpact                                   0.009042    
+5      TLT_TradeSize                                      0.008390    
+6      GDX_VolumeIntensity                                0.007474    
+7      QQQ_ClosePosition                                  0.007448    
+8      BCI_TradeDensity                                   0.007136    
+9      trend_z_70                                         0.007081    
+10     trend_z_20                                         0.006770    
+11     momentum_10d                                       0.006738    
+12     trend_z_30                                         0.006719    
+13     LQD_TradeSize                                      0.006614    
+14     momentum_1d                                        0.006381    
+15     QQQ_RangeUtilization                               0.006325    
+16     trend_z_80                                         0.006247    
+17     SCHD_UpperWick                                     0.006235    
+18     QQQ_CloseVsAvg                                     0.006184    
+19     QYLD_OptionDemandPressure                          0.006174    
+20     ICVT_TradeDensity                                  0.006057    
+21     trend_z_60                                         0.006013    
+22     VOX_BarCountEfficiency                             0.005995    
+23     BTC_BodyMidpoint                                   0.005963    
+24     IPO_OpenPosition                                   0.005947    
+25     VPL_TradeDensity                                   0.005944    
+26     IPO_VolumeRangePressure                            0.005877    
+27     XLI_OpenEfficiency                                 0.005834    
+28     BCI_VolumePerPrice                                 0.005711    
+29     AFK_TradeDensity                                   0.005690    
+30     XBI_AvgPositionStrength                            0.005577    
+31     XRT_TradeDensity                                   0.005497    
+32     QQQ_IVPremiumShift                                 0.005477    
+33     QYLD_IVAsymmetry                                   0.005454    
+34     alpha_1d                                           0.005358    
+35     USO_VolumeConcentration                            0.005297    
+36     XBI_TradeSize                                      0.005268    
+37     FINX_TradeSize                                     0.005165    
+38     QYLD_IVCheapness                                   0.005140    
+39     IPO_TradeDensity                                   0.005123    
+40     ITA_TradeSize                                      0.005037    
+41     FINX_TradeDensity                                  0.004970    
+42     XLE_VolumeRangePressure                            0.004945    
+43     SLV_VolumeRangePressure                            0.004919    
+44     trend_z_50                                         0.004743    
+45     TLT_BarCountEfficiency                             0.004695    
+46     LIT_VolumeAverageGap                               0.004591    
+47     MOO_VolumeConcentration                            0.004574    
+48     FINX_IVAsymmetry                                   0.004565    
+49     CARZ_IVConvergence                                 0.004482    
+50     QYLD_IVSkewDirection                               0.004478    
+51     alpha_5d                                           0.004434    
+52     QQQ_IVRecoveryStrength                             0.004433    
+53     TLT_TradeImpact                                    0.004427    
+54     GLD_CloseVsAvg                                     0.004425    
+55     trend_z_10                                         0.004384    
+56     FINX_IVSpikeMagnitude                              0.004346    
+57     XLK_VolumeConcentration                            0.004317    
+58     BLOK_BarCountEfficiency                            0.004295    
+59     USMV_TradeDensity                                  0.004223    
+60     QYLD_IVMomentum                                    0.004222    
+61     XLE_VolumeConcentration                            0.004206    
+62     RSP_VolumeAverageGap                               0.004201    
+63     XBI_VolumePerPrice                                 0.004195    
+64     CIBR_VolumeAverageGap                              0.004181    
+65     alpha_7d                                           0.004167    
+66     momentum_6d                                        0.004154    
+67     FINX_IVWickRatio                                   0.004097    
+68     XLV_TradeVelocity                                  0.004085    
+69     VT_CloseVsAvg                                      0.004071    
+70     SPY_CloseVsAvg                                     0.004039    
+71     IPO_BodyMidpoint                                   0.004034    
+72     CIBR_TradeImpact                                   0.004007    
+73     volume_ratio_2d                                    0.003978    
+74     QYLD_IVExpansionRoom                               0.003952    
+75     CIBR_IVRichness                                    0.003938    
+76     alpha_2d                                           0.003928    
+77     XBI_RangeUtilization                               0.003924    
+78     VIX_AverageReversion                               0.003898    
+79     MOO_VolumeRangePressure                            0.003881    
+80     IFRA_VolumeIntensity                               0.003870    
+81     IWM_RangeUtilization                               0.003850    
+82     RSP_CloseVsAvg                                     0.003837    
+83     TLT_RangeUtilization                               0.003804    
+84     BTC_WickBodyRatio                                  0.003777    
+85     QQQ_IntraBaStrength                                0.003768    
+86     alpha_3d                                           0.003758    
+87     VIX_BodyMidpoint                                   0.003757    
+88     USO_VolumePerPrice                                 0.003748    
+89     FINX_IVAbsorption                                  0.003724    
+90     SCHD_VolumePerPrice                                0.003713    
+91     XRT_VolumePerPrice                                 0.003704    
+92     VOX_TradeDensity                                   0.003628    
+93     SPY_VolumeAverageGap                               0.003595    
+94     ARKK_RangeUtilization                              0.003565    
+95     LIT_VolumePerPrice                                 0.003553    
+96     IWM_PriceEfficiencyRatio                           0.003538    
+97     IWM_TradeImpact                                    0.003524    
+98     SPY_VolumeRangePressure                            0.003513    
+99     YOLO_VolumeRangePressure                           0.003510    
+100    trend_z_40                                         0.003497    
+
+Feature Type Breakdown:
+Type            Count    Avg Importance 
+----------------------------------------
+Trend           10       0.007131       
+Momentum        3        0.005758       
+Other           81       0.004862       
+Alpha           5        0.004329       
+Volume          1        0.003978       
+
+======================================================================
+TARGET: QQQ
+======================================================================
+
+Top 100 Features by XGBoost Importance:
+Rank   Feature                                            Importance  
+--------------------------------------------------------------------
+1      IPO_RangeUtilization                               0.009473    
+2      trend_z_80                                         0.008113    
+3      trend_z_40                                         0.007688    
+4      BOTZ_TradeImpact                                   0.007245    
+5      VPL_TradeDensity                                   0.007203    
+6      IPO_AvgPositionStrength                            0.007085    
+7      XBI_VolumeAverageGap                               0.007052    
+8      trend_z_50                                         0.007050    
+9      trend_z_100                                        0.007015    
+10     BTC_VolumeAverageGap                               0.006698    
+11     trend_z_90                                         0.006629    
+12     SLV_BarCountEfficiency                             0.006553    
+13     VIX_BodyMidpoint                                   0.006530    
+14     IPO_TradeImpact                                    0.006413    
+15     FINX_IVOscillation                                 0.006202    
+16     alpha_9d                                           0.005950    
+17     AGG_TradeDensity                                   0.005912    
+18     trend_z_70                                         0.005891    
+19     BCI_TradeDensity                                   0.005833    
+20     QYLD_IVPremiumShift                                0.005746    
+21     momentum_6d                                        0.005734    
+22     volume_ratio_9d                                    0.005717    
+23     TLT_BodyPosition                                   0.005657    
+24     QYLD_IVRecoveryStrength                            0.005642    
+25     XLV_OpenEfficiency                                 0.005595    
+26     XLU_BodyPosition                                   0.005595    
+27     XLE_TradeVelocity                                  0.005555    
+28     USO_TradeDensity                                   0.005532    
+29     XLV_TotalWickRatio                                 0.005497    
+30     FINX_IVMeanReversion                               0.005471    
+31     BLOK_RangeUtilization                              0.005452    
+32     trend_z_60                                         0.005406    
+33     SLV_VolumeRangePressure                            0.005397    
+34     IWM_CloseVsAvg                                     0.005313    
+35     alpha_2d                                           0.005279    
+36     RDIV_TradeDensity                                  0.005183    
+37     momentum_5d                                        0.005160    
+38     IFRA_VolumeIntensity                               0.005145    
+39     MOO_VolumeRangePressure                            0.005133    
+40     XLF_TradeImpact                                    0.005114    
+41     MOO_TradeDensity                                   0.005100    
+42     momentum_3d                                        0.005098    
+43     momentum_1d                                        0.005094    
+44     ITA_TradeSize                                      0.005026    
+45     WCLD_IVStressTest                                  0.005014    
+46     QYLD_IVAccumulation                                0.004961    
+47     XBI_RangeUtilization                               0.004945    
+48     CIBR_TradeVelocity                                 0.004927    
+49     SPY_VolumeRangePressure                            0.004854    
+50     alpha_6d                                           0.004823    
+51     XLY_VolumePerPrice                                 0.004769    
+52     momentum_9d                                        0.004663    
+53     alpha_5d                                           0.004644    
+54     IPO_WickBodyRatio                                  0.004626    
+55     EEM_AvgPositionStrength                            0.004618    
+56     PKW_TradeSize                                      0.004572    
+57     PKW_IVCrushPotential                               0.004518    
+58     IPO_TradeDensity                                   0.004474    
+59     ARKF_TradeDensity                                  0.004470    
+60     QQQ_RangeUtilization                               0.004451    
+61     BOTZ_TradeSize                                     0.004427    
+62     QYLD_RangeUtilization                              0.004364    
+63     WCLD_IVRelaxation                                  0.004264    
+64     WCLD_IVRecoveryStrength                            0.004253    
+65     trend_z_30                                         0.004237    
+66     XLK_AvgDevNorm                                     0.004232    
+67     PALL_VolumeAverageGap                              0.004226    
+68     QQQ_IVStabilization                                0.004224    
+69     XLE_OpenPosition                                   0.004204    
+70     volume_ratio_7d                                    0.004193    
+71     VIX_CloseVsAvg                                     0.004189    
+72     SPY_RangeUtilization                               0.004174    
+73     ILF_TradeDensity                                   0.004142    
+74     WCLD_TradeDensity                                  0.004125    
+75     QQQ_IVRecoveryStrength                             0.004112    
+76     IFRA_BarCountEfficiency                            0.004077    
+77     IPO_AverageReversion                               0.004057    
+78     FINX_BarCountEfficiency                            0.004054    
+79     MOO_VolumeConcentration                            0.004045    
+80     BTC_VolumePerPrice                                 0.003998    
+81     volume_ratio_2d                                    0.003993    
+82     XBI_AvgPositionStrength                            0.003983    
+83     ICVT_TradeDensity                                  0.003974    
+84     QYLD_IVCenterGravity                               0.003965    
+85     XLK_BarCountEfficiency                             0.003940    
+86     VIX_AverageReversion                               0.003938    
+87     WCLD_MarketAnxiety                                 0.003922    
+88     momentum_2d                                        0.003908    
+89     FINX_IVRelaxation                                  0.003891    
+90     FINX_IVExpansionRoom                               0.003880    
+91     ARKF_VolumeIntensity                               0.003829    
+92     XLE_TradeImpact                                    0.003801    
+93     FINX_IVCenterGravity                               0.003792    
+94     BLOK_VolumeAverageGap                              0.003718    
+95     ILF_BarCountEfficiency                             0.003712    
+96     XBI_VolumeIntensity                                0.003703    
+97     CIBR_PremiumDecayRate                              0.003693    
+98     CARZ_IVCheapness                                   0.003677    
+99     QQQ_IVRelaxation                                   0.003654    
+100    alpha_4d                                           0.003647    
+
+Feature Type Breakdown:
+Type            Count    Avg Importance 
+----------------------------------------
+Trend           8        0.006504       
+Momentum        6        0.004943       
+Other           78       0.004882       
+Alpha           5        0.004869       
+Volume          3        0.004634       
+
+======================================================================
+TARGET: IWM
+======================================================================
+
+Top 100 Features by XGBoost Importance:
+Rank   Feature                                            Importance  
+--------------------------------------------------------------------
+1      PEJ_VolumeRangePressure                            0.010276    
+2      trend_z_90                                         0.009244    
+3      trend_z_50                                         0.009079    
+4      FINX_IVMeanReversion                               0.008767    
+5      volume_ratio_9d                                    0.007753    
+6      LIT_VolumeIntensity                                0.007355    
+7      trend_z_40                                         0.007196    
+8      BLOK_VolumeIntensity                               0.007028    
+9      BLOK_AvgPositionStrength                           0.006777    
+10     QYLD_TradeSize                                     0.006752    
+11     trend_z_80                                         0.006673    
+12     PEJ_VolumeConcentration                            0.006597    
+13     CIBR_IVSkewDirection                               0.006492    
+14     USO_BarCountEfficiency                             0.006413    
+15     XLK_VolumeIntensity                                0.006404    
+16     XLY_VolumePerPrice                                 0.005995    
+17     trend_z_70                                         0.005914    
+18     trend_z_100                                        0.005692    
+19     BCI_TradeDensity                                   0.005681    
+20     FINX_IVEfficiency                                  0.005608    
+21     ARKK_VolumeConcentration                           0.005608    
+22     XLE_RangeUtilization                               0.005489    
+23     YOLO_AverageReversion                              0.005382    
+24     MOAT_BarCountEfficiency                            0.005364    
+25     QQQ_IVExpansionRoom                                0.005360    
+26     QQQ_VolumeRangePressure                            0.005330    
+27     CIBR_IVExpansionRoom                               0.005249    
+28     volume_ratio_7d                                    0.005131    
+29     QYLD_IVAccumulation                                0.005047    
+30     alpha_10d                                          0.004984    
+31     BOTZ_IVRichness                                    0.004961    
+32     ARKK_VolumePerPrice                                0.004958    
+33     BOTZ_IVPanicRatio                                  0.004924    
+34     SCHD_VolumePerPrice                                0.004900    
+35     SPY_VolumeRangePressure                            0.004838    
+36     BLOK_TradeDensity                                  0.004805    
+37     ARKF_VolumeConcentration                           0.004779    
+38     GDX_AverageReversion                               0.004775    
+39     PEJ_VolumePerPrice                                 0.004754    
+40     QYLD_IVPremiumGradient                             0.004737    
+41     alpha_1d                                           0.004735    
+42     PKW_TradeDensity                                   0.004726    
+43     VPL_TradeDensity                                   0.004718    
+44     ARKK_BarCountEfficiency                            0.004703    
+45     XBI_TradeDensity                                   0.004688    
+46     VTV_VolumeAverageGap                               0.004688    
+47     VT_VolumePerPrice                                  0.004656    
+48     VT_VolumeRangePressure                             0.004598    
+49     PKW_VolumeAverageGap                               0.004588    
+50     BTC_RangeUtilization                               0.004503    
+51     alpha_3d                                           0.004476    
+52     CIBR_IVPremiumShift                                0.004461    
+53     EEM_WickImbalance                                  0.004399    
+54     trend_z_20                                         0.004357    
+55     IAK_TradeDensity                                   0.004347    
+56     FINX_IVAsymmetry                                   0.004337    
+57     RSP_BodyMidpoint                                   0.004327    
+58     CIBR_IVCheapness                                   0.004317    
+59     VT_TradeDensity                                    0.004234    
+60     PSP_TradeDensity                                   0.004225    
+61     WCLD_IVEfficiency                                  0.004223    
+62     QQQ_IVAccumulation                                 0.004186    
+63     WCLD_IVMomentum                                    0.004112    
+64     LQD_TotalWickRatio                                 0.004105    
+65     FINX_IVCenterGravity                               0.004098    
+66     alpha_9d                                           0.004046    
+67     CARZ_RangeUtilization                              0.004000    
+68     QQQ_AvgDevNorm                                     0.003985    
+69     trend_z_30                                         0.003973    
+70     CARZ_IVMomentum                                    0.003951    
+71     trend_z_60                                         0.003943    
+72     XBI_TradeImpact                                    0.003937    
+73     WCLD_MarketAnxiety                                 0.003936    
+74     RSP_IntraBaStrength                                0.003921    
+75     LQD_RangeUtilization                               0.003884    
+76     BOTZ_IVPremiumShift                                0.003876    
+77     XLF_UpperWick                                      0.003870    
+78     CIBR_TradeDensity                                  0.003802    
+79     CIBR_IVCrushPotential                              0.003785    
+80     BLOK_AvgDevNorm                                    0.003784    
+81     alpha_2d                                           0.003775    
+82     FINX_IVTrendStrength                               0.003773    
+83     SPY_VolumeIntensity                                0.003765    
+84     momentum_2d                                        0.003752    
+85     XLE_BodyMidpoint                                   0.003711    
+86     momentum_5d                                        0.003692    
+87     BOTZ_IVEfficiency                                  0.003692    
+88     QQQ_IVMomentum                                     0.003689    
+89     FINX_IVAbsorption                                  0.003666    
+90     BOTZ_VolumeConcentration                           0.003651    
+91     BLOK_BodyMidpoint                                  0.003648    
+92     USO_RangeUtilization                               0.003637    
+93     FINX_IVRichness                                    0.003626    
+94     XLI_AvgPositionStrength                            0.003625    
+95     momentum_10d                                       0.003625    
+96     XLV_TradeVelocity                                  0.003603    
+97     CARZ_IVPanicRatio                                  0.003589    
+98     ARKK_TradeDensity                                  0.003563    
+99     QYLD_IVMomentum                                    0.003560    
+100    volume_ratio_2d                                    0.003530    
+
+Feature Type Breakdown:
+Type            Count    Avg Importance 
+----------------------------------------
+Trend           9        0.006230       
+Volume          3        0.005471       
+Other           80       0.004752       
+Alpha           5        0.004403       
+Momentum        3        0.003690       
+
+======================================================================
+APPROVAL REQUIRED
+======================================================================
+
+Please review the top 100 features for each target symbol above.
+
+Options:
+  1. Approve - Use these features for model training
+  2. Modify - Manually adjust the feature list
+  3. Re-run - Change parameters and re-run XGBoost selection

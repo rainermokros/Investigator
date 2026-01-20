@@ -32,6 +32,7 @@ sys.path.insert(0, str(project_root))
 from tws_data_fetcher import TWSDataFetcher
 from v4.config import get_config
 from v4.schedulers.validation import Validator
+from v4.utils.nyse_calendar import should_skip_today
 
 
 def setup_logging():
@@ -68,6 +69,12 @@ def is_valid_time_window(force=False):
 
     # Check if it's a weekday (Monday=0, Friday=5)
     if now.weekday() >= 5:  # Saturday or Sunday
+        return False
+
+    # Check if today is a market holiday
+    should_skip, reason = should_skip_today()
+    if should_skip:
+        logger.warning(f"Today is a market holiday ({reason}), skipping execution")
         return False
 
     # Check if time is between 9:00 AM and 9:45 AM ET
