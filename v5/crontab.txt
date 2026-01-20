@@ -2,7 +2,24 @@
 # V5 TRADING BOT - DST-AWARE CRONTAB
 # ==============================================================================
 #
-# IMPORTANT: Server timezone is America/Bogota (GMT-5, NO DST)
+# ⚠️  IMPORTANT: Only V5 scripts are active. V4 scripts are DEPRECATED.
+#
+# See: SNAPSHOT_SCRIPTS_ARCHITECTURE.md for details
+#
+# ACTIVE SCRIPTS (V5):
+#   ✓ v5/scripts/run_caretaker.py
+#   ✓ v5/scripts/fetch_daily_option_snapshots.py
+#   ✓ v5/scripts/daily_rule_based_entry.py
+#   ✓ v5/scripts/daily_option_snapshot_job.py
+#
+# DEPRECATED (DO NOT USE):
+#   ✗ v4/scripts/fetch_daily_option_snapshots.py
+#   ✗ v4/scripts/fetch_daily_option_snapshots_parallel.py
+#   ✗ v5/scripts/fetch_daily_option_snapshots_async.py
+#
+# ==============================================================================
+#
+# Server timezone is America/Bogota (GMT-5, NO DST)
 # NYSE timezone is America/New_York (GMT-5 in winter, GMT-4 in summer)
 #
 # Solution: Use run_at_et.py wrapper for ALL time-sensitive jobs
