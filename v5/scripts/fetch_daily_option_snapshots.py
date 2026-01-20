@@ -15,6 +15,7 @@ import datetime
 import sys
 import time as time_module
 from pathlib import Path
+from datetime import timezone, timedelta
 from ib_async import *
 
 # Add project root to path
@@ -51,13 +52,18 @@ def retry_ib_operation(operation, operation_name, max_retries=MAX_RETRIES, delay
         delay: Initial delay between retries (seconds)
 
     Returns:
-        Result of operation if successful, None otherwise
+        Result of operation if successful
+
+    Raises:
+        Exception: The last exception if all retries fail
     """
     import time
+    last_exception = None
     for attempt in range(max_retries):
         try:
             return operation()
         except Exception as e:
+            last_exception = e
             if attempt < max_retries - 1:
                 wait_time = delay * (2 ** attempt)  # Exponential backoff
                 print(f"⚠️  {operation_name} failed (attempt {attempt + 1}/{max_retries}): {e}")
@@ -65,8 +71,13 @@ def retry_ib_operation(operation, operation_name, max_retries=MAX_RETRIES, delay
                 time.sleep(wait_time)
             else:
                 print(f"❌ {operation_name} failed after {max_retries} attempts")
-                return None
-    return None
+                # Re-raise the last exception instead of returning None
+                raise
+
+    # Should never reach here, but just in case
+    if last_exception:
+        raise last_exception
+    raise RuntimeError(f"{operation_name} failed with unknown error")
 
 
 def get_existing_contracts(snapshot_date):
@@ -133,7 +144,10 @@ def get_option_chain_for_symbol(ib, symbol, existing_contracts):
     smart_chains = [c for c in chains if c.exchange == 'SMART' and c.multiplier == '100']
 
     # 3. Find expiration closest to TARGET_DTE with sufficient strikes
-    today = datetime.date.today()
+    # IMPORTANT: Use ET timezone for DTE calculation to avoid off-by-one errors
+    # Server is in America/Bogota (GMT-5, no DST), but we need ET (EST/EDT, observes DST)
+    et_tz = timezone(timedelta(hours=-5))  # ET timezone (UTC-5 / UTC-4 with DST)
+    today_et = datetime.datetime.now(et_tz).date()
     all_expirations = set()
 
     for chain in smart_chains:
@@ -144,7 +158,7 @@ def get_option_chain_for_symbol(ib, symbol, existing_contracts):
     for exp_str in all_expirations:
         try:
             exp_date = datetime.datetime.strptime(exp_str, '%Y%m%d').date()
-            dte = (exp_date - today).days
+            dte = (exp_date - today_et).days
             diff = abs(dte - TARGET_DTE)
             if dte >= 0:
                 # Count available strikes for this expiration
@@ -272,12 +286,16 @@ def get_option_chain_for_symbol(ib, symbol, existing_contracts):
             print("✗ (no Greeks)")
 
         # Small delay between requests to avoid rate limiting
+        # NOTE: This is blocking I/O (time.sleep). For production systems, consider
+        # converting to async/await pattern with asyncio.sleep(). However, for this
+        # daily batch processing script, blocking sleep is acceptable and simpler.
         if idx < len(qualified) - 1:
             import time
             time.sleep(0.3)  # 300ms between requests
 
     # 7. Extract data (filter out existing contracts)
-    snapshot_date = today.isoformat()
+    # Use ET timezone for snapshot_date to match DTE calculation
+    snapshot_date = today_et.isoformat()
     option_data = []
     skipped_count = 0
 
@@ -485,8 +503,10 @@ def main():
     else:
         print("✓ Already past 9:40 AM ET, proceeding immediately")
 
-    today = datetime.date.today()
-    snapshot_date = today.isoformat()
+    # Use ET timezone for snapshot_date to avoid off-by-one DTE errors
+    et_tz = timezone(timedelta(hours=-5))  # ET timezone (UTC-5 / UTC-4 with DST)
+    today_et = datetime.datetime.now(et_tz).date()
+    snapshot_date = today_et.isoformat()
 
     # STEP 1: Check database FIRST for existing contracts
     print(f"\n{'='*80}")
@@ -529,12 +549,13 @@ def main():
         def fetch_symbol():
             return get_option_chain_for_symbol(ib, symbol, existing_contracts)
 
-        option_data = retry_ib_operation(fetch_symbol, f"Fetch {symbol} option chain")
-
-        if option_data:
-            all_option_data.extend(option_data)
-        else:
-            print(f"⚠️  Failed to fetch {symbol} after retries, continuing...")
+        try:
+            option_data = retry_ib_operation(fetch_symbol, f"Fetch {symbol} option chain")
+            if option_data:
+                all_option_data.extend(option_data)
+        except Exception as e:
+            print(f"⚠️  Failed to fetch {symbol} after retries: {e}")
+            print("   Continuing to next symbol...")
 
     # CREATIVE HOOK: Second pass for failed symbols
     if len(all_option_data) == 0:
@@ -551,12 +572,15 @@ def main():
             def fetch_symbol_recovery():
                 return get_option_chain_for_symbol(ib, symbol, existing_contracts)
 
-            option_data = retry_ib_operation(fetch_symbol_recovery, f"Recovery {symbol}")
-
-            if option_data and len(option_data) > 0:
-                print(f"✓ Recovery successful for {symbol}: {len(option_data)} contracts")
-                all_option_data.extend(option_data)
-                break  # Success! Stop recovery attempts
+            try:
+                option_data = retry_ib_operation(fetch_symbol_recovery, f"Recovery {symbol}")
+                if option_data and len(option_data) > 0:
+                    print(f"✓ Recovery successful for {symbol}: {len(option_data)} contracts")
+                    all_option_data.extend(option_data)
+                    break  # Success! Stop recovery attempts
+            except Exception as e:
+                print(f"⚠️  Recovery failed for {symbol}: {e}")
+                continue  # Try next symbol
 
     # Disconnect from IB
     ib.disconnect()
