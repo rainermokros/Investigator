@@ -106,10 +106,12 @@ async def collect_market_state(
         logger.warning(f"Failed to get market data for {symbol}: {e}")
 
     try:
-        # Get VIX (use VIX index)
-        vix_stock = Stock('VIX', 'SMART', 'USD')
-        await ib_conn.ib.qualifyContractsAsync(vix_stock)
-        [vix_ticker] = await ib_conn.ib.reqTickersAsync(vix_stock)
+        # Get VIX (CBOE Volatility Index) - NOTE: VIX is an INDEX, not a stock
+        # IB provides VIX as an index ticker
+        from ib_async import Index
+        vix_index = Index('VIX', 'CBOE')
+        await ib_conn.ib.qualifyContractsAsync(vix_index)
+        [vix_ticker] = await ib_conn.ib.reqTickersAsync(vix_index)
 
         # Handle None from marketPrice()
         vix_price = vix_ticker.marketPrice()
@@ -118,7 +120,7 @@ async def collect_market_state(
 
     except Exception as e:
         logger = get_logger(__name__)
-        logger.warning(f"Failed to get VIX: {e}")
+        logger.warning(f"Failed to get VIX index: {e}")
 
     # Add strategy credits
     state['strategy_credits'] = {
