@@ -345,6 +345,7 @@ class IBDataFetcher:
             net_theta=net_theta,
             net_vega=net_vega,
             iv_avg=iv_avg,
+            iv_entry=position.get('iv_entry', iv_avg),  # Fallback to current IV for backward compatibility
             legs=live_legs,
         )
 

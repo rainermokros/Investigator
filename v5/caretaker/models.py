@@ -292,6 +292,7 @@ class PositionSnapshot:
     net_theta: float
     net_vega: float
     iv_avg: float
+    iv_entry: float = 0.0  # Entry IV (for IV crush detection)
     legs: List[LegData]
     decision: Optional[Decision] = None
     snapshot_timestamp: datetime = field(default_factory=datetime.now)
@@ -340,6 +341,7 @@ class PositionSnapshot:
             "net_theta": self.net_theta,
             "net_vega": self.net_vega,
             "iv_avg": self.iv_avg,
+            "iv_entry": self.iv_entry,
             "legs": [leg.to_dict() for leg in self.legs],
             "decision": self.decision.to_dict() if self.decision else None,
             "snapshot_timestamp": self.snapshot_timestamp.isoformat(),
