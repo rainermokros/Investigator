@@ -1,6 +1,26 @@
 #!/usr/bin/env python3
 """
 Daily option chain snapshot fetcher.
+
+⚠️  DEPRECATED - This script is NO LONGER MAINTAINED
+
+**Status:** SUPERSEDED by v5/scripts/fetch_daily_option_snapshots.py
+
+**Reason:**
+- V5 version has improved error handling and retry logic
+- V5 version integrates with job coordination system
+- V5 version has health check validation
+- V5 version has focused strike selection (ATM ±3)
+
+**Migration Path:**
+Use v5/scripts/fetch_daily_option_snapshots.py instead.
+
+**Documentation:** See SNAPSHOT_SCRIPTS_ARCHITECTURE.md
+
+---
+
+Legacy documentation below (for reference only):
+
 Runs once per day (e.g., 3:50 PM ET) to capture:
 - Strikes 15 below, 30 above ATM (45 strikes total)
 - Greeks (delta, gamma, theta, vega)

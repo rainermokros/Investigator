@@ -2,6 +2,28 @@
 """
 V5 Daily Option Chain Snapshot Fetcher - OPTIMIZED ASYNC VERSION
 
+⚠️  DEPRECATED - Use the main V5 script instead
+
+**Status:** EXPERIMENTAL - Not integrated with production pipeline
+
+**Active Script:** v5/scripts/fetch_daily_option_snapshots.py
+
+**Reason for Deprecation:**
+- This version uses Delta Lake (experimental for this use case)
+- Not integrated with job coordination system
+- Main V5 script is better tested and documented
+
+**When to use this version:**
+- If you want Delta Lake storage for ML workloads
+- For experimental parallel processing
+- NOT for production trading
+
+**Documentation:** See SNAPSHOT_SCRIPTS_ARCHITECTURE.md
+
+---
+
+Legacy documentation below (for reference only):
+
 Runs once per day (e.g., 9:40 AM ET) to capture option chains with:
 - Async/parallel fetching across symbols (SPY, QQQ, IWM)
 - Parallel market data requests within each symbol
