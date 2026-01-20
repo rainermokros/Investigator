@@ -29,7 +29,7 @@ sys.path.insert(0, str(project_root))
 import asyncio
 import argparse
 from datetime import datetime
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Set
 
 from v4.config import Config
 from v4.utils.nyse_calendar import should_skip_today, wait_until_market_open
@@ -41,6 +41,14 @@ from v4.data.strategy_logger import StrategyLogger
 from v4.data.rl_logger import RLExperienceLogger
 from v4.utils.logging_setup import get_logger
 from v4.utils.db import get_connection, DB_PATH
+
+
+# =============================================================================
+# Constants
+# =============================================================================
+
+# Allowed symbols for trading (whitelist validation)
+ALLOWED_SYMBOLS: Set[str] = {'SPY', 'QQQ', 'IWM'}
 
 
 async def collect_market_state(
@@ -64,6 +72,9 @@ async def collect_market_state(
     state = {
         'timestamp': datetime.now().isoformat(),
         'symbol': symbol,
+        'price': None,
+        'iv': None,
+        'vix': None
     }
 
     try:
@@ -71,30 +82,43 @@ async def collect_market_state(
         stock = Stock(symbol, 'SMART', 'USD')
         await ib_conn.ib.qualifyContractsAsync(stock)
         [ticker] = await ib_conn.ib.reqTickersAsync(stock)
-        state['price'] = ticker.marketPrice()
+
+        # Handle None from marketPrice()
+        market_price = ticker.marketPrice()
+        if market_price is not None and market_price == market_price:  # Check not NaN
+            state['price'] = market_price
+        else:
+            # Fallback to last price if marketPrice is None
+            if hasattr(ticker, 'last') and ticker.last is not None:
+                state['price'] = ticker.last
+            elif hasattr(ticker, 'close') and ticker.close is not None:
+                state['price'] = ticker.close
 
         # Get implied volatility (from option chain if available)
-        if ticker.modelGreeks and ticker.modelGreeks.impliedVol:
-            state['iv'] = ticker.modelGreeks.impliedVol
-        else:
-            state['iv'] = None
+        # Handle None from modelGreeks
+        if ticker.modelGreeks and hasattr(ticker.modelGreeks, 'impliedVol'):
+            iv = ticker.modelGreeks.impliedVol
+            if iv is not None and iv == iv:  # Check not None or NaN
+                state['iv'] = iv
 
     except Exception as e:
         logger = get_logger(__name__)
         logger.warning(f"Failed to get market data for {symbol}: {e}")
-        state['price'] = None
-        state['iv'] = None
 
     try:
         # Get VIX (use VIX index)
         vix_stock = Stock('VIX', 'SMART', 'USD')
         await ib_conn.ib.qualifyContractsAsync(vix_stock)
         [vix_ticker] = await ib_conn.ib.reqTickersAsync(vix_stock)
-        state['vix'] = vix_ticker.marketPrice()
+
+        # Handle None from marketPrice()
+        vix_price = vix_ticker.marketPrice()
+        if vix_price is not None and vix_price == vix_price:  # Check not NaN
+            state['vix'] = vix_price
+
     except Exception as e:
         logger = get_logger(__name__)
         logger.warning(f"Failed to get VIX: {e}")
-        state['vix'] = None
 
     # Add strategy credits
     state['strategy_credits'] = {
@@ -134,6 +158,10 @@ def calc_net_credit(legs: List[Dict[str, Any]]) -> float:
         ... ]
         >>> calc_net_credit(legs)
         1.50
+
+    TODO: Consider migrating to Decimal for currency calculations to avoid
+    floating-point precision issues. This would require changes throughout
+    the execution pipeline (TradeParams, TransactionalExecutor, etc.).
     """
     net_credit = 0.0
     for leg in legs:
@@ -142,6 +170,31 @@ def calc_net_credit(legs: List[Dict[str, Any]]) -> float:
         else:  # BUY
             net_credit -= leg['premium']
     return net_credit
+
+
+def validate_symbols(symbols: List[str]) -> List[str]:
+    """
+    Validate symbols against whitelist.
+
+    Args:
+        symbols: List of symbol strings
+
+    Returns:
+        List of valid symbols
+
+    Raises:
+        ValueError: If any symbol is not in ALLOWED_SYMBOLS
+    """
+    invalid = [s for s in symbols if s not in ALLOWED_SYMBOLS]
+
+    if invalid:
+        raise ValueError(
+            f"Invalid symbols: {invalid}. "
+            f"Allowed symbols: {sorted(ALLOWED_SYMBOLS)}. "
+            f"This restriction prevents accidental trading of unauthorized assets."
+        )
+
+    return symbols
 
 
 def legs_to_trade_params(
@@ -566,6 +619,22 @@ Examples:
     logger.info("HEALTH CHECK: Verifying option data availability")
     logger.info("="*70)
 
+    # RACE CONDITION WARNING:
+    # This script queries option_snapshots while fetch_daily_option_snapshots.py
+    # might still be writing to it (scheduled at 9:40 AM, this script at 10:00 AM).
+    # SQLite uses single-writer locking, so concurrent reads are safe, but:
+    # 1. If fetch is still running, we might read incomplete data
+    # 2. If fetch crashed mid-write, we might read partial data
+    #
+    # TODO: Implement coordination mechanism:
+    # - Option 1: Add a completion flag table (fetch_complete: bool)
+    # - Option 2: Add file lock (.fetch_complete sentinel file)
+    # - Option 3: Use timestamps to check for recent completion (<5 min ago)
+    # - Option 4: Make fetch_snapshots atomic (transaction + commit)
+    #
+    # Current mitigation: The 20-minute gap (9:40 AM to 10:00 AM) should be
+    # sufficient for fetch to complete under normal conditions.
+
     today = datetime.now().date().isoformat()
     conn = get_connection(DB_PATH)
     cursor = conn.cursor()
@@ -618,8 +687,15 @@ Examples:
     rl_logger = RLExperienceLogger()
     logger.info("✓ RL experience logger initialized")
 
-    # Process each symbol
-    symbols = args.symbols.split(',')
+    # Validate symbols (whitelist check)
+    try:
+        symbols = [s.strip().upper() for s in args.symbols.split(',')]
+        symbols = validate_symbols(symbols)
+        logger.info(f"Validated symbols: {symbols}")
+    except ValueError as e:
+        logger.error(f"Symbol validation failed: {e}")
+        return
+
     results = {}
 
     for symbol in symbols:
