@@ -40,7 +40,15 @@ from v5.execution.types import TradeParams
 from v5.data.strategy_logger import StrategyLogger
 from v5.data.rl_logger import RLExperienceLogger
 from v5.utils.logging_setup import get_logger
-from v5.utils.db import get_connection, DB_PATH
+from v5.utils.db import get_connection, DB_PATH, is_job_complete, get_job_status
+
+
+# =============================================================================
+# Constants
+# =============================================================================
+
+# Allowed symbols for trading (whitelist validation)
+ALLOWED_SYMBOLS = {'SPY', 'QQQ', 'IWM'}
 
 
 async def collect_market_state(
@@ -64,6 +72,9 @@ async def collect_market_state(
     state = {
         'timestamp': datetime.now().isoformat(),
         'symbol': symbol,
+        'price': None,
+        'iv': None,
+        'vix': None
     }
 
     try:
@@ -71,30 +82,45 @@ async def collect_market_state(
         stock = Stock(symbol, 'SMART', 'USD')
         await ib_conn.ib.qualifyContractsAsync(stock)
         [ticker] = await ib_conn.ib.reqTickersAsync(stock)
-        state['price'] = ticker.marketPrice()
+
+        # Handle None from marketPrice()
+        market_price = ticker.marketPrice()
+        if market_price is not None and market_price == market_price:  # Check not NaN
+            state['price'] = market_price
+        else:
+            # Fallback to last price if marketPrice is None
+            if hasattr(ticker, 'last') and ticker.last is not None:
+                state['price'] = ticker.last
+            elif hasattr(ticker, 'close') and ticker.close is not None:
+                state['price'] = ticker.close
 
         # Get implied volatility (from option chain if available)
-        if ticker.modelGreeks and ticker.modelGreeks.impliedVol:
-            state['iv'] = ticker.modelGreeks.impliedVol
-        else:
-            state['iv'] = None
+        # Handle None from modelGreeks
+        if ticker.modelGreeks and hasattr(ticker.modelGreeks, 'impliedVol'):
+            iv = ticker.modelGreeks.impliedVol
+            if iv is not None and iv == iv:  # Check not None or NaN
+                state['iv'] = iv
 
     except Exception as e:
         logger = get_logger(__name__)
         logger.warning(f"Failed to get market data for {symbol}: {e}")
-        state['price'] = None
-        state['iv'] = None
 
     try:
-        # Get VIX (use VIX index)
-        vix_stock = Stock('VIX', 'SMART', 'USD')
-        await ib_conn.ib.qualifyContractsAsync(vix_stock)
-        [vix_ticker] = await ib_conn.ib.reqTickersAsync(vix_stock)
-        state['vix'] = vix_ticker.marketPrice()
+        # Get VIX (CBOE Volatility Index) - NOTE: VIX is an INDEX, not a stock
+        # IB provides VIX as an index ticker
+        from ib_async import Index
+        vix_index = Index('VIX', 'CBOE')
+        await ib_conn.ib.qualifyContractsAsync(vix_index)
+        [vix_ticker] = await ib_conn.ib.reqTickersAsync(vix_index)
+
+        # Handle None from marketPrice()
+        vix_price = vix_ticker.marketPrice()
+        if vix_price is not None and vix_price == vix_price:  # Check not NaN
+            state['vix'] = vix_price
+
     except Exception as e:
         logger = get_logger(__name__)
-        logger.warning(f"Failed to get VIX: {e}")
-        state['vix'] = None
+        logger.warning(f"Failed to get VIX index: {e}")
 
     # Add strategy credits
     state['strategy_credits'] = {
@@ -112,6 +138,31 @@ async def collect_market_state(
     }
 
     return state
+
+
+def validate_symbols(symbols: List[str]) -> List[str]:
+    """
+    Validate symbols against whitelist.
+
+    Args:
+        symbols: List of symbol strings
+
+    Returns:
+        List of valid symbols
+
+    Raises:
+        ValueError: If any symbol is not in ALLOWED_SYMBOLS
+    """
+    invalid = [s for s in symbols if s not in ALLOWED_SYMBOLS]
+
+    if invalid:
+        raise ValueError(
+            f"Invalid symbols: {invalid}. "
+            f"Allowed symbols: {sorted(ALLOWED_SYMBOLS)}. "
+            f"This restriction prevents accidental trading of unauthorized assets."
+        )
+
+    return symbols
 
 
 def calc_net_credit(legs: List[Dict[str, Any]]) -> float:
@@ -566,7 +617,47 @@ Examples:
     logger.info("HEALTH CHECK: Verifying option data availability")
     logger.info("="*70)
 
+    # COORDINATION CHECK: Verify fetch_daily_option_snapshots has completed
+    # This prevents race conditions where we read incomplete data
     today = datetime.now().date().isoformat()
+
+    logger.info(f"Checking if fetch_daily_option_snapshots completed for {today}...")
+
+    fetch_status = get_job_status('fetch_daily_option_snapshots', today)
+
+    if fetch_status:
+        # Job has completed - verify it's recent
+        completed_at = datetime.fromisoformat(fetch_status['completed_at'])
+        age_minutes = (datetime.now() - completed_at).total_seconds() / 60
+
+        logger.info(f"✓ Fetch job completed at {completed_at.strftime('%H:%M:%S')} ({age_minutes:.1f} minutes ago)")
+        logger.info(f"  Records captured: {fetch_status['record_count']}")
+
+        if age_minutes > 30:
+            logger.warning(f"⚠️  Fetch completion is old ({age_minutes:.1f} minutes)")
+            logger.warning(f"   This might be stale data from yesterday")
+            logger.warning(f"   Consider re-running fetch_daily_option_snapshots")
+    else:
+        logger.error("="*70)
+        logger.error("❌ COORDINATION CHECK FAILED")
+        logger.error(f"   fetch_daily_option_snapshots has NOT completed for {today}")
+        logger.error("   This script requires fresh option data to build strategies")
+        logger.error("")
+        logger.error("   Possible causes:")
+        logger.error("   - fetch_daily_option_snapshots hasn't run yet")
+        logger.error("   - fetch_daily_option_snapshots failed or crashed")
+        logger.error("   - fetch_daily_option_snapshots is still running")
+        logger.error("")
+        logger.error("   Action required:")
+        logger.error("   - Check logs: v5/logs/fetch_snapshots.log")
+        logger.error("   - Manually run: python v5/scripts/fetch_daily_option_snapshots.py")
+        logger.error("="*70)
+        logger.error("Exiting without executing trades...")
+        return
+
+    logger.info("✓ COORDINATION CHECK PASSED: Fetch job completed recently")
+
+    # Now check actual data counts
     conn = get_connection(DB_PATH)
     cursor = conn.cursor()
 
@@ -600,6 +691,17 @@ Examples:
     logger.info("✓ HEALTH CHECK PASSED: Sufficient option data available")
     logger.info("="*70)
 
+    # Validate symbols (whitelist check)
+    try:
+        symbols = [s.strip().upper() for s in args.symbols.split(',')]
+        symbols = validate_symbols(symbols)
+        logger.info(f"Validated symbols: {symbols}")
+    except ValueError as e:
+        logger.error(f"Symbol validation failed: {e}")
+        return
+
+    results = {}
+
     # Connect to IB
     ib_conn = IBConnection(config, client_id=102)  # Fixed ID for rule-based entry
     logger.info("Connecting to IB Gateway (paper trading)...")
@@ -618,10 +720,7 @@ Examples:
     rl_logger = RLExperienceLogger()
     logger.info("✓ RL experience logger initialized")
 
-    # Process each symbol
-    symbols = args.symbols.split(',')
-    results = {}
-
+    # Process each symbol (already validated above)
     for symbol in symbols:
         result = await process_symbol(symbol, args, config, ib_conn, strategy_logger, rl_logger)
         results[symbol] = result
