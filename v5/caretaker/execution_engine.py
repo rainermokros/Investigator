@@ -174,12 +174,23 @@ class ExecutionEngine:
                     )
 
                     # Wait for fill (with timeout)
-                    # TODO: Add fill verification logic
+                    fill_price = await self._verify_fill(trade, order_id, timeout=30.0)
+
+                    if fill_price is not None:
+                        self.logger.info(
+                            f"Order {order_id} filled @ ${fill_price:.2f}"
+                        )
+                    else:
+                        self.logger.warning(
+                            f"Order {order_id} did not fill within timeout, "
+                            f"will use database price"
+                        )
+                        fill_price = 0.0  # Will be updated later
 
                     # Update database with leg exit
                     self.strategy_repo.update_leg_exit(
                         leg_id=leg.leg_id,
-                        exit_price=0.0,  # Will be updated with fill price
+                        exit_price=fill_price,  # Actual fill price
                         exit_date=datetime.now().strftime('%Y-%m-%d'),
                         exit_reason=decision.reason
                     )
@@ -212,6 +223,49 @@ class ExecutionEngine:
             action_taken="CLOSED_MARKET",
             order_ids=order_ids,
         )
+
+    async def _verify_fill(
+        self,
+        trade,
+        order_id: str,
+        timeout: float = 30.0
+    ) -> Optional[float]:
+        """
+        Wait for order to fill and return fill price.
+
+        Args:
+            trade: IB trade object
+            order_id: Order ID (for logging)
+            timeout: Maximum seconds to wait for fill
+
+        Returns:
+            Fill price if filled, None if timeout
+        """
+        start_time = datetime.now()
+        check_interval = 0.5  # Check every 500ms
+
+        while (datetime.now() - start_time).total_seconds() < timeout:
+            # Check if order is filled
+            if trade.orderStatus.filled:
+                # Return filled price (average if partial fills)
+                return trade.orderStatus.avgFillPrice or trade.lastPrice
+
+            # Check if order cancelled or rejected
+            if trade.orderStatus.status in ['Cancelled', 'Inactive']:
+                self.logger.error(
+                    f"Order {order_id} was {trade.orderStatus.status}"
+                )
+                return None
+
+            # Wait before checking again
+            await asyncio.sleep(check_interval)
+
+        # Timeout reached
+        self.logger.warning(
+            f"Order {order_id} fill verification timed out after {timeout}s. "
+            f"Status: {trade.orderStatus.status}"
+        )
+        return None
 
     async def _execute_roll(
         self,

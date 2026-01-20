@@ -29,6 +29,12 @@ from v5.caretaker.decision_engine import DecisionEngine
 from v5.caretaker.execution_engine import ExecutionEngine
 from v5.caretaker.rolling_logic import RollBuilder
 from v5.utils.ib_connection import IBConnectionManager
+from v5.utils.trading_calendar import (
+    is_trading_day,
+    is_market_open,
+    validate_before_market_close,
+    MarketValidationError
+)
 from v5.data.strategy_repository import StrategyRepository
 from v5.data.rl_logger import RLExperienceLogger  # V5 native implementation
 from v5.config.caretaker_config import CARETAKER_CONFIG
@@ -409,6 +415,21 @@ class CaretakerBot:
                 self.logger.info(
                     f"Position {strategy_id}: {decision.action.value} - {decision.reason}"
                 )
+
+                # Validate market is open before executing (unless it's an IMMEDIATE urgency)
+                if decision.urgency.value != "IMMEDIATE":
+                    if not is_market_open():
+                        self.logger.warning(
+                            f"Market is closed, skipping execution for position {strategy_id}. "
+                            f"Will retry when market opens."
+                        )
+                        continue
+
+                # Check if we're approaching market close (warn)
+                if validate_before_market_close(minutes_before_close=30):
+                    self.logger.warning(
+                        f"Position {strategy_id}: Executing within 30 minutes of market close!"
+                    )
 
                 # Get current underlying price for rolls
                 current_price = underlying_data.get("current_price", None)

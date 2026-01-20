@@ -32,8 +32,18 @@ from v5.config.constants import (
     IB_HEARTBEAT_INTERVAL,
     IB_CONNECTION_TIMEOUT,
 )
+from v5.utils.circuit_breaker import IB_TWS_BREAKER
+from v5.utils.retry import async_retry, retry_stats
 
 logger = logging.getLogger(__name__)
+
+# Retry decorator for IB connection
+ib_retry = async_retry(
+    max_retries=IB_MAX_RETRIES,
+    base_delay=IB_RETRY_DELAY_INITIAL,
+    max_delay=30.0,
+    exception_types=(ConnectionError, OSError, TimeoutError),
+)
 
 
 class IBConnectionManager:
@@ -90,9 +100,9 @@ class IBConnectionManager:
 
     async def connect(self) -> bool:
         """
-        Connect to IB Gateway with exponential backoff retry.
+        Connect to IB Gateway with exponential backoff retry and circuit breaker.
 
-        Uses lock to prevent race conditions with concurrent connect/disconnect calls.
+        Uses circuit breaker to prevent repeated connection attempts when service is down.
 
         Returns:
             True if connection successful, False otherwise
@@ -101,6 +111,13 @@ class IBConnectionManager:
             if self.is_connected:
                 logger.warning("Already connected to IB Gateway")
                 return True
+
+            # Check circuit breaker
+            try:
+                await IB_TWS_BREAKER._check_state()
+            except Exception as e:
+                logger.error(f"Circuit breaker is OPEN: {e}")
+                return False
 
             logger.info(f"Connecting to IB Gateway: {self.host}:{self.port} (client_id={self.client_id})")
 
@@ -119,6 +136,9 @@ class IBConnectionManager:
                     self._is_connected = True
                     logger.info(f"✓ Connected to IB Gateway (attempt {attempt + 1}/{self.max_retries})")
 
+                    # Record success with circuit breaker
+                    await IB_TWS_BREAKER.on_success()
+
                     # Start heartbeat monitoring
                     self._start_heartbeat()
 
@@ -128,10 +148,17 @@ class IBConnectionManager:
                     logger.warning(
                         f"Connection timeout (attempt {attempt + 1}/{self.max_retries})"
                     )
+                    await IB_TWS_BREAKER.on_failure(asyncio.TimeoutError("Connection timeout"))
+                except ConnectionError as e:
+                    logger.error(
+                        f"Connection failed (attempt {attempt + 1}/{self.max_retries}): {e}"
+                    )
+                    await IB_TWS_BREAKER.on_failure(e)
                 except Exception as e:
                     logger.error(
                         f"Connection failed (attempt {attempt + 1}/{self.max_retries}): {e}"
                     )
+                    await IB_TWS_BREAKER.on_failure(e)
 
                 # Exponential backoff before retry
                 if attempt < self.max_retries - 1:
