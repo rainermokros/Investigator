@@ -44,6 +44,7 @@ Usage:
 """
 
 from typing import Dict, Any, List
+from datetime import datetime, timedelta
 from v4.strategies.base_strategy import (
     AbstractStrategy,
     Signal,
@@ -82,7 +83,7 @@ class IronCondorStrategy(AbstractStrategy):
         Args:
             config: V4 configuration object
             **kwargs: Strategy-specific parameters
-                - target_dte: Target days to expiration (default: 35)
+                - target_dte: Target days to expiration (default: 45)
                 - min_premium: Minimum premium per leg (default: 0.50)
                 - delta_short: Delta for short strikes (default: 0.15)
                 - wing_width: Width between short and long strikes (default: 5.0)
@@ -92,7 +93,7 @@ class IronCondorStrategy(AbstractStrategy):
         super().__init__(config)
 
         # Strategy parameters
-        self.target_dte = kwargs.get('target_dte', 35)
+        self.target_dte = kwargs.get('target_dte', 45)
         self.min_premium = kwargs.get('min_premium', 0.50)
         self.delta_short = kwargs.get('delta_short', 0.15)
         self.wing_width = kwargs.get('wing_width', 5.0)
@@ -142,9 +143,26 @@ class IronCondorStrategy(AbstractStrategy):
         signals = []
         ml_prob = market_data.get('ml_probability', 0.5)
 
+        # IV rank filter - skip if IV too low
+        iv_rank = market_data.get('iv_rank', 50.0)
+        iv_threshold = self.config.STRATEGY.IV_RANK_THRESHOLD
+
+        if iv_rank < iv_threshold:
+            self.logger.info(
+                f"IV rank {iv_rank:.1f}% below {iv_threshold:.0f}% threshold - "
+                f"skipping Iron Condor for {market_data['symbol']}"
+            )
+            return []
+
         # Check if in neutral zone
         if 0.33 <= ml_prob <= 0.66:
-            legs = self._build_iron_condor(market_data)
+            try:
+                legs = self._build_iron_condor(market_data)
+            except ValueError as e:
+                # NO IB DATA - fail loudly
+                self.logger.error(f"❌ CANNOT BUILD STRATEGY: {e}")
+                self.logger.error(f"   → NO SIGNAL GENERATED for {symbol}")
+                return []
 
             total_premium = sum(leg.get('premium', 0) for leg in legs)
 
@@ -197,12 +215,49 @@ class IronCondorStrategy(AbstractStrategy):
         Build iron condor legs based on current market data.
 
         Returns:
-            List of 4 legs in order: [short_put, long_put, short_call, long_call]
+            List of 4 legs in order: [long_put, short_put, short_call, long_call]
             Each leg: {action, right, strike, quantity, dte, premium, delta, gamma, theta, vega}
         """
         symbol = market_data['symbol']
+
+        # Check if ib_conn is available (direct IB connection - WORKING WAY)
+        ib_conn = market_data.get('ib_conn')
+        if ib_conn:
+            self.logger.info(f"Using direct IB connection for {symbol}")
+            try:
+                from v4.strategies.strategy_builder import StrategyBuilder
+                builder = StrategyBuilder(self.config)
+                # Use asyncio to run the async method
+                import asyncio
+                legs = asyncio.run(builder.build_iron_condor(
+                    symbol,
+                    ib_conn,
+                    target_dte=self.target_dte,
+                    put_width=self.wing_width,
+                    call_width=self.wing_width
+                ))
+                return legs
+            except Exception as e:
+                self.logger.error(f"Error using StrategyBuilder: {e}")
+                raise ValueError(f"Cannot build Iron Condor: {e}")
+
+        # FALLBACK: Use old option_chain method (NOT WORKING WELL)
         current_price = market_data['price']
         option_chain = market_data.get('option_chain', {})
+
+        # MUST have real IB data - no fallbacks
+        if not option_chain:
+            self.logger.error(f"❌ NO IB DATA for {symbol} - option_chain is empty")
+            return []
+
+        if 'expiration_yyyymmdd' not in option_chain:
+            self.logger.error(f"❌ NO IB EXPIRATION in option_chain for {symbol}")
+            return []
+
+        # Use REAL IB expiration from option chain
+        exp_yyyymmdd = option_chain['expiration_yyyymmdd']
+        expiration = f"{exp_yyyymmdd[:4]}-{exp_yyyymmdd[4:6]}-{exp_yyyymmdd[6:8]}"
+        self.logger.debug(f"Using real IB expiration: {expiration} (from {exp_yyyymmdd})")
 
         legs = []
 
@@ -216,6 +271,7 @@ class IronCondorStrategy(AbstractStrategy):
             'right': 'PUT',
             'strike': short_put_strike,
             'quantity': 1,
+            'expiration': expiration,
             'dte': self._get_dte(option_chain, short_put_strike, 'PUT'),
             'premium': self._get_premium(option_chain, short_put_strike, 'PUT', 'SELL'),
             'delta': self._get_greek(option_chain, short_put_strike, 'PUT', 'delta'),
@@ -232,6 +288,7 @@ class IronCondorStrategy(AbstractStrategy):
             'right': 'PUT',
             'strike': long_put_strike,
             'quantity': 1,
+            'expiration': expiration,
             'dte': self._get_dte(option_chain, long_put_strike, 'PUT'),
             'premium': self._get_premium(option_chain, long_put_strike, 'PUT', 'BUY'),
             'delta': self._get_greek(option_chain, long_put_strike, 'PUT', 'delta'),
@@ -250,6 +307,7 @@ class IronCondorStrategy(AbstractStrategy):
             'right': 'CALL',
             'strike': short_call_strike,
             'quantity': 1,
+            'expiration': expiration,
             'dte': self._get_dte(option_chain, short_call_strike, 'CALL'),
             'premium': self._get_premium(option_chain, short_call_strike, 'CALL', 'SELL'),
             'delta': self._get_greek(option_chain, short_call_strike, 'CALL', 'delta'),
@@ -266,6 +324,7 @@ class IronCondorStrategy(AbstractStrategy):
             'right': 'CALL',
             'strike': long_call_strike,
             'quantity': 1,
+            'expiration': expiration,
             'dte': self._get_dte(option_chain, long_call_strike, 'CALL'),
             'premium': self._get_premium(option_chain, long_call_strike, 'CALL', 'BUY'),
             'delta': self._get_greek(option_chain, long_call_strike, 'CALL', 'delta'),
@@ -292,32 +351,55 @@ class IronCondorStrategy(AbstractStrategy):
         current_price: float
     ) -> float:
         """
-        Find strike with closest delta to target.
+        Find strike with closest delta to target from IB option chain data.
 
         Args:
-            option_chain: Option chain data
+            option_chain: Option chain data (from IB)
             right: PUT or CALL
             target_delta: Target delta (negative for puts, positive for calls)
             current_price: Current underlying price
 
         Returns:
-            Strike price rounded to nearest $5
-        """
-        # Placeholder: In real implementation, scan option_chain for closest delta
-        # For now, estimate strike based on delta and current price
-        # PUT: target_delta negative (e.g., -0.15)
-        # CALL: target_delta positive (e.g., +0.15)
+            Strike price with closest delta, rounded to nearest $5
 
-        if right == 'PUT':
-            # OTM PUT: strike below current price
-            # Approximate: delta -0.15 ≈ 3-5% below current price
-            offset_percent = 0.03
-            return round((current_price * (1 - offset_percent)) / 5) * 5  # Round to nearest $5
-        else:  # CALL
-            # OTM CALL: strike above current price
-            # Approximate: delta +0.15 ≈ 3-5% above current price
-            offset_percent = 0.03
-            return round((current_price * (1 + offset_percent)) / 5) * 5
+        Raises:
+            ValueError: If no IB data available
+        """
+        # MUST have real IB data - no fallbacks
+        if not option_chain or right not in option_chain or not option_chain[right]:
+            raise ValueError(f"❌ NO IB DATA for {right} options - cannot find strike")
+
+        # Get options for this right
+        options_by_right = option_chain[right]
+
+        # Find strike with delta closest to target
+        closest_strike = None
+        min_delta_diff = float('inf')
+
+        for strike, option_data in options_by_right.items():
+            delta = option_data.get('delta')
+
+            if delta is None:
+                continue
+
+            # Calculate difference from target delta
+            delta_diff = abs(delta - target_delta)
+
+            if delta_diff < min_delta_diff:
+                min_delta_diff = delta_diff
+                closest_strike = strike
+
+        # MUST find a strike with delta data
+        if closest_strike is None:
+            raise ValueError(f"❌ NO DELTA DATA in IB option chain for {right} - cannot find strike")
+
+        # Round to nearest $5 for standard strikes
+        rounded_strike = round(closest_strike / 5) * 5
+        self.logger.debug(
+            f"✓ Found {right} strike with delta {target_delta}: "
+            f"${closest_strike:.2f} (rounded to ${rounded_strike:.2f})"
+        )
+        return rounded_strike
 
     def _get_dte(self, option_chain: Dict[str, Any], strike: float, right: str) -> int:
         """
@@ -336,33 +418,101 @@ class IronCondorStrategy(AbstractStrategy):
 
     def _get_premium(self, option_chain: Dict[str, Any], strike: float, right: str, action: str) -> float:
         """
-        Get premium for option (mid price).
+        Get premium for option from IB option chain data.
 
         Args:
-            option_chain: Option chain data
+            option_chain: Option chain data (from IB)
             strike: Strike price
             right: PUT or CALL
             action: BUY or SELL
 
         Returns:
-            Premium per share
+            Premium per share from IB
+
+        Raises:
+            ValueError: If no IB data available or strike not found
         """
-        # Placeholder: Return minimum premium
-        return self.min_premium
+        # MUST have real IB data - no fallbacks
+        if not option_chain or right not in option_chain:
+            raise ValueError(f"❌ NO IB DATA for {right} options - cannot get premium")
+
+        # Get options for this right (PUT or CALL)
+        options_by_right = option_chain[right]
+
+        # Find closest strike (rounding to handle float precision)
+        closest_strike = None
+        min_diff = float('inf')
+
+        for available_strike in options_by_right.keys():
+            diff = abs(available_strike - strike)
+            if diff < min_diff:
+                min_diff = diff
+                closest_strike = available_strike
+
+        # MUST find a close strike
+        if closest_strike is None or min_diff > 1.0:
+            raise ValueError(
+                f"❌ NO STRIKE ${strike:.2f} in IB option chain for {right} "
+                f"(closest: {closest_strike}, diff: {min_diff:.2f})"
+            )
+
+        # Get premium from option_chain
+        option_data = options_by_right[closest_strike]
+        premium = option_data.get('premium')
+
+        if premium is None:
+            raise ValueError(f"❌ NO PREMIUM data for {right} ${closest_strike} in IB option chain")
+
+        self.logger.debug(
+            f"✓ Got premium for {right} ${closest_strike}: ${premium:.2f}"
+        )
+
+        return premium
 
     def _get_greek(self, option_chain: Dict[str, Any], strike: float, right: str, greek: str) -> float:
         """
-        Get Greek value for option.
+        Get Greek value from IB option chain data.
 
         Args:
-            option_chain: Option chain data
+            option_chain: Option chain data (from IB)
             strike: Strike price
             right: PUT or CALL
             greek: delta, gamma, theta, vega
 
         Returns:
-            Greek value
+            Greek value from IB
+
+        Raises:
+            ValueError: If no IB data available
         """
-        # Placeholder: Return default values
-        greek_defaults = {'delta': 0.15, 'gamma': 0.01, 'theta': -0.05, 'vega': 0.1}
-        return greek_defaults.get(greek, 0.0)
+        # MUST have real IB data - no fallbacks
+        if not option_chain or right not in option_chain:
+            raise ValueError(f"❌ NO IB DATA for {right} options - cannot get {greek}")
+
+        # Get options for this right (PUT or CALL)
+        options_by_right = option_chain[right]
+
+        # Find closest strike
+        closest_strike = None
+        min_diff = float('inf')
+
+        for available_strike in options_by_right.keys():
+            diff = abs(available_strike - strike)
+            if diff < min_diff:
+                min_diff = diff
+                closest_strike = available_strike
+
+        # MUST find a close strike
+        if closest_strike is None or min_diff > 1.0:
+            raise ValueError(f"❌ NO STRIKE ${strike:.2f} in IB option chain for {right} - cannot get {greek}")
+
+        # Get greek from option_chain
+        option_data = options_by_right[closest_strike]
+        value = option_data.get(greek)
+
+        if value is None:
+            # Greek values might be None for illiquid options - return 0.0 but log warning
+            self.logger.warning(f"⚠️  No {greek} value for {right} ${closest_strike} - using 0.0")
+            return 0.0
+
+        return value

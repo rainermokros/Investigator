@@ -28,12 +28,56 @@ from typing import Dict, List, Optional, Any
 from datetime import datetime, timedelta
 import asyncio
 import logging
+import sqlite3
+import time
+from functools import wraps
 
 from v4.config import Config
 from v4.data.strategy_logger import StrategyLogger
 from v4.execution.types import TradeParams
 
 logger = logging.getLogger(__name__)
+
+
+def retry_db_lock(max_retries: int = 5, initial_delay: float = 0.5, backoff_factor: float = 2.0):
+    """
+    Retry decorator for database operations that may fail with database is locked.
+
+    Args:
+        max_retries: Maximum number of retry attempts (default: 5)
+        initial_delay: Initial delay in seconds before first retry (default: 0.5)
+        backoff_factor: Multiplier for delay after each retry (default: 2.0)
+    """
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            delay = initial_delay
+            last_exception = None
+
+            for attempt in range(max_retries + 1):
+                try:
+                    return func(*args, **kwargs)
+                except sqlite3.OperationalError as e:
+                    last_exception = e
+                    if 'database is locked' in str(e) and attempt < max_retries:
+                        logger.warning(
+                            f"Database locked in {func.__name__} (attempt {attempt + 1}/{max_retries + 1}). "
+                            f"Retrying in {delay:.1f}s..."
+                        )
+                        time.sleep(delay)
+                        delay *= backoff_factor
+                    else:
+                        # Either not a lock error or out of retries
+                        raise
+                except Exception as e:
+                    # Non-database errors should be raised immediately
+                    raise e
+
+            # If we exhausted all retries, raise the last exception
+            raise last_exception
+
+        return wrapper
+    return decorator
 
 
 class PositionMonitor:
@@ -165,6 +209,7 @@ class PositionMonitor:
 
         return results
 
+    @retry_db_lock(max_retries=5, initial_delay=0.5, backoff_factor=2.0)
     def _get_open_positions(self) -> List[Dict[str, Any]]:
         """
         Get all open positions from database.
@@ -174,11 +219,9 @@ class PositionMonitor:
                 id, strategy_execution_id, leg_number, symbol, action, right,
                 strike, expiration, entry_price, quantity, delta, dte_entry
         """
-        import sqlite3
-
         # Query database directly to get leg IDs
         db_path = self.config.database.sentiment_db
-        conn = sqlite3.connect(db_path)
+        conn = sqlite3.connect(db_path, timeout=30.0)  # 30 second timeout
         cursor = conn.cursor()
 
         query = """
@@ -248,11 +291,11 @@ class PositionMonitor:
 
         return valid_positions
 
+    @retry_db_lock(max_retries=5, initial_delay=0.5, backoff_factor=2.0)
     def _update_current_premium(self, leg_id: int, current_price: float):
         """Update current_premium in database for dashboard."""
-        import sqlite3
         db_path = self.config.database.sentiment_db
-        conn = sqlite3.connect(db_path)
+        conn = sqlite3.connect(db_path, timeout=30.0)  # 30 second timeout
         cursor = conn.cursor()
 
         try:

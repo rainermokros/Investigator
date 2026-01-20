@@ -1,3 +1,9 @@
+ Write(.planning/phases/6.1-database-recovery/OPTIONS_TRADING_SESSION_SUMMARY.md)
+~/.claude/skills/expertise/
+v4/CRITICAL_BUG_FIX_INSTRUCTIONS.md   
+
+
+
 Before Market Open (8:00 - 9:15 AM ET)
 
   8:00 AM - Start IB Gateway
@@ -5,12 +11,7 @@ Before Market Open (8:00 - 9:15 AM ET)
   - Verify connection on port 4002 (Paper Trading)
   - Keep it running all day
   cd /home/bigballs/project/bot
-  python3 v4/scripts/refresh_market_data.py --update-db
-
-  8:30 AM - Generate ML Predictions
-  cd /home/bigballs/project/bot
-  python3 v4/ml/run_production_pipeline.py
-  ✅ This creates predictions for SPY, QQQ, IWM
+  python v4/scripts/daily_refresh_and_predict.py --update-db
 
   9:00 AM - Start Dashboard
   streamlit run v4/dashboard/app.py
@@ -57,7 +58,30 @@ Before Market Open (8:00 - 9:15 AM ET)
   - Or let it stop automatically
 
   4:15 PM - Done! 🎉
+    python v4/scripts/analyze_open_positions.py
+    
+
+  These skills are already created and ready to use:  When you need to:
+
+  Connect to IB:
+  Use: /ib-async-api
+
+  Collect market data:
+  Use: /ib-data
+
+  Execute orders:
+  Use: /ib-order-manager
+
+  Calculate option Greeks:
+  Use: /quant-options
+  
+  
+/delta-lake-lakehouse
 
 
-Mejoras:
-.planning/phases/6.1-database-recovery/6.1-01-PLAN.md    
+ 
+  2. Interactive Brokers -> Skill ib-data
+  3. ib_async -> Skill -> ib-async-api  
+  4. Delta Lake -> Skill -> delta-lake-lakehouse
+  5. Fault Tolerance - Skill -> ib-async-api + ib-data + delta-lake-lakehouse
+ 

@@ -1,0 +1,47 @@
+{
+  "SPY": {
+    "symbol": "SPY",
+    "zone": "SIDEWAYS",
+    "action": "IRON_CONDOR",
+    "confidence": "HIGH",
+    "should_trade": true,
+    "reason": "SIDEWAYS zone: UP probability 51.8% in [40%, 60%]",
+    "success": true,
+    "prob_down": 0.4816059470176697,
+    "prob_up": 0.5183940529823303,
+    "prediction": 1.0,
+    "prediction_label": "UP",
+    "timestamp": "2026-01-15 08:54:41",
+    "data_date": "2026-01-09"
+  },
+  "QQQ": {
+    "symbol": "QQQ",
+    "zone": "WEAK_DOWN",
+    "action": "WAIT",
+    "confidence": "LOW",
+    "should_trade": false,
+    "reason": "Weak DOWN zone: UP probability 39.1% in (30%, 40%)",
+    "success": true,
+    "prob_down": 0.608741819858551,
+    "prob_up": 0.391258180141449,
+    "prediction": 0.0,
+    "prediction_label": "DOWN",
+    "timestamp": "2026-01-15 08:54:41",
+    "data_date": "2026-01-09"
+  },
+  "IWM": {
+    "symbol": "IWM",
+    "zone": "STRONG_DOWN",
+    "action": "SELL_CALL",
+    "confidence": "HIGH",
+    "should_trade": true,
+    "reason": "Strong DOWN signal: UP probability 17.2% \u2264 30%",
+    "success": true,
+    "prob_down": 0.8279022574424744,
+    "prob_up": 0.17209772765636444,
+    "prediction": 0.0,
+    "prediction_label": "DOWN",
+    "timestamp": "2026-01-15 08:54:41",
+    "data_date": "2026-01-09"
+  }
+}

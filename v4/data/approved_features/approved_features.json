@@ -1,0 +1,1520 @@
+{
+  "date": "2026-01-15 11:01:54",
+  "targets": {
+    "SPY": {
+      "count": 100,
+      "features": [
+        {
+          "feature_name": "trend_z_100",
+          "importance": 0.014056849293410778,
+          "rank": 1
+        },
+        {
+          "feature_name": "momentum_10d",
+          "importance": 0.010809260420501232,
+          "rank": 2
+        },
+        {
+          "feature_name": "FINX_TradeSize",
+          "importance": 0.010528731159865856,
+          "rank": 3
+        },
+        {
+          "feature_name": "trend_z_90",
+          "importance": 0.010458929464221,
+          "rank": 4
+        },
+        {
+          "feature_name": "TLT_TradeSize",
+          "importance": 0.008907148614525795,
+          "rank": 5
+        },
+        {
+          "feature_name": "trend_z_70",
+          "importance": 0.007837857119739056,
+          "rank": 6
+        },
+        {
+          "feature_name": "ITA_TradeSize",
+          "importance": 0.007768914103507996,
+          "rank": 7
+        },
+        {
+          "feature_name": "ARKF_AverageDeviation",
+          "importance": 0.007096227258443832,
+          "rank": 8
+        },
+        {
+          "feature_name": "LIT_VolumeAverageGap",
+          "importance": 0.00684451824054122,
+          "rank": 9
+        },
+        {
+          "feature_name": "XBI_VolumePerPrice",
+          "importance": 0.00676043052226305,
+          "rank": 10
+        },
+        {
+          "feature_name": "momentum_1d",
+          "importance": 0.006703524384647608,
+          "rank": 11
+        },
+        {
+          "feature_name": "QQQ_IVExpansionRoom",
+          "importance": 0.006691501475870609,
+          "rank": 12
+        },
+        {
+          "feature_name": "PKW_TradeDensity",
+          "importance": 0.006520621478557587,
+          "rank": 13
+        },
+        {
+          "feature_name": "QYLD_IVConvergence",
+          "importance": 0.006500989198684692,
+          "rank": 14
+        },
+        {
+          "feature_name": "trend_z_30",
+          "importance": 0.006404087878763676,
+          "rank": 15
+        },
+        {
+          "feature_name": "QYLD_OptionDemandPressure",
+          "importance": 0.006348310504108667,
+          "rank": 16
+        },
+        {
+          "feature_name": "FINX_IVWickRatio",
+          "importance": 0.00613327044993639,
+          "rank": 17
+        },
+        {
+          "feature_name": "MOO_VolumePerPrice",
+          "importance": 0.006125717423856258,
+          "rank": 18
+        },
+        {
+          "feature_name": "RSP_CloseVsAvg",
+          "importance": 0.006042732857167721,
+          "rank": 19
+        },
+        {
+          "feature_name": "FINX_IVAsymmetry",
+          "importance": 0.005997302941977978,
+          "rank": 20
+        },
+        {
+          "feature_name": "BCI_TradeDensity",
+          "importance": 0.005982562899589539,
+          "rank": 21
+        },
+        {
+          "feature_name": "IPO_VolumeRangePressure",
+          "importance": 0.0059483652003109455,
+          "rank": 22
+        },
+        {
+          "feature_name": "trend_z_20",
+          "importance": 0.005903797689825296,
+          "rank": 23
+        },
+        {
+          "feature_name": "ICVT_TradeDensity",
+          "importance": 0.005900354590266943,
+          "rank": 24
+        },
+        {
+          "feature_name": "VOX_BarCountEfficiency",
+          "importance": 0.005863973870873451,
+          "rank": 25
+        },
+        {
+          "feature_name": "BTC_BodyMidpoint",
+          "importance": 0.005825357045978308,
+          "rank": 26
+        },
+        {
+          "feature_name": "alpha_7d",
+          "importance": 0.00580088933929801,
+          "rank": 27
+        },
+        {
+          "feature_name": "QQQ_CloseVsAvg",
+          "importance": 0.005633968859910965,
+          "rank": 28
+        },
+        {
+          "feature_name": "momentum_4d",
+          "importance": 0.005619241390377283,
+          "rank": 29
+        },
+        {
+          "feature_name": "AFK_TradeDensity",
+          "importance": 0.00553499348461628,
+          "rank": 30
+        },
+        {
+          "feature_name": "trend_z_50",
+          "importance": 0.005529318004846573,
+          "rank": 31
+        },
+        {
+          "feature_name": "BTC_WickBodyRatio",
+          "importance": 0.0055188508704304695,
+          "rank": 32
+        },
+        {
+          "feature_name": "TLT_VolumeRangePressure",
+          "importance": 0.0055091651156544685,
+          "rank": 33
+        },
+        {
+          "feature_name": "FINX_ComplacencyGauge",
+          "importance": 0.005488154012709856,
+          "rank": 34
+        },
+        {
+          "feature_name": "XLI_OpenEfficiency",
+          "importance": 0.005247249733656645,
+          "rank": 35
+        },
+        {
+          "feature_name": "XBI_RangeUtilization",
+          "importance": 0.005201221443712711,
+          "rank": 36
+        },
+        {
+          "feature_name": "XBI_TradeSize",
+          "importance": 0.005178150720894337,
+          "rank": 37
+        },
+        {
+          "feature_name": "CARZ_IVConvergence",
+          "importance": 0.005151692777872086,
+          "rank": 38
+        },
+        {
+          "feature_name": "QQQ_IVRecoveryStrength",
+          "importance": 0.005085676442831755,
+          "rank": 39
+        },
+        {
+          "feature_name": "SCHD_UpperWick",
+          "importance": 0.005071000196039677,
+          "rank": 40
+        },
+        {
+          "feature_name": "trend_z_60",
+          "importance": 0.005033767782151699,
+          "rank": 41
+        },
+        {
+          "feature_name": "USO_VolumeConcentration",
+          "importance": 0.005007293075323105,
+          "rank": 42
+        },
+        {
+          "feature_name": "EEM_BodyPosition",
+          "importance": 0.004900471772998571,
+          "rank": 43
+        },
+        {
+          "feature_name": "IPO_TradeDensity",
+          "importance": 0.004821582697331905,
+          "rank": 44
+        },
+        {
+          "feature_name": "BCI_VolumePerPrice",
+          "importance": 0.004808724857866764,
+          "rank": 45
+        },
+        {
+          "feature_name": "alpha_5d",
+          "importance": 0.004800099413841963,
+          "rank": 46
+        },
+        {
+          "feature_name": "XLV_TradeVelocity",
+          "importance": 0.00476446095854044,
+          "rank": 47
+        },
+        {
+          "feature_name": "alpha_3d",
+          "importance": 0.004706559702754021,
+          "rank": 48
+        },
+        {
+          "feature_name": "trend_z_40",
+          "importance": 0.0046774898655712605,
+          "rank": 49
+        },
+        {
+          "feature_name": "QQQ_VolumeAverageGap",
+          "importance": 0.004536560736596584,
+          "rank": 50
+        },
+        {
+          "feature_name": "XRT_TradeDensity",
+          "importance": 0.004532394930720329,
+          "rank": 51
+        },
+        {
+          "feature_name": "BLOK_BarCountEfficiency",
+          "importance": 0.00450293580070138,
+          "rank": 52
+        },
+        {
+          "feature_name": "CIBR_VolumeAverageGap",
+          "importance": 0.004487794823944569,
+          "rank": 53
+        },
+        {
+          "feature_name": "IWM_IVStabilization",
+          "importance": 0.004423350561410189,
+          "rank": 54
+        },
+        {
+          "feature_name": "QYLD_IVAccumulation",
+          "importance": 0.004421028308570385,
+          "rank": 55
+        },
+        {
+          "feature_name": "IFRA_VolumeIntensity",
+          "importance": 0.004388643428683281,
+          "rank": 56
+        },
+        {
+          "feature_name": "QQQ_RangeUtilization",
+          "importance": 0.004358558915555477,
+          "rank": 57
+        },
+        {
+          "feature_name": "WCLD_IVPremiumGradient",
+          "importance": 0.004314806312322617,
+          "rank": 58
+        },
+        {
+          "feature_name": "QQQ_IVPremiumShift",
+          "importance": 0.004184867721050978,
+          "rank": 59
+        },
+        {
+          "feature_name": "alpha_10d",
+          "importance": 0.004164623562246561,
+          "rank": 60
+        },
+        {
+          "feature_name": "SLV_VolumeIntensity",
+          "importance": 0.004157947842031717,
+          "rank": 61
+        },
+        {
+          "feature_name": "ARKK_TradeSize",
+          "importance": 0.0041508921422064304,
+          "rank": 62
+        },
+        {
+          "feature_name": "trend_z_80",
+          "importance": 0.004133338574320078,
+          "rank": 63
+        },
+        {
+          "feature_name": "XBI_AvgPositionStrength",
+          "importance": 0.00410335510969162,
+          "rank": 64
+        },
+        {
+          "feature_name": "DBC_BarCountEfficiency",
+          "importance": 0.0040971762500703335,
+          "rank": 65
+        },
+        {
+          "feature_name": "alpha_1d",
+          "importance": 0.004096713848412037,
+          "rank": 66
+        },
+        {
+          "feature_name": "momentum_2d",
+          "importance": 0.004060208331793547,
+          "rank": 67
+        },
+        {
+          "feature_name": "FINX_TradeDensity",
+          "importance": 0.003966507967561483,
+          "rank": 68
+        },
+        {
+          "feature_name": "VPL_TradeDensity",
+          "importance": 0.0039556315168738365,
+          "rank": 69
+        },
+        {
+          "feature_name": "EEM_AvgPositionStrength",
+          "importance": 0.003950827289372683,
+          "rank": 70
+        },
+        {
+          "feature_name": "IWM_AvgDevNorm",
+          "importance": 0.003947986289858818,
+          "rank": 71
+        },
+        {
+          "feature_name": "ILF_TradeDensity",
+          "importance": 0.003945553209632635,
+          "rank": 72
+        },
+        {
+          "feature_name": "IPO_OpenPosition",
+          "importance": 0.0039236899465322495,
+          "rank": 73
+        },
+        {
+          "feature_name": "GLD_WickBodyRatio",
+          "importance": 0.0039200852625072,
+          "rank": 74
+        },
+        {
+          "feature_name": "TLT_RangeUtilization",
+          "importance": 0.0039071617648005486,
+          "rank": 75
+        },
+        {
+          "feature_name": "WCLD_TradeDensity",
+          "importance": 0.0039011165499687195,
+          "rank": 76
+        },
+        {
+          "feature_name": "XBI_VolumeIntensity",
+          "importance": 0.0038739051669836044,
+          "rank": 77
+        },
+        {
+          "feature_name": "QYLD_IVCheapness",
+          "importance": 0.003854561597108841,
+          "rank": 78
+        },
+        {
+          "feature_name": "USO_VolumeRangePressure",
+          "importance": 0.0038335088174790144,
+          "rank": 79
+        },
+        {
+          "feature_name": "PEJ_TradeDensity",
+          "importance": 0.0038297176361083984,
+          "rank": 80
+        },
+        {
+          "feature_name": "XLK_BarCountEfficiency",
+          "importance": 0.0038273397367447615,
+          "rank": 81
+        },
+        {
+          "feature_name": "VUG_VolumeConcentration",
+          "importance": 0.003815173637121916,
+          "rank": 82
+        },
+        {
+          "feature_name": "IPO_BodyMidpoint",
+          "importance": 0.003814371768385172,
+          "rank": 83
+        },
+        {
+          "feature_name": "BTC_LowerWick",
+          "importance": 0.003800331149250269,
+          "rank": 84
+        },
+        {
+          "feature_name": "TLT_CloseVsAvg",
+          "importance": 0.0037717062514275312,
+          "rank": 85
+        },
+        {
+          "feature_name": "QYLD_IVPremiumGradient",
+          "importance": 0.0037637092173099518,
+          "rank": 86
+        },
+        {
+          "feature_name": "momentum_6d",
+          "importance": 0.0037600782234221697,
+          "rank": 87
+        },
+        {
+          "feature_name": "VIX_BodyMidpoint",
+          "importance": 0.003749933559447527,
+          "rank": 88
+        },
+        {
+          "feature_name": "XLF_TradeDensity",
+          "importance": 0.0037496513687074184,
+          "rank": 89
+        },
+        {
+          "feature_name": "SPY_VolumeRangePressure",
+          "importance": 0.0036841589026153088,
+          "rank": 90
+        },
+        {
+          "feature_name": "XBI_TradeDensity",
+          "importance": 0.0036533307284116745,
+          "rank": 91
+        },
+        {
+          "feature_name": "SPY_VolumeAverageGap",
+          "importance": 0.003637478919699788,
+          "rank": 92
+        },
+        {
+          "feature_name": "XLE_TradeImpact",
+          "importance": 0.0036246366798877716,
+          "rank": 93
+        },
+        {
+          "feature_name": "YOLO_TradeSize",
+          "importance": 0.0036093604285269976,
+          "rank": 94
+        },
+        {
+          "feature_name": "IFRA_TradeDensity",
+          "importance": 0.00360419531352818,
+          "rank": 95
+        },
+        {
+          "feature_name": "QYLD_IVExpansionRoom",
+          "importance": 0.0035937675274908543,
+          "rank": 96
+        },
+        {
+          "feature_name": "BTC_BodyPosition",
+          "importance": 0.0035546172875910997,
+          "rank": 97
+        },
+        {
+          "feature_name": "XLK_TradeVelocity",
+          "importance": 0.0035500642843544483,
+          "rank": 98
+        },
+        {
+          "feature_name": "CIBR_IVAccumulation",
+          "importance": 0.003520611207932234,
+          "rank": 99
+        },
+        {
+          "feature_name": "CIBR_IVRichness",
+          "importance": 0.0035021514631807804,
+          "rank": 100
+        }
+      ]
+    },
+    "QQQ": {
+      "count": 100,
+      "features": [
+        {
+          "feature_name": "FINX_IVOscillation",
+          "importance": 0.009589550085365772,
+          "rank": 1
+        },
+        {
+          "feature_name": "IPO_RangeUtilization",
+          "importance": 0.009249632246792316,
+          "rank": 2
+        },
+        {
+          "feature_name": "trend_z_80",
+          "importance": 0.008121930062770844,
+          "rank": 3
+        },
+        {
+          "feature_name": "trend_z_90",
+          "importance": 0.007901035249233246,
+          "rank": 4
+        },
+        {
+          "feature_name": "IPO_MidpointBias",
+          "importance": 0.007778155151754618,
+          "rank": 5
+        },
+        {
+          "feature_name": "QYLD_IVRecoveryStrength",
+          "importance": 0.007487506605684757,
+          "rank": 6
+        },
+        {
+          "feature_name": "VPL_TradeDensity",
+          "importance": 0.007381334900856018,
+          "rank": 7
+        },
+        {
+          "feature_name": "WCLD_IVOscillation",
+          "importance": 0.007143075577914715,
+          "rank": 8
+        },
+        {
+          "feature_name": "BOTZ_TradeImpact",
+          "importance": 0.00694833230227232,
+          "rank": 9
+        },
+        {
+          "feature_name": "IPO_AvgPositionStrength",
+          "importance": 0.006882081273943186,
+          "rank": 10
+        },
+        {
+          "feature_name": "trend_z_100",
+          "importance": 0.006802800111472607,
+          "rank": 11
+        },
+        {
+          "feature_name": "IPO_TradeDensity",
+          "importance": 0.006760121323168278,
+          "rank": 12
+        },
+        {
+          "feature_name": "IPO_TradeImpact",
+          "importance": 0.006490522064268589,
+          "rank": 13
+        },
+        {
+          "feature_name": "trend_z_50",
+          "importance": 0.0064374348148703575,
+          "rank": 14
+        },
+        {
+          "feature_name": "momentum_5d",
+          "importance": 0.00639208871871233,
+          "rank": 15
+        },
+        {
+          "feature_name": "trend_z_70",
+          "importance": 0.006384971551597118,
+          "rank": 16
+        },
+        {
+          "feature_name": "VPL_BarCountEfficiency",
+          "importance": 0.006363872438669205,
+          "rank": 17
+        },
+        {
+          "feature_name": "momentum_6d",
+          "importance": 0.006121030077338219,
+          "rank": 18
+        },
+        {
+          "feature_name": "volume_ratio_7d",
+          "importance": 0.006037580315023661,
+          "rank": 19
+        },
+        {
+          "feature_name": "XLV_TotalWickRatio",
+          "importance": 0.005950308404862881,
+          "rank": 20
+        },
+        {
+          "feature_name": "ITA_VolumePerPrice",
+          "importance": 0.005889925640076399,
+          "rank": 21
+        },
+        {
+          "feature_name": "momentum_2d",
+          "importance": 0.0058471402153372765,
+          "rank": 22
+        },
+        {
+          "feature_name": "XLU_BodyPosition",
+          "importance": 0.005846686661243439,
+          "rank": 23
+        },
+        {
+          "feature_name": "CIBR_VolumeIntensity",
+          "importance": 0.005656849127262831,
+          "rank": 24
+        },
+        {
+          "feature_name": "VIX_BodyMidpoint",
+          "importance": 0.005642988719046116,
+          "rank": 25
+        },
+        {
+          "feature_name": "PALL_VolumeIntensity",
+          "importance": 0.00559171661734581,
+          "rank": 26
+        },
+        {
+          "feature_name": "BCI_TradeDensity",
+          "importance": 0.005579388700425625,
+          "rank": 27
+        },
+        {
+          "feature_name": "trend_z_40",
+          "importance": 0.005484844092279673,
+          "rank": 28
+        },
+        {
+          "feature_name": "ARKF_TradeDensity",
+          "importance": 0.00542896194383502,
+          "rank": 29
+        },
+        {
+          "feature_name": "MOO_TradeDensity",
+          "importance": 0.005370333790779114,
+          "rank": 30
+        },
+        {
+          "feature_name": "XLK_AvgDevNorm",
+          "importance": 0.005307973362505436,
+          "rank": 31
+        },
+        {
+          "feature_name": "alpha_6d",
+          "importance": 0.005178330931812525,
+          "rank": 32
+        },
+        {
+          "feature_name": "USMV_TradeDensity",
+          "importance": 0.005134097300469875,
+          "rank": 33
+        },
+        {
+          "feature_name": "XBI_RangeUtilization",
+          "importance": 0.005133307073265314,
+          "rank": 34
+        },
+        {
+          "feature_name": "trend_z_30",
+          "importance": 0.005102005321532488,
+          "rank": 35
+        },
+        {
+          "feature_name": "IWM_RangeUtilization",
+          "importance": 0.004988198168575764,
+          "rank": 36
+        },
+        {
+          "feature_name": "XLF_TradeImpact",
+          "importance": 0.004970300942659378,
+          "rank": 37
+        },
+        {
+          "feature_name": "alpha_9d",
+          "importance": 0.004924349021166563,
+          "rank": 38
+        },
+        {
+          "feature_name": "AGG_TradeDensity",
+          "importance": 0.004905459936708212,
+          "rank": 39
+        },
+        {
+          "feature_name": "USO_TradeDensity",
+          "importance": 0.004898105747997761,
+          "rank": 40
+        },
+        {
+          "feature_name": "PALL_VolumeAverageGap",
+          "importance": 0.004893474280834198,
+          "rank": 41
+        },
+        {
+          "feature_name": "ITA_TradeSize",
+          "importance": 0.00488769356161356,
+          "rank": 42
+        },
+        {
+          "feature_name": "CIBR_IVPremiumShift",
+          "importance": 0.00487570371478796,
+          "rank": 43
+        },
+        {
+          "feature_name": "FINX_BarCountEfficiency",
+          "importance": 0.004871865268796682,
+          "rank": 44
+        },
+        {
+          "feature_name": "trend_z_60",
+          "importance": 0.004865789320319891,
+          "rank": 45
+        },
+        {
+          "feature_name": "BCI_VolumePerPrice",
+          "importance": 0.004857255611568689,
+          "rank": 46
+        },
+        {
+          "feature_name": "BLOK_VolumeAverageGap",
+          "importance": 0.004782984498888254,
+          "rank": 47
+        },
+        {
+          "feature_name": "FINX_OptionDemandPressure",
+          "importance": 0.004763736389577389,
+          "rank": 48
+        },
+        {
+          "feature_name": "QQQ_RangeUtilization",
+          "importance": 0.004717864096164703,
+          "rank": 49
+        },
+        {
+          "feature_name": "LIT_VolumeAverageGap",
+          "importance": 0.004668361507356167,
+          "rank": 50
+        },
+        {
+          "feature_name": "XBI_TradeDensity",
+          "importance": 0.004665381275117397,
+          "rank": 51
+        },
+        {
+          "feature_name": "alpha_4d",
+          "importance": 0.004654924385249615,
+          "rank": 52
+        },
+        {
+          "feature_name": "CIBR_CloseVsAvg",
+          "importance": 0.0046524894423782825,
+          "rank": 53
+        },
+        {
+          "feature_name": "SLV_VolumeRangePressure",
+          "importance": 0.004624012857675552,
+          "rank": 54
+        },
+        {
+          "feature_name": "RDIV_TradeDensity",
+          "importance": 0.004608315881341696,
+          "rank": 55
+        },
+        {
+          "feature_name": "SPMO_BarCountEfficiency",
+          "importance": 0.0046075633727014065,
+          "rank": 56
+        },
+        {
+          "feature_name": "momentum_1d",
+          "importance": 0.004488973878324032,
+          "rank": 57
+        },
+        {
+          "feature_name": "IFRA_VolumeIntensity",
+          "importance": 0.0044589838944375515,
+          "rank": 58
+        },
+        {
+          "feature_name": "CIBR_PremiumDecayRate",
+          "importance": 0.004423505626618862,
+          "rank": 59
+        },
+        {
+          "feature_name": "WCLD_IVEfficiency",
+          "importance": 0.004419639706611633,
+          "rank": 60
+        },
+        {
+          "feature_name": "PKW_IVCrushPotential",
+          "importance": 0.004375930409878492,
+          "rank": 61
+        },
+        {
+          "feature_name": "CIBR_VolumeAverageGap",
+          "importance": 0.0043494519777596,
+          "rank": 62
+        },
+        {
+          "feature_name": "IPO_VolumeAverageGap",
+          "importance": 0.004290432669222355,
+          "rank": 63
+        },
+        {
+          "feature_name": "trend_z_10",
+          "importance": 0.004281037952750921,
+          "rank": 64
+        },
+        {
+          "feature_name": "WCLD_IVRelaxation",
+          "importance": 0.004261829424649477,
+          "rank": 65
+        },
+        {
+          "feature_name": "CIBR_IVCheapness",
+          "importance": 0.004220946691930294,
+          "rank": 66
+        },
+        {
+          "feature_name": "alpha_5d",
+          "importance": 0.004208490252494812,
+          "rank": 67
+        },
+        {
+          "feature_name": "IDRV_TradeDensity",
+          "importance": 0.00419513788074255,
+          "rank": 68
+        },
+        {
+          "feature_name": "XLV_TradeImpact",
+          "importance": 0.004145241808146238,
+          "rank": 69
+        },
+        {
+          "feature_name": "BLOK_RangeUtilization",
+          "importance": 0.0041060298681259155,
+          "rank": 70
+        },
+        {
+          "feature_name": "FINX_IVMeanReversion",
+          "importance": 0.004086925182491541,
+          "rank": 71
+        },
+        {
+          "feature_name": "CIBR_IVCrushPotential",
+          "importance": 0.00407818891108036,
+          "rank": 72
+        },
+        {
+          "feature_name": "QQQ_IVStabilization",
+          "importance": 0.004048030823469162,
+          "rank": 73
+        },
+        {
+          "feature_name": "WCLD_TradeDensity",
+          "importance": 0.004020349588245153,
+          "rank": 74
+        },
+        {
+          "feature_name": "volume_ratio_2d",
+          "importance": 0.004017706029117107,
+          "rank": 75
+        },
+        {
+          "feature_name": "XBI_VolumeIntensity",
+          "importance": 0.003999114036560059,
+          "rank": 76
+        },
+        {
+          "feature_name": "QYLD_IVPremiumShift",
+          "importance": 0.0039854394271969795,
+          "rank": 77
+        },
+        {
+          "feature_name": "IAK_TradeDensity",
+          "importance": 0.0039725108072161674,
+          "rank": 78
+        },
+        {
+          "feature_name": "QYLD_RangeUtilization",
+          "importance": 0.003969227429479361,
+          "rank": 79
+        },
+        {
+          "feature_name": "MOO_VolumeRangePressure",
+          "importance": 0.003955724183470011,
+          "rank": 80
+        },
+        {
+          "feature_name": "BOTZ_VolumeIntensity",
+          "importance": 0.00394164863973856,
+          "rank": 81
+        },
+        {
+          "feature_name": "trend_z_20",
+          "importance": 0.0039153266698122025,
+          "rank": 82
+        },
+        {
+          "feature_name": "PKW_TradeSize",
+          "importance": 0.0039139604195952415,
+          "rank": 83
+        },
+        {
+          "feature_name": "XLK_TradeVelocity",
+          "importance": 0.0038638196419924498,
+          "rank": 84
+        },
+        {
+          "feature_name": "WCLD_MarketAnxiety",
+          "importance": 0.003861442906782031,
+          "rank": 85
+        },
+        {
+          "feature_name": "VUG_TradeDensity",
+          "importance": 0.0038587250746786594,
+          "rank": 86
+        },
+        {
+          "feature_name": "MTUM_TradeDensity",
+          "importance": 0.00384329492226243,
+          "rank": 87
+        },
+        {
+          "feature_name": "XLF_TradeVelocity",
+          "importance": 0.0038386203814297915,
+          "rank": 88
+        },
+        {
+          "feature_name": "volume_ratio_1d",
+          "importance": 0.0038357949815690517,
+          "rank": 89
+        },
+        {
+          "feature_name": "PALL_BarCountEfficiency",
+          "importance": 0.003813793882727623,
+          "rank": 90
+        },
+        {
+          "feature_name": "QQQ_IVRelaxation",
+          "importance": 0.0038052573800086975,
+          "rank": 91
+        },
+        {
+          "feature_name": "XLY_VolumePerPrice",
+          "importance": 0.003803238971158862,
+          "rank": 92
+        },
+        {
+          "feature_name": "XLK_BarCountEfficiency",
+          "importance": 0.0037990245036780834,
+          "rank": 93
+        },
+        {
+          "feature_name": "IPO_AvgDevNorm",
+          "importance": 0.003788662375882268,
+          "rank": 94
+        },
+        {
+          "feature_name": "SLV_BarCountEfficiency",
+          "importance": 0.003782738698646426,
+          "rank": 95
+        },
+        {
+          "feature_name": "XBI_VolumeAverageGap",
+          "importance": 0.003754911944270134,
+          "rank": 96
+        },
+        {
+          "feature_name": "TLT_WickImbalance",
+          "importance": 0.0037469775415956974,
+          "rank": 97
+        },
+        {
+          "feature_name": "SPY_VolumeRangePressure",
+          "importance": 0.0037459235172718763,
+          "rank": 98
+        },
+        {
+          "feature_name": "momentum_9d",
+          "importance": 0.0037423521280288696,
+          "rank": 99
+        },
+        {
+          "feature_name": "WCLD_OptionDemandPressure",
+          "importance": 0.0036913964431732893,
+          "rank": 100
+        }
+      ]
+    },
+    "IWM": {
+      "count": 100,
+      "features": [
+        {
+          "feature_name": "PEJ_VolumeRangePressure",
+          "importance": 0.009989621117711067,
+          "rank": 1
+        },
+        {
+          "feature_name": "FINX_IVMeanReversion",
+          "importance": 0.009937799535691738,
+          "rank": 2
+        },
+        {
+          "feature_name": "alpha_10d",
+          "importance": 0.009672390297055244,
+          "rank": 3
+        },
+        {
+          "feature_name": "LIT_VolumeIntensity",
+          "importance": 0.009141645394265652,
+          "rank": 4
+        },
+        {
+          "feature_name": "PEJ_VolumeConcentration",
+          "importance": 0.008604710921645164,
+          "rank": 5
+        },
+        {
+          "feature_name": "BLOK_AvgPositionStrength",
+          "importance": 0.008437683805823326,
+          "rank": 6
+        },
+        {
+          "feature_name": "trend_z_100",
+          "importance": 0.008135932497680187,
+          "rank": 7
+        },
+        {
+          "feature_name": "trend_z_90",
+          "importance": 0.00786481611430645,
+          "rank": 8
+        },
+        {
+          "feature_name": "FINX_IVEfficiency",
+          "importance": 0.007467417977750301,
+          "rank": 9
+        },
+        {
+          "feature_name": "BLOK_TradeDensity",
+          "importance": 0.007399324327707291,
+          "rank": 10
+        },
+        {
+          "feature_name": "trend_z_70",
+          "importance": 0.007001071237027645,
+          "rank": 11
+        },
+        {
+          "feature_name": "trend_z_80",
+          "importance": 0.007000489626079798,
+          "rank": 12
+        },
+        {
+          "feature_name": "CIBR_IVSkewDirection",
+          "importance": 0.0066758617758750916,
+          "rank": 13
+        },
+        {
+          "feature_name": "ARKK_BarCountEfficiency",
+          "importance": 0.006666860543191433,
+          "rank": 14
+        },
+        {
+          "feature_name": "CIBR_IVExpansionRoom",
+          "importance": 0.006656563375145197,
+          "rank": 15
+        },
+        {
+          "feature_name": "XLY_VolumePerPrice",
+          "importance": 0.0066297175362706184,
+          "rank": 16
+        },
+        {
+          "feature_name": "volume_ratio_7d",
+          "importance": 0.006603550165891647,
+          "rank": 17
+        },
+        {
+          "feature_name": "trend_z_20",
+          "importance": 0.006515427026897669,
+          "rank": 18
+        },
+        {
+          "feature_name": "YOLO_AverageReversion",
+          "importance": 0.006449221167713404,
+          "rank": 19
+        },
+        {
+          "feature_name": "XLK_VolumeIntensity",
+          "importance": 0.006443794816732407,
+          "rank": 20
+        },
+        {
+          "feature_name": "QQQ_IVExpansionRoom",
+          "importance": 0.006245034746825695,
+          "rank": 21
+        },
+        {
+          "feature_name": "VT_TradeDensity",
+          "importance": 0.006148322019726038,
+          "rank": 22
+        },
+        {
+          "feature_name": "trend_z_50",
+          "importance": 0.005881225224584341,
+          "rank": 23
+        },
+        {
+          "feature_name": "XLE_BodyMidpoint",
+          "importance": 0.005823831539601088,
+          "rank": 24
+        },
+        {
+          "feature_name": "XLE_RangeUtilization",
+          "importance": 0.005737927742302418,
+          "rank": 25
+        },
+        {
+          "feature_name": "alpha_1d",
+          "importance": 0.005554157309234142,
+          "rank": 26
+        },
+        {
+          "feature_name": "QQQ_AvgDevNorm",
+          "importance": 0.005540038459002972,
+          "rank": 27
+        },
+        {
+          "feature_name": "trend_z_60",
+          "importance": 0.005419136956334114,
+          "rank": 28
+        },
+        {
+          "feature_name": "volume_ratio_9d",
+          "importance": 0.00535378884524107,
+          "rank": 29
+        },
+        {
+          "feature_name": "trend_z_40",
+          "importance": 0.005306039936840534,
+          "rank": 30
+        },
+        {
+          "feature_name": "QYLD_TradeSize",
+          "importance": 0.005245146341621876,
+          "rank": 31
+        },
+        {
+          "feature_name": "VTV_VolumeAverageGap",
+          "importance": 0.005228695925325155,
+          "rank": 32
+        },
+        {
+          "feature_name": "ARKK_VolumeConcentration",
+          "importance": 0.005220030900090933,
+          "rank": 33
+        },
+        {
+          "feature_name": "PSP_TradeDensity",
+          "importance": 0.005078762769699097,
+          "rank": 34
+        },
+        {
+          "feature_name": "alpha_3d",
+          "importance": 0.005051706451922655,
+          "rank": 35
+        },
+        {
+          "feature_name": "CIBR_IVCheapness",
+          "importance": 0.004860492888838053,
+          "rank": 36
+        },
+        {
+          "feature_name": "VPL_TradeDensity",
+          "importance": 0.004848199430853128,
+          "rank": 37
+        },
+        {
+          "feature_name": "VIX_MarketAnxiety",
+          "importance": 0.004803779534995556,
+          "rank": 38
+        },
+        {
+          "feature_name": "QYLD_IVPremiumGradient",
+          "importance": 0.004780973307788372,
+          "rank": 39
+        },
+        {
+          "feature_name": "BTC_RangeUtilization",
+          "importance": 0.004734198097139597,
+          "rank": 40
+        },
+        {
+          "feature_name": "XBI_TradeDensity",
+          "importance": 0.004715218674391508,
+          "rank": 41
+        },
+        {
+          "feature_name": "SPY_VolumeRangePressure",
+          "importance": 0.004651994444429874,
+          "rank": 42
+        },
+        {
+          "feature_name": "WCLD_MarketAnxiety",
+          "importance": 0.00451282411813736,
+          "rank": 43
+        },
+        {
+          "feature_name": "QYLD_IVAccumulation",
+          "importance": 0.004510627128183842,
+          "rank": 44
+        },
+        {
+          "feature_name": "BOTZ_VolumeConcentration",
+          "importance": 0.00443647475913167,
+          "rank": 45
+        },
+        {
+          "feature_name": "BOTZ_IVSkewDirection",
+          "importance": 0.004395233001559973,
+          "rank": 46
+        },
+        {
+          "feature_name": "LQD_RangeUtilization",
+          "importance": 0.00438866950571537,
+          "rank": 47
+        },
+        {
+          "feature_name": "BLOK_VolumeIntensity",
+          "importance": 0.004329145420342684,
+          "rank": 48
+        },
+        {
+          "feature_name": "CIBR_IVPremiumGradient",
+          "importance": 0.004323804285377264,
+          "rank": 49
+        },
+        {
+          "feature_name": "DBC_BarCountEfficiency",
+          "importance": 0.0043134489096701145,
+          "rank": 50
+        },
+        {
+          "feature_name": "EEM_WickImbalance",
+          "importance": 0.004306855145841837,
+          "rank": 51
+        },
+        {
+          "feature_name": "YOLO_TradeDensity",
+          "importance": 0.004284942056983709,
+          "rank": 52
+        },
+        {
+          "feature_name": "CIBR_IVCrushPotential",
+          "importance": 0.004271044861525297,
+          "rank": 53
+        },
+        {
+          "feature_name": "CARZ_IVTrendStrength",
+          "importance": 0.004218271467834711,
+          "rank": 54
+        },
+        {
+          "feature_name": "CARZ_RangeUtilization",
+          "importance": 0.004200265742838383,
+          "rank": 55
+        },
+        {
+          "feature_name": "PKW_VolumeAverageGap",
+          "importance": 0.004167410545051098,
+          "rank": 56
+        },
+        {
+          "feature_name": "trend_z_30",
+          "importance": 0.004148493520915508,
+          "rank": 57
+        },
+        {
+          "feature_name": "alpha_4d",
+          "importance": 0.004132004454731941,
+          "rank": 58
+        },
+        {
+          "feature_name": "VIX_IVStressTest",
+          "importance": 0.004052991047501564,
+          "rank": 59
+        },
+        {
+          "feature_name": "SPY_VolumeConcentration",
+          "importance": 0.004049305804073811,
+          "rank": 60
+        },
+        {
+          "feature_name": "BCI_TradeDensity",
+          "importance": 0.0040306104347109795,
+          "rank": 61
+        },
+        {
+          "feature_name": "momentum_2d",
+          "importance": 0.0040134526789188385,
+          "rank": 62
+        },
+        {
+          "feature_name": "VT_VolumeRangePressure",
+          "importance": 0.004010817967355251,
+          "rank": 63
+        },
+        {
+          "feature_name": "SPY_VolumeIntensity",
+          "importance": 0.004004948306828737,
+          "rank": 64
+        },
+        {
+          "feature_name": "BOTZ_IVPanicRatio",
+          "importance": 0.004002653062343597,
+          "rank": 65
+        },
+        {
+          "feature_name": "TLT_RangeUtilization",
+          "importance": 0.003989220596849918,
+          "rank": 66
+        },
+        {
+          "feature_name": "BOTZ_IVAsymmetry",
+          "importance": 0.003970797173678875,
+          "rank": 67
+        },
+        {
+          "feature_name": "QQQ_ClosePosition",
+          "importance": 0.003968737553805113,
+          "rank": 68
+        },
+        {
+          "feature_name": "LQD_TotalWickRatio",
+          "importance": 0.00396812753751874,
+          "rank": 69
+        },
+        {
+          "feature_name": "RSP_BodyMidpoint",
+          "importance": 0.003951110877096653,
+          "rank": 70
+        },
+        {
+          "feature_name": "IJH_RangeUtilization",
+          "importance": 0.003944925032556057,
+          "rank": 71
+        },
+        {
+          "feature_name": "BOTZ_IVCrushPotential",
+          "importance": 0.003938362933695316,
+          "rank": 72
+        },
+        {
+          "feature_name": "BOTZ_IVPeakDecay",
+          "importance": 0.0039054981898516417,
+          "rank": 73
+        },
+        {
+          "feature_name": "MOAT_BarCountEfficiency",
+          "importance": 0.0038806863594800234,
+          "rank": 74
+        },
+        {
+          "feature_name": "VT_VolumePerPrice",
+          "importance": 0.0038719612639397383,
+          "rank": 75
+        },
+        {
+          "feature_name": "QQQ_VolumeRangePressure",
+          "importance": 0.003870876505970955,
+          "rank": 76
+        },
+        {
+          "feature_name": "ARKF_VolumeConcentration",
+          "importance": 0.0038667391054332256,
+          "rank": 77
+        },
+        {
+          "feature_name": "FINX_IVCenterGravity",
+          "importance": 0.003842610400170088,
+          "rank": 78
+        },
+        {
+          "feature_name": "QYLD_IVRecoveryStrength",
+          "importance": 0.0038242817390710115,
+          "rank": 79
+        },
+        {
+          "feature_name": "XLF_UpperWick",
+          "importance": 0.0037289541214704514,
+          "rank": 80
+        },
+        {
+          "feature_name": "QQQ_IVPremiumShift",
+          "importance": 0.003714145626872778,
+          "rank": 81
+        },
+        {
+          "feature_name": "BOTZ_IVPremiumShift",
+          "importance": 0.0037128154654055834,
+          "rank": 82
+        },
+        {
+          "feature_name": "VIX_BodyMidpoint",
+          "importance": 0.0036990693770349026,
+          "rank": 83
+        },
+        {
+          "feature_name": "USO_RangeUtilization",
+          "importance": 0.003673149971291423,
+          "rank": 84
+        },
+        {
+          "feature_name": "XBI_TradeImpact",
+          "importance": 0.003646275494247675,
+          "rank": 85
+        },
+        {
+          "feature_name": "SCHD_VolumePerPrice",
+          "importance": 0.003642392111942172,
+          "rank": 86
+        },
+        {
+          "feature_name": "IBUY_TradeDensity",
+          "importance": 0.00363915110938251,
+          "rank": 87
+        },
+        {
+          "feature_name": "SPY_RangeUtilization",
+          "importance": 0.0036254380829632282,
+          "rank": 88
+        },
+        {
+          "feature_name": "VTV_TradeDensity",
+          "importance": 0.0036251135170459747,
+          "rank": 89
+        },
+        {
+          "feature_name": "ILF_TradeDensity",
+          "importance": 0.0036191765684634447,
+          "rank": 90
+        },
+        {
+          "feature_name": "BLOK_OpenPosition",
+          "importance": 0.0036066495813429356,
+          "rank": 91
+        },
+        {
+          "feature_name": "alpha_9d",
+          "importance": 0.0035769715905189514,
+          "rank": 92
+        },
+        {
+          "feature_name": "SPY_VolumeAverageGap",
+          "importance": 0.0035476707853376865,
+          "rank": 93
+        },
+        {
+          "feature_name": "QYLD_IVCheapness",
+          "importance": 0.003516909433528781,
+          "rank": 94
+        },
+        {
+          "feature_name": "QQQ_IVSpikeMagnitude",
+          "importance": 0.003509147558361292,
+          "rank": 95
+        },
+        {
+          "feature_name": "QQQ_MidpointBias",
+          "importance": 0.003498369362205267,
+          "rank": 96
+        },
+        {
+          "feature_name": "ARKK_BodyPosition",
+          "importance": 0.0034897401928901672,
+          "rank": 97
+        },
+        {
+          "feature_name": "RSP_CloseVsAvg",
+          "importance": 0.0034801524598151445,
+          "rank": 98
+        },
+        {
+          "feature_name": "alpha_8d",
+          "importance": 0.0034759826958179474,
+          "rank": 99
+        },
+        {
+          "feature_name": "XLK_VolumeAverageGap",
+          "importance": 0.003457500832155347,
+          "rank": 100
+        }
+      ]
+    }
+  }
+}

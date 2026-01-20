@@ -244,6 +244,31 @@ class StrategyExecutor:
                 await self.ib_conn.connect()
                 self.executor = TransactionalExecutor(self.ib_conn, self.config)
 
+            # Get real margin from IB's whatIfOrder API BEFORE executing
+            # This captures the actual margin impact of the bracket order
+            margin_used = None
+            try:
+                # Convert legs to format expected by get_margin_for_combo_legs
+                margin_legs = []
+                for leg in legs:
+                    margin_legs.append({
+                        'action': leg.get('action', 'BUY'),
+                        'right': leg.get('right', 'CALL'),
+                        'strike': leg.get('strike', 0.0),
+                        'expiration': leg.get('expiration', ''),
+                        'quantity': leg.get('quantity', 1),
+                        'premium': leg.get('premium', 0.0)
+                    })
+
+                margin_used = await self.ib_conn.get_margin_for_combo_legs(
+                    symbol=symbol,
+                    legs=margin_legs
+                )
+                self.logger.info(f"Real margin from IB: ${margin_used:.2f}")
+            except Exception as e:
+                self.logger.warning(f"Failed to get real margin from IB: {e}")
+                margin_used = None
+
             # Execute multi-leg trade
             if len(trade_params) >= 2:
                 result = await self.executor.execute_multi_leg_trade(trade_params)
@@ -257,14 +282,15 @@ class StrategyExecutor:
                     error="Single-leg execution not yet supported"
                 )
 
-            # Update database with OCA group and order IDs
+            # Update database with OCA group, order IDs, and real margin from IB
             strategy_execution_id = self.logger_db.log_strategy_execution(
                 execution_date=execution_date,
                 symbol=symbol,
                 ml_probability=ml_probability,
                 strategy_type=strategy_type,
                 oca_group=oca_group,
-                legs=legs
+                legs=legs,
+                margin_used=margin_used  # Real margin impact from IB's whatIfOrder API
             )
 
             # Update legs with order IDs
@@ -336,16 +362,19 @@ class StrategyExecutor:
                 expiration = expiration_str
 
             # Create TradeParams with GTT auto-cancel
+            # For options, premium is used as the limit price
+            premium = leg_dict.get('premium', 1.0)
+
             params = TradeParams(
                 symbol=trade_signal.symbol,
                 action=action_str,
                 strike=leg_dict.get('strike', 0.0),
                 expiration=expiration,
                 dte=leg_dict.get('dte', 30),
-                premium=leg_dict.get('premium', 1.0),
+                premium=premium,
                 quantity=leg_dict.get('quantity', 1),
                 order_type='LIMIT',
-                limit_price=leg_dict.get('limit_price'),
+                limit_price=premium,  # For options, premium = limit price
                 # GTT with 1-hour auto-cancel
                 time_in_force='GTT',
                 gtt_expire_time=datetime.now() + timedelta(hours=1)

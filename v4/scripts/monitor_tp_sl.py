@@ -35,6 +35,7 @@ from zoneinfo import ZoneInfo
 from v4.config import Config
 from v4.data.strategy_logger import StrategyLogger
 from v4.execution.position_monitor import PositionMonitor
+from v4.utils.nyse_calendar import should_skip_today
 
 logging.basicConfig(
     level=logging.INFO,
@@ -48,12 +49,18 @@ def is_market_hours() -> bool:
     Check if current time is within market hours.
 
     Returns:
-        True if Monday-Friday and 9:30 AM - 4:00 PM ET
+        True if Monday-Friday (non-holiday) and 9:30 AM - 4:00 PM ET
     """
     now_et = datetime.now(ZoneInfo('America/New_York'))
 
     # Check if weekday (Monday=0, Friday=4)
     if now_et.weekday() > 4:  # Saturday (5) or Sunday (6)
+        return False
+
+    # Check if today is a market holiday
+    should_skip, skip_reason = should_skip_today()
+    if should_skip:
+        logger.info(f"Market holiday detected: {skip_reason}")
         return False
 
     # Check if within market hours (9:30 AM - 4:00 PM ET)
@@ -69,10 +76,20 @@ def should_run_today() -> bool:
     Check if monitoring should run today.
 
     Returns:
-        True if Monday-Friday
+        True if Monday-Friday and NOT a market holiday
     """
+    # Check if weekday (Monday=0, Friday=4)
     today = datetime.now(ZoneInfo('America/New_York')).weekday()
-    return today <= 4  # Monday=0 through Friday=4
+    if today > 4:  # Saturday (5) or Sunday (6)
+        return False
+
+    # Check if today is a market holiday
+    should_skip, skip_reason = should_skip_today()
+    if should_skip:
+        logger.info(f"Skipping monitoring: Market holiday ({skip_reason})")
+        return False
+
+    return True
 
 
 async def continuous_monitoring(
@@ -117,22 +134,27 @@ async def continuous_monitoring(
             logger.info(f"Check #{check_count} at {now_et}")
             logger.info("-" * 60)
 
-            results = await monitor.check_and_close_positions(dry_run=dry_run)
+            try:
+                results = await monitor.check_and_close_positions(dry_run=dry_run)
 
-            # Log results
-            logger.info(f"Positions checked: {results['positions_checked']}")
-            logger.info(f"Positions closed: {results['positions_closed']}")
+                # Log results
+                logger.info(f"Positions checked: {results['positions_checked']}")
+                logger.info(f"Positions closed: {results['positions_closed']}")
 
-            if results['positions_closed'] > 0:
-                logger.info("Close reasons:")
-                for reason, count in results['close_reasons'].items():
-                    if count > 0:
-                        logger.info(f"  {reason}: {count}")
+                if results['positions_closed'] > 0:
+                    logger.info("Close reasons:")
+                    for reason, count in results['close_reasons'].items():
+                        if count > 0:
+                            logger.info(f"  {reason}: {count}")
 
-            if results['errors']:
-                logger.error(f"Errors: {len(results['errors'])}")
-                for error in results['errors']:
-                    logger.error(f"  - {error}")
+                if results['errors']:
+                    logger.error(f"Errors: {len(results['errors'])}")
+                    for error in results['errors']:
+                        logger.error(f"  - {error}")
+
+            except Exception as e:
+                logger.error(f"Error during position check #{check_count}: {e}")
+                logger.exception("Full traceback:")
 
             # Wait before next check
             logger.info(f"Waiting {check_interval_seconds} seconds until next check...")
