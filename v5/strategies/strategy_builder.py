@@ -222,6 +222,9 @@ class StrategyBuilder:
             f"LC=${long_call['mid']:.2f}, LP=${long_put['mid']:.2f}"
         )
 
+        # Validate legs before returning
+        self._validate_strategy_legs(legs, "IRON_CONDOR", symbol)
+
         return legs
 
     async def build_call_spread(
@@ -291,6 +294,9 @@ class StrategyBuilder:
             f"short=${short_opt['mid']:.2f}, long=${long_opt['mid']:.2f}"
         )
 
+        # Validate legs before returning
+        self._validate_strategy_legs(legs, "CALL_SPREAD", symbol)
+
         return legs
 
     async def build_put_spread(
@@ -359,6 +365,9 @@ class StrategyBuilder:
             f"Built PUT_SPREAD for {symbol} with mid-price premiums: "
             f"short=${short_opt['mid']:.2f}, long=${long_opt['mid']:.2f}"
         )
+
+        # Validate legs before returning
+        self._validate_strategy_legs(legs, "PUT_SPREAD", symbol)
 
         return legs
 
@@ -550,3 +559,140 @@ class StrategyBuilder:
             return 20.0
         else:
             return 50.0
+
+    def _validate_iron_condor_structure(
+        self,
+        long_put_strike: float,
+        short_put_strike: float,
+        short_call_strike: float,
+        long_call_strike: float,
+        symbol: str
+    ) -> None:
+        """
+        Validate Iron Condor strike structure.
+
+        Args:
+            long_put_strike: Long put strike (lowest)
+            short_put_strike: Short put strike
+            short_call_strike: Short call strike
+            long_call_strike: Long call strike (highest)
+            symbol: Underlying symbol (for error messages)
+
+        Raises:
+            ValueError: If structure is invalid
+        """
+        errors = []
+
+        # Rule 1: Strikes must be in ascending order
+        if not (long_put_strike < short_put_strike <
+                short_call_strike < long_call_strike):
+            errors.append(
+                f"Strikes not in ascending order: "
+                f"LP={long_put_strike}, SP={short_put_strike}, "
+                f"SC={short_call_strike}, LC={long_call_strike}"
+            )
+
+        # Rule 2: Put spread must have positive width
+        put_width = short_put_strike - long_put_strike
+        if put_width <= 0:
+            errors.append(f"Put spread width <= 0: {put_width}")
+
+        # Rule 3: Call spread must have positive width
+        call_width = long_call_strike - short_call_strike
+        if call_width <= 0:
+            errors.append(f"Call spread width <= 0: {call_width}")
+
+        # Rule 4: Widths should be reasonable (not too narrow)
+        if put_width < 1.0:
+            errors.append(f"Put spread too narrow: {put_width}")
+        if call_width < 1.0:
+            errors.append(f"Call spread too narrow: {call_width}")
+
+        # Rule 5: Wings should be roughly symmetric (warn if >2x difference)
+        width_ratio = max(put_width, call_width) / min(put_width, call_width)
+        if width_ratio > 2.0:
+            logger.warning(
+                f"{symbol} Iron Condor wings asymmetric: "
+                f"put_width={put_width:.1f}, call_width={call_width:.1f}, "
+                f"ratio={width_ratio:.1f}x"
+            )
+
+        if errors:
+            error_msg = f"Invalid Iron Condor structure for {symbol}:\n" + "\n".join(errors)
+            raise ValueError(error_msg)
+
+        logger.info(
+            f"✓ {symbol} Iron Condor structure valid: "
+            f"LP={long_put_strike}, SP={short_put_strike}, "
+            f"SC={short_call_strike}, LC={long_call_strike}"
+        )
+
+    def _validate_strategy_legs(
+        self,
+        legs: List[Dict[str, Any]],
+        strategy_type: str,
+        symbol: str
+    ) -> None:
+        """
+        Validate generated strategy legs.
+
+        Args:
+            legs: List of leg dictionaries
+            strategy_type: Type of strategy (IRON_CONDOR, CALL_SPREAD, PUT_SPREAD)
+            symbol: Underlying symbol
+
+        Raises:
+            ValueError: If legs are invalid
+        """
+        if not legs:
+            raise ValueError(f"{symbol}: No legs generated for {strategy_type}")
+
+        # Check for zero premiums
+        zero_premium_legs = [
+            i for i, leg in enumerate(legs)
+            if leg.get('premium', 0) == 0
+        ]
+        if zero_premium_legs:
+            raise ValueError(
+                f"{symbol} {strategy_type}: Legs {zero_premium_legs} have zero premium. "
+                f"Strategy cannot be executed."
+            )
+
+        # Check for zero quantities
+        zero_qty_legs = [
+            i for i, leg in enumerate(legs)
+            if leg.get('quantity', 0) == 0
+        ]
+        if zero_qty_legs:
+            raise ValueError(
+                f"{symbol} {strategy_type}: Legs {zero_qty_legs} have zero quantity. "
+                f"Check strategy configuration."
+            )
+
+        # Check for missing Greeks
+        missing_greeks = []
+        for i, leg in enumerate(legs):
+            if leg.get('delta', 0) == 0 and leg.get('premium', 0) > 0:
+                missing_greeks.append(i)
+
+        if missing_greeks:
+            logger.warning(
+                f"{symbol} {strategy_type}: Legs {missing_greeks} missing Greeks data. "
+                f"Risk calculations may be inaccurate."
+            )
+
+        # Iron Condor specific validation
+        if strategy_type == "IRON_CONDOR" and len(legs) == 4:
+            strikes = [leg['strike'] for leg in legs]
+            actions = [leg['action'] for leg in legs]
+            rights = [leg['right'] for leg in legs]
+
+            # Verify leg order: LP, SP, SC, LC
+            if not (actions == ['BUY', 'SELL', 'SELL', 'BUY']):
+                logger.warning(
+                    f"{symbol}: Unexpected leg order: {actions}. "
+                    f"Expected: BUY PUT, SELL PUT, SELL CALL, BUY CALL"
+                )
+
+            logger.info(f"✓ {symbol} {strategy_type} legs validated")
+
