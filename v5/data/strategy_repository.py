@@ -112,27 +112,44 @@ class StrategyRepository:
             # Read open executions from Delta Lake
             dt_executions = dl.DeltaTable(str(self.executions_path))
 
-            # Build filter
-            filters = "status = 'OPEN'"
-            if symbol:
-                filters += f" AND symbol = '{symbol}'"
+            # Read all data and filter with Polars (avoids string_view issues)
+            executions_df = pl.from_pandas(dt_executions.to_pandas())
 
-            executions_df = pl.from_pandas(
-                dt_executions.to_pandas(filters=filters)
-            )
+            # Filter for OPEN status
+            executions_df = executions_df.filter(pl.col("status") == "OPEN")
+
+            # Filter by symbol if specified
+            if symbol:
+                executions_df = executions_df.filter(pl.col("symbol") == symbol)
 
             if executions_df.is_empty():
                 logger.debug(f"No open positions found (symbol={symbol})")
                 return []
 
-            # Read legs
-            dt_legs = dl.DeltaTable(str(self.legs_path))
-            legs_df = pl.from_pandas(
-                dt_legs.to_pandas(filters="status = 'OPEN'")
-            )
-
             # Build result list with legs joined
             result = []
+
+            # Read legs (table may not exist yet)
+            if not (self.legs_path / "_delta_log").exists():
+                logger.warning("option_legs table doesn't exist yet, returning executions without legs")
+                # Return executions with empty legs list
+                for exec_row in executions_df.iter_rows(named=True):
+                    result.append({
+                        'id': exec_row['id'],
+                        'symbol': exec_row['symbol'],
+                        'strategy_type': exec_row['strategy_type'],
+                        'total_premium': exec_row['total_premium'],
+                        'execution_date': exec_row['execution_date'],
+                        'ml_probability': exec_row['ml_probability'],
+                        'status': exec_row['status'],
+                        'legs': [],  # No legs available
+                    })
+                logger.info(f"Retrieved {len(result)} executions (0 legs - table doesn't exist)")
+                return result
+
+            dt_legs = dl.DeltaTable(str(self.legs_path))
+            legs_df = pl.from_pandas(dt_legs.to_pandas())
+            legs_df = legs_df.filter(pl.col("status") == "OPEN")
             for exec_row in executions_df.iter_rows(named=True):
                 execution_id = exec_row['id']
 
@@ -202,7 +219,7 @@ class StrategyRepository:
 
             legs_df = pl.from_pandas(
                 dt_legs.to_pandas(
-                    filters=f"strategy_execution_id = {strategy_execution_id}"
+                    filters=[["strategy_execution_id", "=", strategy_execution_id]]
                 )
             )
 
@@ -273,10 +290,9 @@ class StrategyRepository:
         try:
             dt_legs = dl.DeltaTable(str(self.legs_path))
 
-            # Read current data
-            legs_df = pl.from_pandas(
-                dt_legs.to_pandas(filters=f"id = {leg_id}")
-            )
+            # Read current data and filter with Polars (avoids string_view issues)
+            legs_df = pl.from_pandas(dt_legs.to_pandas())
+            legs_df = legs_df.filter(pl.col("id") == leg_id)
 
             if legs_df.is_empty():
                 logger.error(f"Leg {leg_id} not found")
@@ -366,10 +382,9 @@ class StrategyRepository:
         try:
             dt_executions = dl.DeltaTable(str(self.executions_path))
 
-            # Read current execution
-            exec_df = pl.from_pandas(
-                dt_executions.to_pandas(filters=f"id = {strategy_id}")
-            )
+            # Read current execution and filter with Polars (avoids string_view issues)
+            exec_df = pl.from_pandas(dt_executions.to_pandas())
+            exec_df = exec_df.filter(pl.col("id") == strategy_id)
 
             if exec_df.is_empty():
                 logger.error(f"Strategy {strategy_id} not found")
@@ -451,53 +466,88 @@ class StrategyRepository:
                     for leg in legs
                 )
 
+            # Get the next execution ID first
+            if self.executions_path.exists() and (self.executions_path / "_delta_log").exists():
+                dt_executions = dl.DeltaTable(str(self.executions_path))
+                all_execs = pl.from_pandas(dt_executions.to_pandas())
+                max_id = all_execs['id'].max()
+                new_id = int(max_id) + 1 if max_id is not None else 1
+            else:
+                new_id = 1
+
             # Create strategy execution record
-            now = datetime.now()
             execution_df = pl.DataFrame({
-                'id': [None],  # Auto-generated
-                'execution_date': [execution_date],
+                'id': [new_id],  # Use computed ID
+                'execution_date': [execution_date],  # Already a string YYYY-MM-DD
                 'symbol': [symbol],
                 'ml_probability': [ml_probability],
                 'strategy_type': [strategy_type],
                 'oca_group': [oca_group or ''],
                 'total_premium': [total_premium],
                 'status': ['OPEN'],
-                'created_at': [now],
+                'created_at': [datetime.now()],
             })
-
-            # Cast execution_date to proper type
-            execution_df = execution_df.with_columns([
-                pl.col("execution_date").str.strptime(pl.Date, "%Y-%m-%d"),
-            ])
 
             # Write to Delta Lake
             exec_writer = StrategyExecutionsWriter()
             exec_writer.write(execution_df, mode="append")
 
-            # Get the new execution ID (max ID + 1)
-            dt_executions = dl.DeltaTable(str(self.executions_path))
-            all_execs = pl.from_pandas(dt_executions.to_pandas())
-            new_id = all_execs['id'].max() + 1
+            # Get next leg ID
+            if self.legs_path.exists() and (self.legs_path / "_delta_log").exists():
+                dt_legs = dl.DeltaTable(str(self.legs_path))
+                all_legs = pl.from_pandas(dt_legs.to_pandas())
+                max_leg_id = all_legs['id'].max()
+                next_leg_id = int(max_leg_id) + 1 if max_leg_id is not None else 1
+            else:
+                next_leg_id = 1
+
+            # Validate legs before saving
+            for i, leg in enumerate(legs):
+                if leg.get('quantity', 0) == 0:
+                    raise ValueError(
+                        f"Leg {i+1} has quantity=0. "
+                        f"Quantity must be >= 1. Check strategy configuration."
+                    )
+
+                # Set default quantity if missing
+                if 'quantity' not in leg or leg['quantity'] is None:
+                    leg['quantity'] = 1
+                    logger.warning(
+                        f"Leg {i+1} missing quantity, defaulting to 1"
+                    )
 
             # Create leg records
             legs_data = []
+            now = datetime.now()  # Define now for created_at/updated_at fields
             for leg in legs:
+                # Parse expiration date before creating DataFrame
+                exp = leg['expiration']
+                if isinstance(exp, str):
+                    # Try different formats (use dt class to avoid shadowing)
+                    try:
+                        if len(exp) == 10 and exp.count('-') == 2:  # YYYY-MM-DD
+                            exp = datetime.strptime(exp, "%Y-%m-%d").date()
+                        elif len(exp) == 8:  # YYYYMMDD
+                            exp = datetime.strptime(exp, "%Y%m%d").date()
+                    except:
+                        pass  # Keep original value if parsing fails
+
                 legs_data.append({
-                    'id': None,  # Auto-generated
+                    'id': next_leg_id,  # Use computed ID
                     'strategy_execution_id': new_id,
                     'leg_number': leg['leg_number'],
                     'action': leg['action'],
                     'right': leg['right'],
                     'strike': leg['strike'],
-                    'expiration': leg['expiration'],
+                    'expiration': exp,
                     'dte_entry': leg['dte_entry'],
-                    'entry_price': leg['entry_price'],
+                    'entry_price': leg.get('entry_price', 0.0),
                     'premium': leg['premium'],
                     'quantity': leg['quantity'],
-                    'exit_price': None,
-                    'exit_date': None,
-                    'exit_reason': None,
-                    'profit_loss': None,
+                    'exit_price': None,  # Nullable at entry
+                    'exit_date': None,  # Nullable at entry
+                    'exit_reason': None,  # Nullable at entry
+                    'profit_loss': None,  # Nullable at entry
                     'delta': leg.get('delta', 0.0),
                     'vega': leg.get('vega', 0.0),
                     'theta': leg.get('theta', 0.0),
@@ -507,13 +557,18 @@ class StrategyRepository:
                     'created_at': now,
                     'updated_at': now,
                 })
+                next_leg_id += 1
 
+            # Create DataFrame with nullable types
             legs_df = pl.DataFrame(legs_data)
 
-            # Cast date columns
-            legs_df = legs_df.with_columns([
-                pl.col("expiration").str.strptime(pl.Date, "%Y-%m-%d"),
-            ])
+            # Explicitly cast nullable columns to correct types
+            legs_df = legs_df.cast({
+                'exit_price': pl.Float64,
+                'exit_date': pl.Date,
+                'exit_reason': pl.String,
+                'profit_loss': pl.Float64,
+            })
 
             # Write legs
             legs_writer = OptionLegsWriter()
@@ -529,6 +584,98 @@ class StrategyRepository:
         except Exception as e:
             logger.error(f"Failed to log strategy execution: {e}", exc_info=True)
             return -1
+
+    def update_leg_current_premium(
+        self,
+        leg_id: int,
+        current_premium: float,
+        current_greeks: Optional[Dict[str, float]] = None
+    ) -> bool:
+        """
+        Update leg's current premium and Greeks (atomic operation using Delta Lake merge).
+
+        This is called during caretaker's 5-minute monitoring cycle to track UPL.
+
+        Args:
+            leg_id: Leg ID to update
+            current_premium: Current market mid-price
+            current_greeks: Optional dict with delta, gamma, theta, vega, iv
+
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            dt_legs = dl.DeltaTable(str(self.legs_path))
+
+            # Read current data and filter with Polars
+            legs_df = pl.from_pandas(dt_legs.to_pandas())
+            legs_df = legs_df.filter(pl.col("id") == leg_id)
+
+            if legs_df.is_empty():
+                logger.error(f"Leg {leg_id} not found")
+                return False
+
+            # Get the leg record
+            leg = legs_df.row(0, named=True)
+
+            # Prepare new data with current premium and Greeks
+            import pandas as pd
+            new_data = pd.DataFrame([{
+                'id': leg_id,
+                'strategy_execution_id': leg['strategy_execution_id'],
+                'leg_number': leg['leg_number'],
+                'action': leg['action'],
+                'right': leg['right'],
+                'strike': leg['strike'],
+                'expiration': leg['expiration'],
+                'dte_entry': leg['dte_entry'],
+                'entry_price': leg['entry_price'],
+                'premium': leg['premium'],
+                'quantity': leg['quantity'],
+                'exit_price': leg.get('exit_price'),
+                'exit_date': leg.get('exit_date'),
+                'exit_reason': leg.get('exit_reason'),
+                'profit_loss': leg.get('profit_loss'),
+                'delta': current_greeks.get('delta', leg.get('delta', 0.0)) if current_greeks else leg.get('delta', 0.0),
+                'gamma': current_greeks.get('gamma', leg.get('gamma', 0.0)) if current_greeks else leg.get('gamma', 0.0),
+                'theta': current_greeks.get('theta', leg.get('theta', 0.0)) if current_greeks else leg.get('theta', 0.0),
+                'vega': current_greeks.get('vega', leg.get('vega', 0.0)) if current_greeks else leg.get('vega', 0.0),
+                'iv': current_greeks.get('iv', leg.get('iv', 0.0)) if current_greeks else leg.get('iv', 0.0),
+                'conid': leg.get('conid'),
+                'current_premium': current_premium,
+                'status': leg['status'],
+                'created_at': leg.get('created_at'),
+                'updated_at': datetime.now(),
+            }])
+
+            # ATOMIC: Use Delta Lake merge operation
+            (
+                dt_legs.merge(
+                    source=new_data,
+                    predicate=f"source.id = target.id AND target.id = {leg_id}",
+                    source_alias="source",
+                    target_alias="target"
+                )
+                .when_matched_update_all()
+                .execute()
+            )
+
+            # Calculate UPL for logging
+            entry_premium = leg['premium']
+            action = leg['action']
+            if action == 'SELL':
+                # Credit strategy: profit = entry - current
+                upl = (entry_premium - current_premium) * 100 * leg['quantity']
+            else:
+                # Debit strategy: profit = current - entry
+                upl = (current_premium - entry_premium) * 100 * leg['quantity']
+
+            logger.info(f"Updated leg {leg_id} current premium: ${current_premium:.2f}, UPL: ${upl:.2f}")
+            return True
+
+        except Exception as e:
+            logger.error(f"Failed to update leg {leg_id} current premium: {e}", exc_info=True)
+            return False
 
     def _calculate_profit_loss(
         self,
@@ -557,6 +704,32 @@ class StrategyRepository:
             profit_per_contract = (exit_price - entry_price) * 100
 
         return profit_per_contract * quantity
+
+    def log_execution(
+        self,
+        symbol: str,
+        strategy_type: str,
+        legs: List[Dict[str, Any]],
+        oca_group: str,
+        execution_date: Optional[str] = None,
+        ml_probability: float = 1.0,
+        total_premium: Optional[float] = None
+    ) -> int:
+        """
+        Alias for log_strategy_execution for backward compatibility.
+
+        The entry script calls this method, but it was renamed to log_strategy_execution.
+        This method provides compatibility.
+        """
+        return self.log_strategy_execution(
+            execution_date=execution_date or datetime.now().strftime('%Y-%m-%d'),
+            symbol=symbol,
+            ml_probability=ml_probability,
+            strategy_type=strategy_type,
+            legs=legs,
+            oca_group=oca_group,
+            total_premium=total_premium or sum(leg.get('premium', 0) * leg.get('quantity', 1) for leg in legs)
+        )
 
 
 # =============================================================================
