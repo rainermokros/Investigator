@@ -12,8 +12,14 @@ Run with: pytest v5/tests/test_strategy_builder.py -v
 """
 
 import pytest
+import sys
+from pathlib import Path
+
+# Add project root to path
+project_root = Path(__file__).parent.parent.parent
+sys.path.insert(0, str(project_root))
+
 from v5.strategies.strategy_builder import StrategyBuilder
-from v5.config.caretaker_config import Config
 import polars as pl
 
 
@@ -22,8 +28,8 @@ class TestStrikeSelection:
 
     def test_offset_selection_finds_closest_strike(self):
         """Offset-based selection should find closest available strike."""
-        config = Config()
-        builder = StrategyBuilder(config)
+        # StrategyBuilder works with config dict or None
+        builder = StrategyBuilder(config=None)
 
         # Create test dataframe
         test_df = pl.DataFrame({
@@ -50,7 +56,7 @@ class TestStrikeSelection:
 
     def test_offset_selection_raises_error_when_no_strike_available(self):
         """Should raise error when offset goes beyond available strikes."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         test_df = pl.DataFrame({
@@ -65,7 +71,7 @@ class TestStrikeSelection:
 
     def test_delta_range_selection(self):
         """Delta-based selection should find option within range."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         test_df = pl.DataFrame({
@@ -87,7 +93,7 @@ class TestIronCondorValidation:
 
     def test_valid_structure_passes(self):
         """Valid Iron Condor structure should pass validation."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         # Should not raise
@@ -101,7 +107,7 @@ class TestIronCondorValidation:
 
     def test_inverted_strikes_fail(self):
         """Inverted strikes should fail validation (Strategy 18 bug)."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         with pytest.raises(ValueError, match="Strikes not in ascending order"):
@@ -115,7 +121,7 @@ class TestIronCondorValidation:
 
     def test_zero_width_spreads_fail(self):
         """Zero-width spreads should fail validation."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         with pytest.raises(ValueError, match="width <= 0"):
@@ -129,7 +135,7 @@ class TestIronCondorValidation:
 
     def test_narrow_widths_fail(self):
         """Widths < 1.0 should fail validation."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         with pytest.raises(ValueError, match="too narrow"):
@@ -147,7 +153,7 @@ class TestLegValidation:
 
     def test_zero_premium_rejected(self):
         """Legs with zero premium should be rejected."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         legs = [
@@ -160,7 +166,7 @@ class TestLegValidation:
 
     def test_zero_quantity_rejected(self):
         """Legs with zero quantity should be rejected."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         legs = [
@@ -173,7 +179,7 @@ class TestLegValidation:
 
     def test_missing_greeks_warning(self):
         """Missing Greeks should log warning but not fail."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         legs = [
@@ -186,7 +192,7 @@ class TestLegValidation:
 
     def test_empty_legs_rejected(self):
         """Empty legs list should be rejected."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         with pytest.raises(ValueError, match="No legs generated"):
@@ -198,7 +204,7 @@ class TestPremiumCalculation:
 
     def test_mid_price_calculation(self):
         """Mid-price should be average of bid and ask."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         test_df = pl.DataFrame({
@@ -219,7 +225,7 @@ class TestPremiumCalculation:
 
     def test_missing_price_raises_error(self):
         """Missing price data should raise error, not return zero."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         test_df = pl.DataFrame({
@@ -235,7 +241,7 @@ class TestPremiumCalculation:
 
     def test_missing_data_raises_error(self):
         """Missing option data should raise error."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         test_df = pl.DataFrame({
@@ -250,7 +256,7 @@ class TestPremiumCalculation:
 
     def test_fallback_to_bid_when_ask_missing(self):
         """Should use bid if ask is missing."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         test_df = pl.DataFrame({
@@ -266,7 +272,7 @@ class TestPremiumCalculation:
 
     def test_fallback_to_ask_when_bid_missing(self):
         """Should use ask if bid is missing."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         test_df = pl.DataFrame({
@@ -286,7 +292,7 @@ class TestIronCondorBuilding:
 
     def test_build_iron_condor_with_realistic_data(self):
         """Should build valid Iron Condor from realistic option chain."""
-        config = Config()
+        config = None
         builder = StrategyBuilder(config)
 
         # Create realistic option chain
