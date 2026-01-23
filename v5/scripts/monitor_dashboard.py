@@ -144,11 +144,46 @@ def calculate_strategy_kpis(
     # Join executions with legs
     joined = executions_df.join(
         legs_df,
-        on="id",
         left_on="id",
         right_on="strategy_execution_id",
         how="left"
     )
+
+    # Compute per-leg Greeks with action multipliers (SELL = negative)
+    joined = joined.with_columns([
+        pl.when(pl.col("action") == "SELL")
+        .then(-pl.col("delta") * pl.col("quantity"))
+        .otherwise(pl.col("delta") * pl.col("quantity"))
+        .alias("leg_delta"),
+
+        pl.when(pl.col("action") == "SELL")
+        .then(-pl.col("gamma") * pl.col("quantity"))
+        .otherwise(pl.col("gamma") * pl.col("quantity"))
+        .alias("leg_gamma"),
+
+        pl.when(pl.col("action") == "SELL")
+        .then(-pl.col("theta") * pl.col("quantity"))
+        .otherwise(pl.col("theta") * pl.col("quantity"))
+        .alias("leg_theta"),
+
+        pl.when(pl.col("action") == "SELL")
+        .then(-pl.col("vega") * pl.col("quantity"))
+        .otherwise(pl.col("vega") * pl.col("quantity"))
+        .alias("leg_vega"),
+    ])
+
+    # Compute per-leg unrealized P&L and max loss
+    joined = joined.with_columns([
+        pl.when(pl.col("status") == "OPEN")
+        .then((pl.col("current_premium") - pl.col("entry_price")) * pl.col("quantity") * 100)
+        .otherwise(0.0)
+        .alias("leg_unrealized_pnl"),
+
+        pl.when(pl.col("status") == "OPEN")
+        .then(pl.col("entry_price").abs() * pl.col("quantity") * 100)
+        .otherwise(0.0)
+        .alias("leg_max_loss"),
+    ])
 
     # Calculate KPIs per strategy
     strategy_kpis = joined.group_by("id").agg([
@@ -165,56 +200,38 @@ def calculate_strategy_kpis(
         # Average DTE at entry
         pl.col("dte_entry").mean().alias("avg_dte"),
 
-        # Greeks (sum with action multiplier)
-        # SELL legs have negative multiplier
-        pl.sum_horizontal([
-            pl.when(pl.col("action") == "SELL")
-            .then(-pl.col("delta") * pl.col("quantity"))
-            .otherwise(pl.col("delta") * pl.col("quantity"))
-        ]).alias("strategy_delta"),
+        # Greeks (sum of per-leg values)
+        pl.col("leg_delta").sum().alias("strategy_delta"),
+        pl.col("leg_gamma").sum().alias("strategy_gamma"),
+        pl.col("leg_theta").sum().alias("strategy_theta"),
+        pl.col("leg_vega").sum().alias("strategy_vega"),
 
-        pl.sum_horizontal([
-            pl.when(pl.col("action") == "SELL")
-            .then(-pl.col("gamma") * pl.col("quantity"))
-            .otherwise(pl.col("gamma") * pl.col("quantity"))
-        ]).alias("strategy_gamma"),
+        # Average IV (using delta as proxy)
+        pl.col("delta").mean().alias("avg_iv"),
 
-        pl.sum_horizontal([
-            pl.when(pl.col("action") == "SELL")
-            .then(-pl.col("theta") * pl.col("quantity"))
-            .otherwise(pl.col("theta") * pl.col("quantity"))
-        ]).alias("strategy_theta"),
-
-        pl.sum_horizontal([
-            pl.when(pl.col("action") == "SELL")
-            .then(-pl.col("vega") * pl.col("quantity"))
-            .otherwise(pl.col("vega") * pl.col("quantity"))
-        ]).alias("strategy_vega"),
-
-        # Average IV
-        pl.col("delta").mean().alias("avg_iv"),  # Using delta as proxy for now
-
-        # Unrealized P&L for open legs
-        pl.sum_horizontal([
-            pl.when(pl.col("status") == "OPEN")
-            .then((pl.col("current_premium") - pl.col("entry_price")) * pl.col("quantity") * 100)
-            .otherwise(0.0)
-        ]).alias("unrealized_pnl"),
-
-        # Max loss (sum of entry premium * quantity * 100 for OPEN legs)
-        pl.sum_horizontal([
-            pl.when(pl.col("status") == "OPEN")
-            .then(pl.col("entry_price").abs() * pl.col("quantity") * 100)
-            .otherwise(0.0)
-        ]).alias("max_loss"),
+        # Unrealized P&L and max loss
+        pl.col("leg_unrealized_pnl").sum().alias("unrealized_pnl"),
+        pl.col("leg_max_loss").sum().alias("max_loss"),
     ])
 
-    # Calculate days in position
+    # Calculate days in position and convert execution_date to string
     today = date.today()
+
+    # Helper function to calculate days from execution date
+    def calc_days(exec_date):
+        if isinstance(exec_date, str):
+            exec_date = datetime.strptime(exec_date, "%Y-%m-%d").date()
+        elif isinstance(exec_date, datetime):
+            exec_date = exec_date.date()
+        return (today - exec_date).days
+
     strategy_kpis = strategy_kpis.with_columns([
-        pl.col("execution_date").str.strptime(pl.Date, "%Y-%m-%d")
-        .map_elements(lambda x: (today - x).days, return_dtype=pl.Int32)
-        .alias("days_in_position")
+        # Calculate days in position
+        pl.col("execution_date").map_elements(calc_days, return_dtype=pl.Int32)
+        .alias("days_in_position"),
+
+        # Ensure execution_date is a string for display
+        pl.col("execution_date").cast(pl.Utf8).alias("execution_date")
     ])
 
     # Calculate margin requirement (placeholder - will be None if table doesn't exist)
@@ -448,8 +465,22 @@ with tab1:
         # Calculate KPIs
         kpis_df = calculate_strategy_kpis(strategy_executions, option_legs)
 
-        # Filter to OPEN strategies for main view
-        open_strategies = kpis_df.filter(pl.col("status") == "OPEN")
+        # FIX: Use option_legs status as source of truth (legs.status="OPEN" means position is still open)
+        # Get strategies that have at least one OPEN leg
+        if option_legs is not None and not option_legs.is_empty():
+            strategies_with_open_legs = option_legs.filter(
+                pl.col("status") == "OPEN"
+            )["strategy_execution_id"].unique().to_list()
+
+            if strategies_with_open_legs:
+                open_strategies = kpis_df.filter(
+                    pl.col("id").is_in(strategies_with_open_legs)
+                )
+            else:
+                open_strategies = pl.DataFrame()
+        else:
+            # Fallback to execution status if legs data not available
+            open_strategies = kpis_df.filter(pl.col("status") == "OPEN")
 
         if open_strategies.is_empty():
             st.info("No open strategies")
@@ -459,28 +490,44 @@ with tab1:
             # Display KPIs table
             display_data = []
             for strategy in open_strategies.iter_rows(named=True):
+                # Helper to safely format numeric values
+                def fmt_currency(val):
+                    if val is None:
+                        return "N/A"
+                    return f"${val:,.2f}"
+
+                def fmt_number(val, decimals=2):
+                    if val is None:
+                        return "N/A"
+                    return f"{val:.{decimals}f}"
+
+                def fmt_signed_number(val, decimals=3):
+                    if val is None:
+                        return "N/A"
+                    return f"{val:+.{decimals}f}"
+
                 # Format row for display
                 row = {
                     "Strategy ID": strategy["id"],
                     "Symbol": strategy["symbol"],
                     "Strategy Type": strategy["strategy_type"],
                     "Status": "🟢 OPEN" if strategy["status"] == "OPEN" else "⚪ CLOSED",
-                    "Net Profit": f"${strategy.get('net_profit', 0):,.2f}",
-                    "Max Loss": f"${strategy.get('max_loss', 0):,.2f}",
-                    "DTE": f"{strategy.get('avg_dte', 0):.0f}",
-                    "Margin Req": strategy.get("margin_requirement", "N/A"),
-                    "Unrealized P&L": f"${strategy.get('unrealized_pnl', 0):,.2f}",
+                    "Net Profit": fmt_currency(strategy.get('net_profit')),
+                    "Max Loss": fmt_currency(strategy.get('max_loss')),
+                    "DTE": fmt_number(strategy.get('avg_dte'), 0) if strategy.get('avg_dte') is not None else "N/A",
+                    "Margin Req": strategy.get("margin_requirement") or "N/A",
+                    "Unrealized P&L": fmt_currency(strategy.get('unrealized_pnl')),
                     "Break-even": "N/A",  # Would need calculation from strikes
                     "Stop Loss": "N/A",  # From trade_params if available
                     "Take Profit": "N/A",  # From trade_params if available
-                    "IV": f"{strategy.get('avg_iv', 0):.2f}",
-                    "Delta": f"{strategy.get('strategy_delta', 0):+.3f}",
-                    "Gamma": f"{strategy.get('strategy_gamma', 0):+.3f}",
-                    "Theta": f"${strategy.get('strategy_theta', 0):+.2f}",
-                    "Vega": f"${strategy.get('strategy_vega', 0):+.2f}",
-                    "Days in Position": strategy.get("days_in_position", 0),
+                    "IV": fmt_number(strategy.get('avg_iv'), 2),
+                    "Delta": fmt_signed_number(strategy.get('strategy_delta'), 3),
+                    "Gamma": fmt_signed_number(strategy.get('strategy_gamma'), 3),
+                    "Theta": fmt_signed_number(strategy.get('strategy_theta'), 2),
+                    "Vega": fmt_signed_number(strategy.get('strategy_vega'), 2),
+                    "Days in Position": strategy.get("days_in_position") or 0,
                     "Risk/Reward": "N/A",  # If TP/ML available
-                    "Total Premium": f"${strategy['total_premium']:,.2f}",
+                    "Total Premium": fmt_currency(strategy.get('total_premium')),
                     "Entry Date": strategy["execution_date"],
                 }
                 display_data.append(row)
@@ -516,6 +563,96 @@ with tab1:
                 total_upl = open_strategies["unrealized_pnl"].sum()
                 upl_color = "normal" if total_upl >= 0 else "inverse"
                 st.metric("Unrealized P&L", f"${total_upl:,.2f}", delta_color=upl_color)
+
+            # Raw Delta Lake Data Section
+            st.divider()
+            st.subheader("📂 Raw Delta Lake Data")
+
+            with st.expander("View Raw Data (option_legs vs strategy_executions)"):
+                st.info("""
+                **Data Source**: option_legs.status is used as the source of truth for open positions.
+                This shows discrepancies between strategy_executions.status and option_legs.status.
+                """)
+
+                col1, col2 = st.columns(2)
+
+                with col1:
+                    st.markdown("### Strategies with OPEN legs")
+                    if option_legs is not None and not option_legs.is_empty():
+                        open_legs = option_legs.filter(pl.col("status") == "OPEN")
+                        strategies_with_open = open_legs["strategy_execution_id"].unique().to_list()
+
+                        if strategies_with_open:
+                            # Get execution status for these strategies
+                            for strat_id in sorted(strategies_with_open):
+                                exec_record = strategy_executions.filter(pl.col("id") == strat_id).row(0, named=True)
+                                legs_for_strat = open_legs.filter(pl.col("strategy_execution_id") == strat_id)
+
+                                # Highlight status mismatch
+                                status_display = exec_record["status"]
+                                if exec_record["status"] == "CLOSED":
+                                    status_display = f"❌ {status_display} (MISMATCH!)"
+                                    st.warning(f"**ID {strat_id}** ({exec_record['symbol']} {exec_record['strategy_type']}): "
+                                             f"execution.status={status_display}, legs.status=🟢 OPEN")
+                                else:
+                                    st.success(f"**ID {strat_id}** ({exec_record['symbol']} {exec_record['strategy_type']}): "
+                                            f"{status_display} ✅")
+
+                                # Show legs
+                                with st.expander(f"Legs for strategy {strat_id}"):
+                                    legs_data = []
+                                    for leg in legs_for_strat.iter_rows(named=True):
+                                        legs_data.append({
+                                            "Leg": leg["leg_number"],
+                                            "Action": leg["action"],
+                                            "Right": leg["right"],
+                                            "Strike": f"${leg['strike']:.2f}",
+                                            "Expiration": leg["expiration"],
+                                            "Quantity": leg["quantity"],
+                                            "Entry Price": f"${leg['entry_price']:.2f}",
+                                            "Current Price": f"${leg['current_premium']:.2f}",
+                                            "Status": leg["status"]
+                                        })
+                                    if legs_data:
+                                        st.dataframe(pl.DataFrame(legs_data), hide_index=True, use_container_width=True)
+                        else:
+                            st.info("No OPEN legs found")
+                    else:
+                        st.warning("option_legs table not available")
+
+                with col2:
+                    st.markdown("### Data Summary")
+                    if option_legs is not None and not option_legs.is_empty():
+                        open_legs_count = len(option_legs.filter(pl.col("status") == "OPEN"))
+                        closed_legs_count = len(option_legs.filter(pl.col("status") == "CLOSED"))
+                        st.metric("OPEN Legs", open_legs_count)
+                        st.metric("CLOSED Legs", closed_legs_count)
+
+                    if strategy_executions is not None and not strategy_executions.is_empty():
+                        open_exec_count = len(strategy_executions.filter(pl.col("status") == "OPEN"))
+                        closed_exec_count = len(strategy_executions.filter(pl.col("status") == "CLOSED"))
+                        st.metric("OPEN Executions", open_exec_count)
+                        st.metric("CLOSED Executions", closed_exec_count)
+
+                        # Show mismatches
+                        if option_legs is not None and not option_legs.is_empty():
+                            strategies_with_open_legs = option_legs.filter(
+                                pl.col("status") == "OPEN"
+                            )["strategy_execution_id"].unique().to_list()
+
+                            if strategies_with_open_legs:
+                                closed_but_have_open_legs = strategy_executions.filter(
+                                    (pl.col("id").is_in(strategies_with_open_legs)) &
+                                    (pl.col("status") == "CLOSED")
+                                )
+
+                                if not closed_but_have_open_legs.is_empty():
+                                    st.error(f"⚠️ **Data Mismatch**: {len(closed_but_have_open_legs)} strategies "
+                                           f"marked CLOSED but have OPEN legs!")
+                                    with st.expander("View mismatched strategies"):
+                                        for strat in closed_but_have_open_legs.iter_rows(named=True):
+                                            st.text(f"ID {strat['id']}: {strat['symbol']} {strat['strategy_type']} - "
+                                                   f"Status: {strat['status']}")
 
     else:
         st.warning("No strategy execution data available")
@@ -688,77 +825,191 @@ with tab2:
 # Tab 3: Trend Analysis
 # =============================================================================
 
+def get_position_trend_data(position_id: int) -> Optional[pl.DataFrame]:
+    """
+    Extract trend data from RL snapshots for a specific position.
+
+    Returns DataFrame with timestamp, pnl, and delta columns.
+    """
+    rl_data = load_rl_snapshots()
+    if rl_data is None or rl_data.is_empty():
+        return None
+
+    # Filter snapshots for this position
+    position_snapshots = rl_data.filter(pl.col("position_id") == position_id).sort("timestamp")
+
+    if position_snapshots.is_empty():
+        return None
+
+    # Parse state_json to extract metrics
+    records = []
+    for row in position_snapshots.iter_rows(named=True):
+        try:
+            state = json.loads(row["state_json"]) if row["state_json"] else {}
+
+            # Extract different data formats
+            pnl = None
+            delta = None
+
+            # Format 1: upl and net_delta at top level
+            if "upl" in state:
+                pnl = state["upl"]
+            elif "pnl" in state and isinstance(state["pnl"], dict):
+                pnl = state["pnl"].get("upl")
+
+            if "net_delta" in state:
+                delta = state["net_delta"]
+            elif "greeks" in state and isinstance(state["greeks"], dict):
+                delta = state["greeks"].get("delta")
+
+            # Format 2: greeks.pnl nested
+            if pnl is None and "greeks" in state and isinstance(state["greeks"], dict):
+                pnl = state["greeks"].get("upl")
+
+            records.append({
+                "timestamp": row["timestamp"],
+                "pnl": pnl,
+                "delta": delta,
+                "dte": state.get("dte") if isinstance(state.get("dte"), (int, float)) else None,
+            })
+        except (json.JSONDecodeError, TypeError, KeyError):
+            continue
+
+    if not records:
+        return None
+
+    df = pl.DataFrame(records)
+    # Drop rows where both pnl and delta are None
+    df = df.filter((pl.col("pnl").is_not_null()) | (pl.col("delta").is_not_null()))
+    return df
+
+
 with tab3:
     st.header("Trend Analysis")
 
-    st.info("""
-    **Note:** Historical position tracking is not yet implemented.
+    # Load RL snapshots
+    rl_snapshots = load_rl_snapshots()
 
-    Trend graphs require historical P&L and Delta data over time.
-    This feature needs position snapshots to be stored at regular intervals.
+    if rl_snapshots is not None and not rl_snapshots.is_empty():
+        st.success(f"✓ Historical data available: {len(rl_snapshots)} snapshots loaded")
 
-    Current view shows static metrics for open strategies.
-    """)
+        if strategy_executions is not None and not strategy_executions.is_empty():
+            # FIX: Use option_legs status as source of truth for open strategies
+            if option_legs is not None and not option_legs.is_empty():
+                strategies_with_open_legs = option_legs.filter(
+                    pl.col("status") == "OPEN"
+                )["strategy_execution_id"].unique().to_list()
 
-    if strategy_executions is not None and not strategy_executions.is_empty():
-        # Strategy selector (same as Details tab)
-        strategies = strategy_executions.filter(pl.col("status") == "OPEN").sort("execution_date", descending=True)
+                if strategies_with_open_legs:
+                    strategies = strategy_executions.filter(
+                        pl.col("id").is_in(strategies_with_open_legs)
+                    ).sort("execution_date", descending=True)
+                else:
+                    strategies = pl.DataFrame()
+            else:
+                # Fallback to execution status
+                strategies = strategy_executions.filter(pl.col("status") == "OPEN").sort("execution_date", descending=True)
 
-        if not strategies.is_empty():
-            strategy_options = [(s["id"], f"{s['id']} - {s['symbol']} {s['strategy_type']}")
-                               for s in strategies.iter_rows(named=True)]
+            if not strategies.is_empty():
+                strategy_options = [(s["id"], f"{s['id']} - {s['symbol']} {s['strategy_type']}")
+                                   for s in strategies.iter_rows(named=True)]
 
-            selected_id = st.selectbox(
-                "Select Strategy for Trends",
-                options=[s[0] for s in strategy_options],
-                format_func=lambda x: next(label for s_id, label in strategy_options if s_id == x),
-                key="trend_strategy_selector"
-            )
+                selected_id = st.selectbox(
+                    "Select Strategy for Trends",
+                    options=[s[0] for s in strategy_options],
+                    format_func=lambda x: next(label for s_id, label in strategy_options if s_id == x),
+                    key="trend_strategy_selector"
+                )
 
-            # Time period selector (placeholder)
-            st.radio(
-                "Time Period",
-                ["1 Day", "3 Days", "7 Days", "30 Days"],
-                horizontal=True,
-                disabled=True,
-                help="Historical data not available"
-            )
+                # Get strategy data
+                strategy_info, legs = get_strategy_legs(selected_id, strategy_executions, option_legs)
 
-            # Get strategy data
-            strategy_info, legs = get_strategy_legs(selected_id, strategy_executions, option_legs)
+                if strategy_info is not None:
+                    # Get trend data
+                    trend_df = get_position_trend_data(selected_id)
 
-            if strategy_info is not None and legs is not None:
-                col1, col2 = st.columns(2)
+                    if trend_df is not None and not trend_df.is_empty():
+                        st.subheader(f"Strategy {selected_id} - {strategy_info['symbol']} {strategy_info['strategy_type']}")
 
-                with col1:
-                    st.subheader("Unrealized P&L")
+                        # Display metrics summary
+                        col1, col2, col3 = st.columns(3)
+                        with col1:
+                            st.metric("Total Snapshots", len(trend_df))
+                        with col2:
+                            if "pnl" in trend_df.columns and not trend_df["pnl"].is_null().all():
+                                latest_pnl = trend_df["pnl"].drop_nulls()[-1]
+                                st.metric("Latest P&L", f"${latest_pnl:,.2f}")
+                        with col3:
+                            if "delta" in trend_df.columns and not trend_df["delta"].is_null().all():
+                                latest_delta = trend_df["delta"].drop_nulls()[-1]
+                                st.metric("Latest Delta", f"{latest_delta:+.3f}")
 
-                    # Current P&L (static)
-                    net_pnl = legs["profit_loss"].fill_null(0.0).sum()
-                    unrealized = legs.filter(pl.col("status") == "OPEN")
-                    if not unrealized.is_empty():
-                        total_unrealized = (
-                            (unrealized["current_premium"] - unrealized["entry_price"])
-                            * unrealized["quantity"] * 100
-                        ).sum()
-                        st.metric("Current Unrealized P&L", f"${total_unrealized:,.2f}")
+                        st.divider()
+
+                        # P&L Trend Chart
+                        col1, col2 = st.columns(2)
+
+                        with col1:
+                            st.subheader("Unrealized P&L Over Time")
+                            if "pnl" in trend_df.columns and not trend_df["pnl"].drop_nulls().is_empty():
+                                pnl_data = trend_df[["timestamp", "pnl"]].drop_nulls()
+                                st.line_chart(
+                                    pnl_data.to_pandas().set_index("timestamp"),
+                                    use_container_width=True,
+                                    color="#00ff00"
+                                )
+                            else:
+                                st.info("No P&L data available in snapshots")
+
+                        with col2:
+                            st.subheader("Net Delta Over Time")
+                            if "delta" in trend_df.columns and not trend_df["delta"].drop_nulls().is_empty():
+                                delta_data = trend_df[["timestamp", "delta"]].drop_nulls()
+                                st.line_chart(
+                                    delta_data.to_pandas().set_index("timestamp"),
+                                    use_container_width=True,
+                                    color="#ff6b6b"
+                                )
+                            else:
+                                st.info("No Delta data available in snapshots")
+
+                        # Optional: DTE chart
+                        if "dte" in trend_df.columns and not trend_df["dte"].drop_nulls().is_empty():
+                            st.subheader("Days to Expiration (DTE)")
+                            dte_data = trend_df[["timestamp", "dte"]].drop_nulls()
+                            st.line_chart(
+                                dte_data.to_pandas().set_index("timestamp"),
+                                use_container_width=True,
+                                color="#4dabf7"
+                            )
+
+                        # Raw data toggle
+                        with st.expander("View Raw Snapshot Data"):
+                            st.dataframe(
+                                trend_df.to_pandas(),
+                                use_container_width=True,
+                                hide_index=True
+                            )
+
                     else:
-                        st.metric("Current Unrealized P&L", "$0.00")
-
-                    st.caption("Historical trend coming soon")
-
-                with col2:
-                    st.subheader("Net Delta")
-
-                    net_greeks = calculate_net_greeks_from_legs(legs)
-                    st.metric("Current Net Delta", f"{net_greeks['delta']:+.3f}")
-
-                    st.caption("Historical trend coming soon")
-
+                        st.warning(f"No historical snapshots found for strategy {selected_id}")
+                        st.info("💡 Snapshots are logged every 5 minutes when the position is open.")
+                        st.caption("The snapshot logger may need more time to collect data.")
+            else:
+                st.info("No open strategies available for trend analysis")
         else:
-            st.info("No open strategies available for trend analysis")
+            st.warning("No strategy execution data available")
     else:
-        st.warning("No strategy execution data available")
+        st.warning("""
+        **No historical snapshot data available.**
+
+        The snapshot logger needs to be running to collect trend data.
+
+        To start logging:
+        ```bash
+        python v5/scripts/log_position_snapshots.py --continuous --interval 300
+        ```
+        """)
 
 
 # =============================================================================
@@ -872,7 +1123,12 @@ with tab4:
 
                         # Get exit date (most recent exit_date from legs)
                         exit_dates = strategy_legs.filter(pl.col("exit_date").is_not_null())["exit_date"]
-                        exit_date = exit_dates.max() if not exit_dates.is_empty() else "N/A"
+                        exit_date_raw = exit_dates.max() if not exit_dates.is_empty() else None
+                        # Format exit date to string
+                        if isinstance(exit_date_raw, date):
+                            exit_date = exit_date_raw.strftime("%Y-%m-%d")
+                        else:
+                            exit_date = "N/A"
 
                         # Exit reason (most common)
                         exit_reasons = strategy_legs.filter(pl.col("exit_reason").is_not_null())["exit_reason"]
@@ -881,11 +1137,18 @@ with tab4:
                         # Calculate ROI
                         roi = (net_pnl / strategy["total_premium"] * 100) if strategy["total_premium"] > 0 else 0.0
 
+                        # Format entry date (could be date object or string)
+                        entry_date = strategy["execution_date"]
+                        if isinstance(entry_date, date):
+                            entry_date = entry_date.strftime("%Y-%m-%d")
+                        elif entry_date is None:
+                            entry_date = "N/A"
+
                         row = {
                             "Strategy ID": strategy["id"],
                             "Symbol": strategy["symbol"],
                             "Strategy Type": strategy["strategy_type"],
-                            "Entry Date": strategy["execution_date"],
+                            "Entry Date": entry_date,
                             "Exit Date": exit_date,
                             "Exit Reason": exit_reason,
                             "Net P&L": f"${net_pnl:,.2f}",
