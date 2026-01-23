@@ -115,8 +115,30 @@ class StrategyRepository:
             # Read all data and filter with Polars (avoids string_view issues)
             executions_df = pl.from_pandas(dt_executions.to_pandas())
 
-            # Filter for OPEN status
-            executions_df = executions_df.filter(pl.col("status") == "OPEN")
+            # FIX: Use option_legs.status as source of truth for determining open positions
+            # This is more reliable than strategy_executions.status because legs reflect
+            # the actual position state in IB
+            if not (self.legs_path / "_delta_log").exists():
+                # Fallback to execution status if legs table doesn't exist
+                executions_df = executions_df.filter(pl.col("status") == "OPEN")
+            else:
+                dt_legs = dl.DeltaTable(str(self.legs_path))
+                legs_df = pl.from_pandas(dt_legs.to_pandas())
+
+                # Get strategies with OPEN legs
+                strategies_with_open_legs = legs_df.filter(
+                    pl.col("status") == "OPEN"
+                )["strategy_execution_id"].unique().to_list()
+
+                if strategies_with_open_legs:
+                    # Filter executions to those with OPEN legs
+                    executions_df = executions_df.filter(
+                        pl.col("id").is_in(strategies_with_open_legs)
+                    )
+                else:
+                    # No open legs
+                    logger.debug("No open positions found (no OPEN legs)")
+                    return []
 
             # Filter by symbol if specified
             if symbol:
@@ -485,6 +507,9 @@ class StrategyRepository:
                 'oca_group': [oca_group or ''],
                 'total_premium': [total_premium],
                 'status': ['OPEN'],
+                'max_upl_percent': [0.0],  # Default for imported positions
+                'trailing_stop_percent': [0.0],  # Default for imported positions
+                'is_trailing_active': [False],  # Default for imported positions
                 'created_at': [datetime.now()],
             })
 
@@ -675,6 +700,84 @@ class StrategyRepository:
 
         except Exception as e:
             logger.error(f"Failed to update leg {leg_id} current premium: {e}", exc_info=True)
+            return False
+
+    def update_strategy_upl(
+        self,
+        strategy_id: int,
+        current_upl_percent: float,
+        max_upl_percent: float
+    ) -> bool:
+        """
+        Update strategy UPL tracking including peak profit (for trailing stop).
+
+        Persists max_upl_percent to database so it survives caretaker restarts.
+
+        Args:
+            strategy_id: Strategy execution ID
+            current_upl_percent: Current UPL percentage
+            max_upl_percent: Peak UPL percentage achieved
+
+        Returns:
+            True if successful, False otherwise
+        """
+        try:
+            dt_executions = dl.DeltaTable(str(self.executions_path))
+
+            # Read current execution
+            exec_df = pl.from_pandas(dt_executions.to_pandas())
+            exec_df = exec_df.filter(pl.col("id") == strategy_id)
+
+            if exec_df.is_empty():
+                logger.error(f"Strategy {strategy_id} not found")
+                return False
+
+            # Get the execution record
+            exec_record = exec_df.row(0, named=True)
+
+            # Only update if max_upl increased (preserve existing peak)
+            existing_max = exec_record.get('max_upl_percent', 0.0)
+            new_max = max(existing_max, max_upl_percent)
+
+            # Prepare new data as pandas DataFrame for merge
+            import pandas as pd
+            new_data = pd.DataFrame([{
+                'id': strategy_id,
+                'execution_date': exec_record['execution_date'],
+                'symbol': exec_record['symbol'],
+                'strategy_type': exec_record['strategy_type'],
+                'total_premium': exec_record['total_premium'],
+                'ml_probability': exec_record['ml_probability'],
+                'status': exec_record['status'],
+                'oca_group': exec_record.get('oca_group'),
+                'max_upl_percent': new_max,
+                'trailing_stop_percent': exec_record.get('trailing_stop_percent', 0.0),
+                'is_trailing_active': exec_record.get('is_trailing_active', False),
+                'close_reason': exec_record.get('close_reason'),
+                'created_at': exec_record.get('created_at'),
+                'updated_at': datetime.now(),
+            }])
+
+            # ATOMIC: Use Delta Lake merge operation
+            (
+                dt_executions.merge(
+                    source=new_data,
+                    predicate=f"source.id = target.id AND target.id = {strategy_id}",
+                    source_alias="source",
+                    target_alias="target"
+                )
+                .when_matched_update_all()
+                .execute()
+            )
+
+            logger.debug(
+                f"Updated strategy {strategy_id} UPL: current={current_upl_percent:.1f}%, "
+                f"max={new_max:.1f}%"
+            )
+            return True
+
+        except Exception as e:
+            logger.error(f"Failed to update strategy {strategy_id} UPL: {e}", exc_info=True)
             return False
 
     def _calculate_profit_loss(
