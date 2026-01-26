@@ -17,6 +17,8 @@ Key findings:
 5. **Testing**: pytest + pytest-asyncio for async tests. Mock IB connections for unit tests.
 
 **Primary recommendation:** Use deltalake + ib_async + Pydantic stack with src/ layout and pyproject.toml. Start with DeltaTable for positions, ib_async.IB() for connection, Pydantic models for all IB data structures.
+
+**Key design decision:** Use IB API Greeks as primary source (ticker.modelGreeks), with py_vollib_vectorized as fallback for backtesting and what-if scenarios. IB already calculates Greeks with their IV models - no need to duplicate unless needed for offline analysis.
 </research_summary>
 
 <standard_stack>
@@ -37,11 +39,16 @@ The established libraries/tools for Python trading systems with Delta Lake:
 
 | Library | Version | Purpose | When to Use |
 |---------|---------|---------|-------------|
-| py_vollib_vectorized | 0.1+ | Options Greeks calculation | Fast vectorized Black-Scholes Greeks |
+| py_vollib_vectorized | 0.1+ | Options Greeks fallback | Backtesting, what-if scenarios, when IB Greeks unavailable |
 | pytest-asyncio | 0.23+ | Async test support | Testing ib_async code |
 | python-dotenv | 1.0+ | Configuration | Environment variable management |
 | loguru | 0.7+ | Logging | Better than stdlib logging, structured output |
 | ruff | 0.8+ | Linting/formatting | Fast replacement for flake8/black |
+
+**Note on Greeks Calculation:**
+- **Primary**: Use IB API Greeks (`ticker.modelGreeks`) - zero computation, real-time, matches IB's view
+- **Fallback**: Use py_vollib_vectorized for backtesting, what-if scenarios, or when IB Greeks unavailable
+- **Rationale**: IB already calculates Greeks with their IV models - no need to duplicate unless needed for offline analysis
 
 ### Alternatives Considered
 
@@ -259,7 +266,98 @@ except ValidationError as e:
     logger.error(f"Invalid IB data: {e}")
 ```
 
-### Pattern 4: Dataclasses for Internal State
+### Pattern 4: Hybrid Greeks Provider (IB API + Fallback)
+
+**What:** Use IB API Greeks as primary, py_vollib as fallback
+**When to use:** All options Greeks needs for real-time trading
+**Example:**
+```python
+from ib_async import IB
+from py_vollib_vectorized import vectorized_greeks
+from pydantic import BaseModel
+
+class Greeks(BaseModel):
+    """Greeks model - source could be IB or calculated."""
+    delta: float
+    gamma: float
+    theta: float
+    vega: float
+    source: str  # "IB" or "calculated"
+
+class GreeksProvider:
+    """Get Greeks from IB API, fall back to calculation."""
+
+    def __init__(self, ib: IB):
+        self.ib = ib
+
+    async def get_greeks(self, contract) -> Greeks:
+        """Get Greeks from IB API with py_vollib fallback."""
+        # Try IB API first (fast, uses IB's IV)
+        ticker = self.ib.reqMktData(contract, "", False, False)
+
+        if ticker.modelGreeks and ticker.modelGreeks.delta:
+            # IB provided Greeks - use them
+            return Greeks(
+                delta=ticker.modelGreeks.delta,
+                gamma=ticker.modelGreeks.gamma,
+                theta=ticker.modelGreeks.theta,
+                vega=ticker.modelGreeks.vega,
+                source="IB"
+            )
+
+        # Fallback: Calculate ourselves
+        return await self._calculate_greeks(contract, ticker)
+
+    async def _calculate_greeks(self, contract, ticker) -> Greeks:
+        """Calculate Greeks using py_vollib as fallback."""
+        from datetime import datetime
+
+        # Get price from IB
+        S = ticker.marketPrice() or 0
+        K = contract.strike
+        t = self._days_to_expiry(contract.lastTradeDateOrContractMonth) / 365.0
+        r = 0.05  # Risk-free rate (could be configurable)
+        sigma = ticker.impliedVolatility() or 0.2  # Use IB's IV or default
+
+        greeks = vectorized_greeks(
+            S=[S], K=[K], t=[t], r=[r], sigma=[sigma],
+            flag=[contract.right.lower()],  # "c" or "p"
+            model="black_scholes_merton"
+        )
+
+        return Greeks(
+            delta=float(greeks['delta'][0]),
+            gamma=float(greeks['gamma'][0]),
+            theta=float(greeks['theta'][0]),
+            vega=float(greeks['vega'][0]),
+            source="calculated"
+        )
+
+    def _days_to_expiry(self, expiry_str: str) -> int:
+        """Calculate days to expiry from IB format (YYYYMMDD)."""
+        from datetime import datetime
+        expiry = datetime.strptime(expiry_str, "%Y%m%d")
+        return (expiry - datetime.now()).days
+
+# Usage
+async def main():
+    ib = IB()
+    await ib.connectAsync(host="127.0.0.1", port=7497, clientId=1)
+
+    greeks_provider = GreeksProvider(ib)
+    contract = Stock("SPY", "SMART", "USD")
+
+    greeks = await greeks_provider.get_greeks(contract)
+    print(f"Greeks: {greeks}")
+    print(f"Source: {greeks.source}")  # "IB" or "calculated"
+```
+
+**Why this approach?**
+- **IB Greeks primary**: Zero computation, real-time updates, matches IB's margin/risk calculations
+- **py_vollib fallback**: Backtesting with historical data, what-if scenarios, illiquid options without IB Greeks
+- **Best of both**: Simplicity when possible, flexibility when needed
+
+### Pattern 5: Dataclasses for Internal State
 
 **What:** Use dataclasses for internal state (no validation overhead)
 **When to use:** Position state, portfolio state, internal cache
@@ -304,7 +402,8 @@ Problems that look simple but have existing solutions:
 
 | Problem | Don't Build | Use Instead | Why |
 |---------|-------------|-------------|-----|
-| Options Greeks calculation | Black-Scholes from scratch | py_vollib_vectorized | Numerical stability, vectorized, tested |
+| Options Greeks for real-time | Black-Scholes from scratch | **IB API Greeks (ticker.modelGreeks)** | Zero computation, real-time, matches IB's view |
+| Options Greeks for backtesting | Manual calculations | py_vollib_vectorized | Vectorized, tested, works offline |
 | Delta Lake writes | Custom Parquet writes with versioning | deltalake.write_deltalake() | ACID transactions, time-travel, schema enforcement |
 | Async retry logic | Custom exponential backoff | tenacity + async | Edge cases (jitter, max retries, circuit breaking) |
 | Configuration parsing | Custom config loader | pydantic-settings | Type validation, environment variable support |
@@ -314,7 +413,7 @@ Problems that look simple but have existing solutions:
 | Structured logging | Custom log formatting | loguru | Serialization, rotation, better performance |
 | Async testing | Custom async test runner | pytest-asyncio | Fixture support, auto-await, integrates with pytest |
 
-**Key insight:** Financial trading systems have 40+ years of solved problems. py_vollib implements proper Black-Scholes. deltalake implements proper ACID transactions. Pydantic implements proper validation. Fighting these leads to bugs that manifest as "trading losses" but are actually edge cases in your math.
+**Key insight:** Financial trading systems have 40+ years of solved problems. IB provides Greeks for free (use them!). deltalake implements proper ACID transactions. Pydantic implements proper validation. Fighting these leads to bugs that manifest as "trading losses" but are actually edge cases in your math.
 </dont_hand_roll>
 
 <common_pitfalls>
@@ -664,40 +763,75 @@ async def test_market_data_stream(mock_ib):
     mock_ib.reqMktData.assert_called_once()
 ```
 
-### Options Greeks with py_vollib
+### Hybrid Greeks Provider (IB API + py_vollib Fallback)
 
 ```python
-# Source: py_vollib documentation
-from py_vollib_vectorized import vectorized_implied_volatility, vectorized_greeks
-from py_vollib_vectorized.models import black_scholes_merton
-import pandas as pd
+# Source: ib_async + py_vollib documentation (hybrid approach)
+from ib_async import IB
+from py_vollib_vectorized import vectorized_greeks
+from pydantic import BaseModel
 
-# Calculate Greeks for multiple options
-df = pd.DataFrame({
-    "S": [400.0, 400.0],  # Underlying price
-    "K": [395.0, 405.0],  # Strike prices
-    "t": [0.25, 0.25],    # Time to expiry (years)
-    "r": [0.05, 0.05],    # Risk-free rate
-    "sigma": [0.2, 0.2],  # Volatility
-    "flag": ["c", "p"]     # call/put
-})
+class Greeks(BaseModel):
+    """Greeks model with source tracking."""
+    delta: float
+    gamma: float
+    theta: float
+    vega: float
+    source: str  # "IB" or "calculated"
 
-# Calculate all Greeks in one call (vectorized = fast)
-greeks = vectorized_greeks(
-    df["S"].values,
-    df["K"].values,
-    df["t"].values,
-    df["r"].values,
-    df["sigma"].values,
-    df["flag"].values,
-    model="black_scholes_merton"
-)
+class GreeksProvider:
+    """Get Greeks from IB API with py_vollib fallback."""
 
-print(f"Delta: {greeks['delta']}")
-print(f"Gamma: {greeks['gamma']}")
-print(f"Theta: {greeks['theta']}")
-print(f"Vega: {greeks['vega']}")
+    def __init__(self, ib: IB):
+        self.ib = ib
+
+    async def get_greeks(self, contract) -> Greeks:
+        """Primary: IB API Greeks, Fallback: py_vollib calculation."""
+        ticker = self.ib.reqMktData(contract, "", False, False)
+
+        # Use IB Greeks if available (fast, accurate, matches IB's view)
+        if ticker.modelGreeks and ticker.modelGreeks.delta:
+            return Greeks(
+                delta=ticker.modelGreeks.delta,
+                gamma=ticker.modelGreeks.gamma,
+                theta=ticker.modelGreeks.theta,
+                vega=ticker.modelGreeks.vega,
+                source="IB"
+            )
+
+        # Fallback: Calculate with py_vollib (backtesting, illiquid options)
+        S = ticker.marketPrice() or 0
+        K = contract.strike
+        t = self._days_to_expiry(contract.lastTradeDateOrContractMonth) / 365.0
+        r = 0.05  # Configurable
+        sigma = ticker.impliedVolatility() or 0.2
+
+        greeks = vectorized_greeks(
+            S=[S], K=[K], t=[t], r=[r], sigma=[sigma],
+            flag=[contract.right.lower()],
+            model="black_scholes_merton"
+        )
+
+        return Greeks(
+            delta=float(greeks['delta'][0]),
+            gamma=float(greeks['gamma'][0]),
+            theta=float(greeks['theta'][0]),
+            vega=float(greeks['vega'][0]),
+            source="calculated"
+        )
+
+    def _days_to_expiry(self, expiry_str: str) -> int:
+        """Calculate days to expiry from IB format."""
+        from datetime import datetime
+        expiry = datetime.strptime(expiry_str, "%Y%m%d")
+        return (expiry - datetime.now()).days
 ```
+
+**Why hybrid approach?**
+- Real-time trading: Use IB Greeks (zero computation, matches IB's margin calculations)
+- Backtesting: Use py_vollib (no IB connection needed)
+- What-if scenarios: Use py_vollib (can test hypothetical positions)
+- Illiquid options: Use py_vollib fallback when IB doesn't provide Greeks
 </code_examples>
 
 <sota_updates>
@@ -742,10 +876,10 @@ Things that couldn't be fully resolved:
    - What's unclear: Whether to use single connection vs connection pool for different subsystems
    - Recommendation: Start with single connection, add pooling if contention arises
 
-3. **Greeks Calculation Frequency**
-   - What we know: py_vollib_vectorized is fast for batch calculations
-   - What's unclear: How often to recalculate (real-time vs on-demand vs scheduled)
-   - Recommendation: Calculate on state change + every 30 seconds baseline, adjust based on CPU
+3. **IB Greeks Availability**
+   - What we know: IB provides Greeks via `ticker.modelGreeks`, but may not be available for all options
+   - What's unclear: How often IB Greeks are missing for liquid options, fallback trigger conditions
+   - Recommendation: Log when fallback to py_vollib is used, monitor availability in production, adjust fallback strategy based on data
 </open_questions>
 
 <sources>
