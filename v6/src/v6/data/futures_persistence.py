@@ -14,7 +14,7 @@ Key patterns:
 
 import asyncio
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import List, Optional
 
@@ -194,33 +194,21 @@ class DeltaLakeFuturesWriter:
             keep='first'
         )
 
-        # Use anti-join for deduplication against existing data (simpler than MERGE)
+        # Simple approach: Read all existing data for these symbols and timestamps
         dt = self.table.get_table()
 
-        # Read existing data for these symbols
-        existing_symbols = df_deduped.select('symbol').to_series().to_list()
+        # Get existing (symbol, timestamp) pairs
         existing_df = dt.to_pandas()
-        existing_df = pl.from_pandas(existing_df).filter(
-            pl.col("symbol").is_in(existing_symbols)
-        )
-
-        # Anti-join to find new snapshots (dedup by symbol + timestamp)
         if len(existing_df) > 0:
-            # Join to find existing records
-            joined = df_deduped.join(
-                existing_df.select(['symbol', 'timestamp']),
+            existing_df = pl.from_pandas(existing_df).select(['symbol', 'timestamp'])
+
+            # Anti-join: find new snapshots that don't exist yet
+            # Join on symbol and timestamp to find exact matches
+            new_snapshots = df_deduped.join(
+                existing_df,
                 on=['symbol', 'timestamp'],
-                how='left'
+                how='anti'  # Anti-join: keep only non-matching rows
             )
-
-            # Filter: keep if no existing timestamp OR new timestamp is different
-            # (we want to keep all unique timestamps per symbol)
-            new_snapshots = joined.filter(
-                pl.col("timestamp_right").is_null()
-            )
-
-            # Drop the join column
-            new_snapshots = new_snapshots.drop('timestamp_right')
         else:
             new_snapshots = df_deduped
 
@@ -346,11 +334,23 @@ class FuturesDataReader:
         end = datetime.now()
         start = end - timedelta(days=days)
 
-        # Read data for both symbols
+        # Read data for both symbols (include timestamp for join)
         df1 = self.read_time_range(symbol1, start, end, [field])
         df2 = self.read_time_range(symbol2, start, end, [field])
 
-        # Merge on timestamp (inner join)
+        # Check we have data
+        if len(df1) < 2 or len(df2) < 2:
+            logger.warning(
+                f"Not enough data points for correlation between {symbol1} (n={len(df1)}) "
+                f"and {symbol2} (n={len(df2)})"
+            )
+            return 0.0
+
+        # Merge on timestamp (inner join) - ensure timestamp is in both
+        if "timestamp" not in df1.columns or "timestamp" not in df2.columns:
+            logger.error(f"Timestamp column missing from data")
+            return 0.0
+
         merged = df1.join(
             df2.select(["timestamp", field]),
             on="timestamp",
@@ -358,12 +358,25 @@ class FuturesDataReader:
         )
 
         if len(merged) < 2:
-            logger.warning(f"Not enough data points for correlation between {symbol1} and {symbol2}")
+            logger.warning(
+                f"Not enough overlapping data points for correlation between {symbol1} and {symbol2} "
+                f"(after join: n={len(merged)})"
+            )
             return 0.0
 
         # Calculate correlation using Polars
         field1 = field
         field2 = f"{field}_{symbol2}"
+
+        # Check for null values
+        if merged.select(pl.col(field1).null_count()).item() > 0 or \
+           merged.select(pl.col(field2).null_count()).item() > 0:
+            logger.warning(f"Null values found in correlation data, dropping nulls")
+            merged = merged.drop_nulls([field1, field2])
+
+        if len(merged) < 2:
+            logger.warning(f"Not enough valid data points after dropping nulls")
+            return 0.0
 
         corr = merged.select(
             pl.corr(pl.col(field1), pl.col(field2))
