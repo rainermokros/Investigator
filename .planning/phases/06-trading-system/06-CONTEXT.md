@@ -12,6 +12,8 @@ The decision engine picks one strategy per asset per day based on risk/reward ra
 
 Before execution, the system calls IB's whatIfOrder API to verify margin requirements and costs. Once executed, the strategy and its legs are saved to Delta Lake with a proper strategy-to-legs relationship, so the Risk Manager (which runs separately) can work at the strategy level, not individual leg level.
 
+**Critical**: Every step of this process must be logged to Delta Lake for post-mortem analysis. When you look back weeks later and ask "why did we make this trade?", the data should tell the complete story: market conditions, strategy selection rationale, strike selection details, whatIfOrder validation, execution results, and any errors or warnings.
+
 The system uses V4 strategies (Iron Condor, Call/Put Spreads) as a baseline but enhances them with delta-based selection instead of fixed widths.
 
 </vision>
@@ -71,12 +73,24 @@ All three components are equally essential — Phase 6 fails without any of them
 - Put Spread (bearish)
 - Enhanced with delta-based selection instead of fixed widths
 
+**Comprehensive Logging (Critical):**
+- ALL decision data must be saved to Delta Lake for post-mortem analysis
+- Log market conditions at decision time (regime, IV level, trend, prices)
+- Log strategy selection rationale (why this strategy was chosen, what was ranked #2, #3, etc.)
+- Log strike selection details (delta values considered, strikes selected, why)
+- Log whatIfOrder results (margin requirement, commission estimates, Greeks at entry)
+- Log execution results (order ID, fill prices, slippage, timing)
+- Log any errors or warnings during the process
+- Every entry should be traceable end-to-end for "why did we make this trade?" analysis
+
 </specifics>
 
 <notes>
 ## Additional Context
 
 The user emphasized that delta selection is central to this phase — not fixed dollar widths. This is a significant shift from V4's approach.
+
+**Comprehensive logging is non-negotiable**: Every decision point must be captured for post-mortem analysis. The user needs to be able to reconstruct weeks later why a specific trade was made, including all the data that went into the decision.
 
 The Risk Manager is a separate system already in production, so the data schema must be designed to integrate with it, not replace it.
 
