@@ -7,13 +7,13 @@
 <research_summary>
 ## Summary
 
-Researched the ecosystem for building an automated options trading system with Interactive Brokers, focusing on: (1) IB combo orders and bracket/OCAs for atomic multi-leg execution, (2) ib_async library patterns for order lifecycle management, (3) Delta Lake schema design for options strategies with comprehensive audit logging, and (4) delta-based strike selection algorithms.
+Researched the ecosystem for building an automated options trading system with Interactive Brokers, focusing on: (1) IB combo orders and bracket/OCAs for atomic multi-leg execution, (2) ib_async library patterns for order lifecycle management, (3) Delta Lake schema design for options strategies with comprehensive audit logging, (4) delta-based strike selection algorithms, and (5) data quality assessment for trading decisions.
 
-Key findings: IB supports native combo orders that execute atomically (all-or-nothing) when submitted as a single order with multiple legs. The ib_async library (successor to ib_insync) provides event-driven order management via callbacks. Delta Lake's Change Data Feed is ideal for audit trails — it automatically tracks row-level changes (inserts, updates, deletes) for compliance and post-mortem analysis. Delta-based strike selection is the industry standard — select strikes by target delta ranges (e.g., 16 Δ for short wings in iron condors) rather than fixed dollar widths.
+Key findings: IB supports native combo orders that execute atomically (all-or-nothing) when submitted as a single order with multiple legs. The ib_async library (successor to ib_insync) provides event-driven order management via callbacks. Delta Lake's Change Data Feed is ideal for audit trails — it automatically tracks row-level changes (inserts, updates, deletes) for compliance and post-mortem analysis. Delta-based strike selection is the industry standard — select strikes by target delta ranges (e.g., 16 Δ for short wings in iron condors) rather than fixed dollar widths. **Data quality validation is critical** — must assess Delta Lake data freshness, completeness, accuracy, and consistency before every trading decision to prevent losses from bad data.
 
-Critical insight: **Don't execute legs individually**. Multi-leg strategies MUST be placed as single combo orders to avoid partial fill risk. Use IB's whatIfOrder API before submission to validate margin and costs.
+Critical insights: **Don't execute legs individually**. Multi-leg strategies MUST be placed as single combo orders to avoid partial fill risk. Use IB's whatIfOrder API before submission to validate margin and costs. **Never trade without data quality checks** — stale/incomplete/inaccurate data causes financial losses.
 
-**Primary recommendation:** Use ib_async for order lifecycle management, IB combo orders for atomic execution, Delta Lake with CDF enabled for audit logging, and delta-based strike selection (not fixed widths) for all strategies.
+**Primary recommendation:** Use ib_async for order lifecycle management, IB combo orders for atomic execution, Delta Lake with CDF enabled for audit logging, delta-based strike selection (not fixed widths) for all strategies, and comprehensive data quality assessment (freshness < 60s, all fields present, values in valid ranges) before EVERY trade.
 </research_summary>
 
 <standard_stack>
@@ -71,6 +71,10 @@ v5/
 │   │   ├── executions_table.py        # Order executions and fills
 │   │   ├── decision_log_table.py      # Strategy selection rationale
 │   │   └── audit_log.py               # CDF-based change tracking
+│   ├── data_quality/
+│   │   ├── quality_assessor.py        # Data quality validation (CRITICAL)
+│   │   ├── freshness_checker.py       # Data staleness detection
+│   │   └── anomaly_detector.py        # Outlier/bad data detection
 │   └── selectors/
 │       ├── delta_strike_selector.py   # Delta-based strike selection algorithm
 │       ├── strategy_selector.py       # 6-condition matrix routing
@@ -331,10 +335,175 @@ def log_strategy_decision(decision_context: dict) -> None:
     df.write.format('delta').mode('append').save('/data/lake/trading/decisions')
 ```
 
+### Pattern 5: Data Quality Assessment (CRITICAL)
+**What:** Validate Delta Lake data quality before using it for strategy decisions
+**When to use:** EVERY time before strategy selection — non-negotiable requirement
+**Why:** Garbage in, garbage out — bad data leads to bad trades and financial losses
+**Example:**
+```python
+from pyspark.sql.functions import col, count, when, isnan, isnull
+from datetime import datetime, timedelta
+
+class DataQualityAssessor:
+    """
+    Validates Delta Lake data quality before strategy execution.
+
+    Checks:
+    1. Freshness - Is data current (within last X seconds)?
+    2. Completeness - Are all required fields present?
+    3. Accuracy - Are values within expected ranges?
+    4. Consistency - Do fields have logical relationships?
+    5. Uniqueness - No duplicate records for same timestamp/symbol
+    """
+
+    REQUIRED_FIELDS = [
+        'timestamp', 'symbol', 'strike', 'expiration',
+        'option_type', 'bid', 'ask', 'delta', 'gamma',
+        'theta', 'vega', 'iv', 'volume', 'open_interest'
+    ]
+
+    def assess_market_data_quality(self, spark, symbol: str) -> dict:
+        """
+        Run comprehensive data quality checks on market data.
+
+        Returns:
+            Dict with 'passed' (bool) and 'issues' (list of str)
+        """
+        issues = []
+
+        # Read latest market data from Delta Lake
+        df = spark.read.format('delta') \
+            .load('/data/lake/market_data/options') \
+            .filter(col('symbol') == symbol)
+
+        # Check 1: Freshness - Data must be recent
+        latest_timestamp = df.agg({'timestamp': 'max'}).collect()[0][0]
+        age_seconds = (datetime.now() - latest_timestamp).total_seconds()
+
+        if age_seconds > 60:  # Data older than 1 minute
+            issues.append(f"STALE: Data is {age_seconds:.0f}s old (max 60s)")
+
+        # Check 2: Completeness - Required fields present
+        for field in self.REQUIRED_FIELDS:
+            null_count = df.filter(col(field).isNull()).count()
+            if null_count > 0:
+                issues.append(f"MISSING: {null_count} records have NULL {field}")
+
+        # Check 3: Accuracy - Values in valid ranges
+        # Bid/ask should be positive
+        invalid_prices = df.filter((col('bid') <= 0) | (col('ask') <= 0)).count()
+        if invalid_prices > 0:
+            issues.append(f"INVALID: {invalid_prices} records have non-positive bid/ask")
+
+        # Ask should be >= bid
+        bad_ba_spread = df.filter(col('ask') < col('bid')).count()
+        if bad_ba_spread > 0:
+            issues.append(f"INCONSISTENT: {bad_ba_spread} records have ask < bid")
+
+        # Delta should be between -100 and +100
+        invalid_delta = df.filter((col('delta') < -100) | (col('delta') > 100)).count()
+        if invalid_delta > 0:
+            issues.append(f"INVALID: {invalid_delta} records have delta outside [-100, 100]")
+
+        # IV should be positive and reasonable (typically 0.05 to 5.0, i.e., 5% to 500%)
+        invalid_iv = df.filter((col('iv') <= 0) | (col('iv') > 5.0)).count()
+        if invalid_iv > 0:
+            issues.append(f"INVALID: {invalid_iv} records have IV outside (0, 5.0]")
+
+        # Check 4: Consistency - Call delta >= 0, Put delta <= 0
+        call_delta_negative = df.filter(
+            (col('option_type') == 'call') & (col('delta') < 0)
+        ).count()
+        if call_delta_negative > 0:
+            issues.append(f"INCONSISTENT: {call_delta_negative} calls have negative delta")
+
+        put_delta_positive = df.filter(
+            (col('option_type') == 'put') & (col('delta') > 0)
+        ).count()
+        if put_delta_positive > 0:
+            issues.append(f"INCONSISTENT: {put_delta_positive} puts have positive delta")
+
+        # Check 5: Uniqueness - No duplicate (symbol, strike, expiration, option_type, timestamp)
+        duplicates = df.groupBy('symbol', 'strike', 'expiration', 'option_type', 'timestamp') \
+            .agg(count('*').alias('cnt')) \
+            .filter(col('cnt') > 1) \
+            .count()
+
+        if duplicates > 0:
+            issues.append(f"DUPLICATES: {duplicates} duplicate records found")
+
+        # Check 6: Option Chain Coverage - All strikes present for target deltas
+        # For delta-based selection, we need OTM calls (delta 0-50) and OTM puts (delta -50 to 0)
+        otm_calls = df.filter(
+            (col('option_type') == 'call') &
+            (col('delta') >= 0) &
+            (col('delta') <= 50)
+        ).count()
+
+        otm_puts = df.filter(
+            (col('option_type') == 'put') &
+            (col('delta') >= -50) &
+            (col('delta') <= 0)
+        ).count()
+
+        if otm_calls < 5:
+            issues.append(f"INSUFFICIENT: Only {otm_calls} OTM calls (need >=5 for delta selection)")
+
+        if otm_puts < 5:
+            issues.append(f"INSUFFICIENT: Only {otm_puts} OTM puts (need >=5 for delta selection)")
+
+        # Check 7: Expiration coverage - Need near-term and medium-term options
+        expirations = df.select('expiration').distinct().count()
+        if expirations < 3:
+            issues.append(f"INSUFFICIENT: Only {expirations} expirations (need >=3)")
+
+        # Final assessment
+        passed = len(issues) == 0
+
+        return {
+            'passed': passed,
+            'issues': issues,
+            'timestamp': datetime.now().isoformat(),
+            'data_freshness_age_seconds': age_seconds,
+            'total_records': df.count()
+        }
+
+    def assert_data_quality(self, spark, symbol: str) -> None:
+        """
+        Assert data quality is acceptable. Raise exception if not.
+
+        Use this before strategy selection to prevent bad trades.
+        """
+        assessment = self.assess_market_data_quality(spark, symbol)
+
+        if not assessment['passed']:
+            error_msg = f"Data quality check FAILED for {symbol}:\n"
+            error_msg += "\n".join([f"  - {issue}" for issue in assessment['issues']])
+            raise DataQualityException(error_msg)
+
+        # If passed, log quality metrics
+        print(f"✓ Data quality PASSED for {symbol}")
+        print(f"  Freshness: {assessment['data_freshness_age_seconds']:.1f}s old")
+        print(f"  Records: {assessment['total_records']}")
+
+# Usage before strategy selection
+assessor = DataQualityAssessor()
+
+try:
+    assessor.assert_data_quality(spark, 'SPY')
+    # Data is good, proceed with strategy selection
+    strategy = select_strategy_by_matrix(regime, iv_regime)
+except DataQualityException as e:
+    print(f"BLOCKED: {str(e)}")
+    # Do NOT trade with bad data!
+    send_alert("Data quality check failed - trading halted")
+```
+
 ### Anti-Patterns to Avoid
 - **Executing legs individually**: Submit multi-leg strategies as single combo orders, not separate orders for each leg
 - **Fixed-width strikes**: Don't use "$5 wide spreads" — use delta-based selection
 - **Skipping whatIfOrder**: Always validate margin/costs before submission
+- **Skipping data quality checks**: ALWAYS validate Delta Lake data before strategy selection — trading on bad data causes losses
 - **Incomplete logging**: Don't log only execution results — log decision rationale too
 - **Leg-level queries**: Risk Manager works at strategy level — don't force it to aggregate legs
 - **Disregarding CDF**: Don't implement custom audit logging — use Delta Lake Change Data Feed
@@ -348,6 +517,7 @@ def log_strategy_decision(decision_context: dict) -> None:
 |---------|-------------|-------------|-----|
 | Order lifecycle management | Custom state tracking with loops/polling | ib_async callbacks (on_status_update, on_fill, on_cancel) | Event-driven is more reliable, IB handles edge cases |
 | Delta-based strike selection | Custom delta calculation with Black-Scholes | IB market data includes delta — use what's provided | IB's deltas account for dividends, early exercise, etc. |
+| Data quality validation | Manual spot checks before trading | Comprehensive automated quality assessor (freshness, completeness, accuracy) | Catches bad data before it causes losses, systematic checks |
 | Audit logging | Custom change tracking tables | Delta Lake Change Data Feed (CDF) | CDF automatically tracks all row-level changes, built-in |
 | Margin calculation | Custom margin formulas | IB whatIfOrder API | Only IB knows real-time margin requirements exactly |
 | Multi-leg atomic execution | Custom transaction logic with rollback | IB combo orders (BAG security type) | IB guarantees all-or-nothing fill, can't replicate |
@@ -355,7 +525,7 @@ def log_strategy_decision(decision_context: dict) -> None:
 | Order validation | Pre-trade risk checks built from scratch | whatIfOrder + account summary queries | IB validations consider regulations, margin rules, etc. |
 | Time-series partitioning | Manual date-based folder management | Delta Lake partitioning + Z-ordering | Optimized query performance, automatic file management |
 
-**Key insight:** IB's infrastructure is production-hardened. Custom implementations of order management, margin validation, or Greeks will miss edge cases (corporate actions, early assignment, margin rule changes). Use IB APIs whenever possible.
+**Key insight:** IB's infrastructure is production-hardened. Custom implementations of order management, margin validation, or Greeks will miss edge cases (corporate actions, early assignment, margin rule changes). Use IB APIs whenever possible. **Data quality is non-negotiable** — never trade without validating your data.
 </dont_hand_roll>
 
 <common_pitfalls>
@@ -408,6 +578,19 @@ def log_strategy_decision(decision_context: dict) -> None:
 **Why it happens:** Using fixed dollar widths instead of delta targets
 **How to avoid:** Target delta ranges (e.g., 16Δ short wings) regardless of width
 **Warning signs:** Strategy P&L varies significantly across different IV periods
+
+### Pitfall 9: Trading on Bad Data (CRITICAL)
+**What goes wrong:** Strategy executes based on stale/incomplete/inaccurate Delta Lake data → Financial losses
+**Why it happens:** Not validating data quality before strategy selection
+**How to avoid:** Run comprehensive data quality checks (freshness, completeness, accuracy, consistency) BEFORE every trade
+**Warning signs:** Negative P&L on trades that look perfect in hindsight, Greeks that don't match reality, slippage much worse than expected
+**Critical checks:**
+- **Freshness:** Data age < 60 seconds (or your latency requirement)
+- **Completeness:** All required fields present (bid, ask, delta, iv, etc.)
+- **Accuracy:** Values in valid ranges (bid/ask > 0, delta ∈ [-100, 100], iv > 0)
+- **Consistency:** Call delta ≥ 0, Put delta ≤ 0, ask ≥ bid
+- **Coverage:** Sufficient strikes for delta selection (≥5 OTM calls, ≥5 OTM puts)
+- **No duplicates:** Unique (symbol, strike, expiration, option_type, timestamp)
 </common_pitfalls>
 
 <code_examples>
