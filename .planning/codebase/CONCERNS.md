@@ -1,6 +1,6 @@
 # Codebase Concerns
 
-**Analysis Date:** 2026-01-19
+**Analysis Date:** 2026-01-29
 
 ## Tech Debt
 
@@ -247,6 +247,56 @@
 - Risk: Dashboard broken, monitoring unavailable
 - Priority: Low
 - Difficulty to test: Need Streamlit test setup
+
+## market_regime Concerns
+
+**Missing Test Coverage:**
+- What's not tested: Core modules have no tests (`contract_resolver.py`, `data_validator.py`, `exogenous.py`)
+- Risk: Data validation bugs, contract resolution failures
+- Priority: High
+- Difficulty to test: Need IBKR test data, historical Parquet files
+- Files: `market_regime/src/ingestion/contract_resolver.py`, `market_regime/src/ingestion/data_validator.py`
+
+**Large Files Need Refactoring:**
+- `market_regime/tests/test_normalization.py` (279 lines) - Extremely long test file
+- `market_regime/src/features/exogenous.py` (247 lines) - Getting long
+- `market_regime/src/ingestion/historical_fetcher.py` (223 lines) - Multiple responsibilities
+- Impact: Hard to understand, test, and maintain
+- Fix approach: Split into smaller, focused modules
+
+**Error Handling Gaps:**
+- `market_regime/src/ingestion/ib_connection.py` - Catches generic `Exception` (too broad)
+- `market_regime/src/features/feature_store.py` - No error handling for file I/O operations
+- Risk: Unclear error messages, silent failures
+- Fix approach: Add specific exception handling with context
+
+**Configuration Management:**
+- Hardcoded values: Default port 4002, timeout 15s in `ib_connection.py`
+- Missing: `.env.example` file for configuration template
+- Risk: Cannot configure without code changes
+- Fix approach: Externalize to environment variables or config file
+
+**Dependency Pinning:**
+- `market_regime/requirements.txt` uses `>=` version constraints (e.g., `ib_async>=1.0.0`)
+- Risk: Non-reproducible builds, potential breaking changes
+- Fix approach: Pin to exact versions (e.g., `ib_async==1.0.0`)
+
+**No ML Framework Yet:**
+- Current: References to XGBoost/Random Forest in planning but not implemented
+- Status: Phase 1 (data ingestion) complete, ML training pending
+- Risk: Unknown integration issues when ML framework added
+- Next steps: Phase 2-6 will implement classification models
+
+**Data Validation Issues:**
+- Current: `market_regime/data/validation_report.json` shows all symbols missing (0/4 valid)
+- Files: No Parquet files found in `data/raw/`
+- Risk: Cannot proceed to feature engineering or ML training without raw data
+- Fix approach: Run `scripts/backfill_historical_data.py` to collect data
+
+**Integration Uncertainty:**
+- Current: Designed for v6 integration but integration interface not defined
+- Risk: May not align with v6 needs when integration happens
+- Fix approach: Define clear integration API before implementing ML models
 
 ---
 

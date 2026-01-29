@@ -1,11 +1,12 @@
 # Technology Stack
 
-**Analysis Date:** 2026-01-19
+**Analysis Date:** 2026-01-29
 
 ## Languages
 
 **Primary:**
 - Python 3.9-3.11 - All application code (v4, v5, scripts)
+- Python 3.11-3.12 - market_regime specific (supports 3.11+)
 
 **Secondary:**
 - SQL - Database schema definitions
@@ -64,6 +65,8 @@
 - hdbscan - Clustering algorithms
 - pandas, numpy - Data manipulation
 - joblib - Model persistence
+- pyarrow - Parquet file format support (market_regime)
+- pytz - Timezone handling (market_regime)
 
 ## Configuration
 

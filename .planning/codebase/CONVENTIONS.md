@@ -1,6 +1,6 @@
 # Coding Conventions
 
-**Analysis Date:** 2026-01-19
+**Analysis Date:** 2026-01-29
 
 ## Naming Patterns
 
@@ -138,6 +138,41 @@ except ConnectionError as e:
 - `__init__.py` re-exports public API
 - Keep internal helpers private (don't export)
 - Avoid circular dependencies
+
+## market_regime Specific Conventions
+
+**File Organization:**
+- `market_regime/src/ingestion/` - Data collection from IBKR
+- `market_regime/src/features/` - Feature engineering modules
+- `market_regime/src/utils/` - Shared utilities
+- `market_regime/scripts/` - Operational scripts (entry points)
+- `market_regime/tests/` - Unit tests (minimal, uses basic Python testing)
+
+**Naming in market_regime:**
+- Classes: PascalCase (`IBConnection`, `PacingCompliance`, `DataValidator`)
+- Functions: snake_case (`compute_returns`, `normalize_features`, `get_contract`)
+- Files: snake_case (`historical_fetcher.py`, `rolling_stats.py`)
+- Constants: UPPER_CASE (used sparingly)
+
+**Code Style in market_regime:**
+- 4-space indentation
+- Double quotes for strings
+- Type hints consistently used throughout
+- Google-style docstrings with Args, Returns, Raises, Examples
+- No formal linting/formatting tools configured (no ruff, black, isort)
+
+**Testing in market_regime:**
+- Basic Python testing (no pytest configuration)
+- Test files: `test_*.py` pattern
+- Manual verification with print statements
+- Real data integration tests (uses actual Parquet files)
+- Limited test coverage (4 test files for entire module)
+
+**Integration Patterns:**
+- market_regime is self-contained with minimal v4/v5 dependencies
+- Uses ib_async directly (not through v4/execution layer)
+- File-based storage (Parquet) instead of database
+- Designed for integration with v6 decision modules
 
 ---
 

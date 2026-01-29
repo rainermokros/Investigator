@@ -1,6 +1,6 @@
 # Architecture
 
-**Analysis Date:** 2026-01-19
+**Analysis Date:** 2026-01-29
 
 ## Pattern Overview
 
@@ -57,6 +57,14 @@
 - Location: `v4/utils/*.py`
 - Depends on: Python standard library, external packages
 - Used by: All layers
+
+**Market Regime Layer (market_regime/):**
+- Purpose: 6-class market regime classification for v6 strategies
+- Contains: Data ingestion, feature engineering, normalization, regime prediction
+- Location: `market_regime/src/`
+- Depends on: IBKR (ib_async), pandas, numpy, pyarrow
+- Used by: v6 strategies for regime-aware positioning
+- Status: Greenfield project - data pipeline implemented, ML training pending
 
 ## Data Flow
 

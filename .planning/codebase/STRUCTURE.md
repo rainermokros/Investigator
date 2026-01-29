@@ -1,6 +1,6 @@
 # Codebase Structure
 
-**Analysis Date:** 2026-01-19
+**Analysis Date:** 2026-01-29
 
 ## Directory Layout
 
@@ -34,6 +34,19 @@ bot/
 │   ├── strategies/        # Strategy building (copied from v4)
 │   ├── tests/             # Tests
 │   └── utils/             # Utilities
+├── market_regime/         # 6-class market regime classification (greenfield)
+│   ├── .planning/         # Project planning and phase documentation
+│   ├── data/              # Data storage (raw, features, metadata)
+│   │   ├── raw/           # Historical daily bars (Parquet)
+│   │   └── features/      # Feature matrices with versions
+│   ├── scripts/           # Operational scripts (backfill, compute, validate)
+│   ├── src/               # Source code
+│   │   ├── config/        # Configuration management
+│   │   ├── features/      # Feature engineering (rolling, normalization, exogenous)
+│   │   ├── ingestion/     # IBKR data collection (connection, fetcher, validator)
+│   │   └── utils/         # Pandas helpers and validation utilities
+│   ├── tests/             # Unit tests
+│   └── requirements.txt   # Python dependencies
 ├── .planning/             # Project planning and docs
 ├── [80+ root scripts]     # Legacy scripts (chaotic)
 └── [config files]        # Various configs
@@ -75,6 +88,14 @@ bot/
 - Contains: 50+ scripts for various tasks
 - Key files: `daily_rule_based_entry.py`, `fetch_daily_option_snapshots.py`, `V4_PIPELINE_MASTER.py`
 - Organization: Flat structure with descriptive names
+
+**market_regime/** - Market Regime Classification System
+- Purpose: 6-class market regime prediction for v6 strategies
+- Contains: Data ingestion, feature engineering, ML training pipeline
+- Key files: `src/ingestion/ib_connection.py`, `src/features/rolling_stats.py`, `scripts/compute_features.py`
+- Status: Greenfield project (Phase 1: IBKR ingestion complete, Phase 2-6: pending)
+- Integration: Will provide regime signals to v6 trading strategies
+- Architecture: Layered design with clear separation (ingestion → features → storage)
 
 ## Key File Locations
 

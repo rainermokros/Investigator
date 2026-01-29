@@ -1,6 +1,6 @@
 # External Integrations
 
-**Analysis Date:** 2026-01-19
+**Analysis Date:** 2026-01-29
 
 ## APIs & External Services
 
@@ -20,6 +20,15 @@
 
 **External APIs:**
 - None detected - No other external API integrations
+
+**market_regime Data Collection:**
+- Interactive Brokers - Historical daily bars for SPY, QQQ, IWM, VIX, GLD
+  - SDK/Client: ib_async >= 1.0.0 (same as v4/v5)
+  - Connection: `market_regime/src/ingestion/ib_connection.py` with exponential backoff retry
+  - Features: Pacing compliance for IBKR rate limits (60 requests/10min, 15s identical request rule)
+  - Data types: STK (SPY, QQQ, IWM, GLD), IND (VIX)
+  - Storage: Parquet files in `market_regime/data/raw/`
+  - No other external data sources (yfinance not used in market_regime)
 
 ## Data Storage
 

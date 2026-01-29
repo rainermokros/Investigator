@@ -1,6 +1,6 @@
 # Testing Patterns
 
-**Analysis Date:** 2026-01-19
+**Analysis Date:** 2026-01-29
 
 ## Test Framework
 
@@ -190,6 +190,50 @@ def test_raises_error():
 def test_strategy_routing(probability, expected_zone):
     assert route(probability) == expected_zone
 ```
+
+## market_regime Testing
+
+**Test Framework:**
+- Basic Python testing (no pytest configuration in market_regime/)
+- Test files: `test_*.py` pattern (e.g., `test_normalization.py`)
+- Manual execution: `python market_regime/test_file.py`
+- No test runners or coverage tools configured
+
+**Test Organization:**
+- Location: `market_regime/tests/` (minimal - only 4 test files)
+- Structure: Co-located test files alongside source
+- Integration tests: Standalone scripts in `market_regime/` root (e.g., `test_connection.py`)
+
+**Test Patterns in market_regime:**
+```python
+def test_compute_normalization_params_structure():
+    """Test that compute_normalization_params returns correct dict structure."""
+    # Create test data
+    df = create_test_data()
+
+    # Call function
+    result = compute_normalization_params(df, windows=[5, 20, 60])
+
+    # Assert structure
+    assert isinstance(result, dict)
+    assert 'SPY' in result
+    print("✓ compute_normalization_params returns correct structure")
+```
+
+**Coverage in market_regime:**
+- No coverage tracking tools (pytest-cov not configured)
+- Limited test coverage:
+  - `tests/test_normalization.py` - Comprehensive feature normalization tests
+  - `test_connection.py` - IBKR connection validation
+  - `test_historical_fetcher.py` - Data fetching tests
+  - Missing tests for: `contract_resolver.py`, `data_validator.py`, `exogenous.py`
+
+**Key Differences from v4/v5:**
+- No pytest framework (uses basic Python assert)
+- Manual verification (print statements instead of test runners)
+- Real data integration (uses actual Parquet files vs mocks)
+- Less structured (no fixtures, no test classes)
+- Focuses on data validation rather than unit testing
 
 ---
 
