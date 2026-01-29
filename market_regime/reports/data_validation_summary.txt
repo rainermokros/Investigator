@@ -1,0 +1,55 @@
+============================================================
+Market Regime Data Validation Summary
+============================================================
+
+Generated: 2026-01-29 16:14:55
+
+Symbols Processed: SPY, QQQ, IWM
+Total Rows: 7,545
+Features: 41
+
+Regime Distribution:
+  - Bullish: 4,404 (58.4%)
+  - Bearish: 1,994 (26.4%)
+  - Neutral: 1,147 (15.2%)
+
+Date Range: 2016-02-01 to 2026-01-28
+Missing Values: 0 (regime_class)
+Data Quality: EXCELLENT
+
+============================================================
+Symbol Details
+============================================================
+
+SPY:
+  Rows: 2,515
+  Columns: 52
+  Features: 41
+  Missing values (regime_class): 0
+  Date range: 2016-02-01 to 2026-01-28
+  Regime distribution:
+    - bearish: 604 (24.0%)
+    - neutral: 343 (13.6%)
+    - bullish: 1568 (62.3%)
+
+QQQ:
+  Rows: 2,515
+  Columns: 52
+  Features: 41
+  Missing values (regime_class): 0
+  Date range: 2016-02-01 to 2026-01-28
+  Regime distribution:
+    - neutral: 382 (15.2%)
+    - bearish: 598 (23.8%)
+    - bullish: 1535 (61.0%)
+
+IWM:
+  Rows: 2,515
+  Columns: 52
+  Features: 41
+  Missing values (regime_class): 0
+  Date range: 2016-02-01 to 2026-01-28
+  Regime distribution:
+    - bearish: 792 (31.5%)
+    - bullish: 1301 (51.7%)
+    - neutral: 422 (16.8%)
