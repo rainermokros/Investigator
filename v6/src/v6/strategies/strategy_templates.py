@@ -561,3 +561,487 @@ class IronCondorTemplate(StrategyTemplate):
     def get_strategy_type(self) -> StrategyType:
         """Get strategy type enum."""
         return StrategyType.IRON_CONDOR
+
+
+class CallSpreadTemplate(StrategyTemplate):
+    """
+    Call spread (vertical spread) strategy template.
+
+    Generates a 2-leg call spread with bullish or bearish direction.
+    Limited risk, limited reward vertical spread strategy.
+
+    Bullish call spread (debit spread):
+        - Buy lower strike call
+        - Sell higher strike call
+        - Profits from upward move
+
+    Bearish call spread (credit spread):
+        - Sell lower strike call
+        - Buy higher strike call
+        - Profits from downward or sideways move
+    """
+
+    def generate_legs(
+        self,
+        symbol: str,
+        direction: str,
+        params: Dict[str, Any]
+    ) -> List[LegSpec]:
+        """
+        Generate call spread legs.
+
+        Args:
+            symbol: Underlying symbol
+            direction: 'bullish' (debit) or 'bearish' (credit)
+            params: {
+                'short_call_strike': float,
+                'long_call_strike': float,
+                'expiry': date,
+                'quantity': int,
+                'min_spread': float (optional, default 5)
+            }
+
+        Returns:
+            List of 2 LegSpec objects
+
+        Raises:
+            ValueError: If parameters invalid or strikes wrong
+        """
+        # Extract parameters
+        short_call_strike = params['short_call_strike']
+        long_call_strike = params['long_call_strike']
+        expiry = params['expiry']
+        quantity = params['quantity']
+        min_spread = params.get('min_spread', 5.0)
+
+        # Validate strikes
+        if short_call_strike >= long_call_strike:
+            raise ValueError(
+                f"short_call_strike ({short_call_strike}) must be < "
+                f"long_call_strike ({long_call_strike})"
+            )
+
+        # Validate spread width
+        spread_width = long_call_strike - short_call_strike
+        if spread_width < min_spread:
+            raise ValueError(
+                f"Spread width {spread_width} < min_spread {min_spread}"
+            )
+
+        # Generate legs based on direction
+        if direction == 'bullish':
+            # Debit spread: buy lower, sell higher
+            legs = [
+                LegSpec(
+                    right=OptionRight.CALL,
+                    strike=short_call_strike,
+                    quantity=quantity,
+                    action=LegAction.BUY,  # Long lower strike
+                    expiration=expiry,
+                    price=0.0
+                ),
+                LegSpec(
+                    right=OptionRight.CALL,
+                    strike=long_call_strike,
+                    quantity=quantity,
+                    action=LegAction.SELL,  # Short higher strike
+                    expiration=expiry,
+                    price=0.0
+                ),
+            ]
+        elif direction == 'bearish':
+            # Credit spread: sell lower, buy higher
+            legs = [
+                LegSpec(
+                    right=OptionRight.CALL,
+                    strike=short_call_strike,
+                    quantity=quantity,
+                    action=LegAction.SELL,  # Short lower strike
+                    expiration=expiry,
+                    price=0.0
+                ),
+                LegSpec(
+                    right=OptionRight.CALL,
+                    strike=long_call_strike,
+                    quantity=quantity,
+                    action=LegAction.BUY,  # Long higher strike
+                    expiration=expiry,
+                    price=0.0
+                ),
+            ]
+        else:
+            raise ValueError(f"Invalid direction: {direction}. Use 'bullish' or 'bearish'")
+
+        logger.info(
+            f"Generated {direction} call spread: {symbol} "
+            f"{'B' if direction == 'bullish' else 'S'}C{short_call_strike}/"
+            f"{'S' if direction == 'bullish' else 'B'}C{long_call_strike}"
+        )
+
+        return legs
+
+    def calculate_greeks(self, legs: List[LegSpec]) -> Greeks:
+        """
+        Calculate aggregate greeks for call spread.
+
+        Bullish (debit): Positive delta, negative theta, negative vega
+        Bearish (credit): Negative delta, positive theta, positive vega
+
+        Args:
+            legs: List of 2 LegSpec objects
+
+        Returns:
+            Greeks object with aggregate values
+        """
+        # Determine direction from legs
+        long_leg = next((leg for leg in legs if leg.action == LegAction.BUY), None)
+        short_leg = next((leg for leg in legs if leg.action == LegAction.SELL), None)
+
+        # Check if bullish (buy lower strike)
+        if long_leg and short_leg and long_leg.strike < short_leg.strike:
+            # Bullish: positive delta
+            return Greeks(
+                delta=0.30,   # Positive delta
+                gamma=0.05,   # Low gamma
+                theta=-0.10,  # Negative theta (time decay works against)
+                vega=-0.15    # Negative vega
+            )
+        else:
+            # Bearish: negative delta
+            return Greeks(
+                delta=-0.30,   # Negative delta
+                gamma=-0.05,   # Low gamma
+                theta=0.10,    # Positive theta (time decay works in favor)
+                vega=0.15      # Positive vega
+            )
+
+    def validate_params(self, params: Dict[str, Any]) -> bool:
+        """
+        Validate call spread parameters.
+
+        Args:
+            params: Strategy parameters
+
+        Returns:
+            True if valid
+
+        Raises:
+            ValueError: If parameters invalid
+        """
+        required = ['short_call_strike', 'long_call_strike', 'expiry', 'quantity']
+
+        for key in required:
+            if key not in params:
+                raise ValueError(f"Missing required parameter: {key}")
+
+        # Validate strikes
+        if params['short_call_strike'] <= 0:
+            raise ValueError("short_call_strike must be positive")
+
+        if params['long_call_strike'] <= 0:
+            raise ValueError("long_call_strike must be positive")
+
+        # Validate quantity
+        if params['quantity'] <= 0:
+            raise ValueError("quantity must be positive")
+
+        # Validate expiry
+        if params['expiry'] <= date.today():
+            raise ValueError("expiry must be in future")
+
+        # Validate min_spread if provided
+        if 'min_spread' in params and params['min_spread'] <= 0:
+            raise ValueError("min_spread must be positive")
+
+        return True
+
+    def get_default_params(self) -> Dict[str, Any]:
+        """
+        Get default parameters for call spread.
+
+        Returns:
+            Dict of default parameters
+        """
+        return {
+            'spread_width': 5.0,      # Distance between strikes
+            'DTE': 35,                # Days to expiration
+            'delta_target': 0.30,     # Target delta for long leg
+            'min_spread': 5.0,        # Minimum spread width
+            'quantity': 1
+        }
+
+    def estimate_risk_reward(self, params: Dict[str, Any]) -> tuple[float, float]:
+        """
+        Estimate max profit and max loss for call spread.
+
+        Args:
+            params: Strategy parameters (should include 'net_premium' and 'direction')
+
+        Returns:
+            Tuple of (max_profit, max_loss)
+
+        Note:
+            Bullish (debit): Max profit = spread - debit paid, Max loss = debit paid
+            Bearish (credit): Max profit = credit received, Max loss = spread - credit
+        """
+        net_premium = params.get('net_premium', 0.0)
+        spread_width = params.get('spread_width', 5.0)
+        quantity = params.get('quantity', 1)
+        direction = params.get('direction', 'bullish')
+
+        if direction == 'bullish':
+            # Debit spread: paid premium
+            max_loss = abs(net_premium) * quantity * 100
+            max_profit = (spread_width - abs(net_premium)) * quantity * 100
+        else:
+            # Credit spread: received premium
+            max_profit = abs(net_premium) * quantity * 100
+            max_loss = (spread_width - abs(net_premium)) * quantity * 100
+
+        return (max_profit, max_loss)
+
+    def get_strategy_type(self) -> StrategyType:
+        """Get strategy type enum."""
+        return StrategyType.VERTICAL_SPREAD
+
+
+class PutSpreadTemplate(StrategyTemplate):
+    """
+    Put spread (vertical spread) strategy template.
+
+    Generates a 2-leg put spread with bullish or bearish direction.
+    Limited risk, limited reward vertical spread strategy.
+
+    Bullish put spread (credit spread):
+        - Sell higher strike put
+        - Buy lower strike put
+        - Profits from upward or sideways move
+
+    Bearish put spread (debit spread):
+        - Buy higher strike put
+        - Sell lower strike put
+        - Profits from downward move
+    """
+
+    def generate_legs(
+        self,
+        symbol: str,
+        direction: str,
+        params: Dict[str, Any]
+    ) -> List[LegSpec]:
+        """
+        Generate put spread legs.
+
+        Args:
+            symbol: Underlying symbol
+            direction: 'bullish' (credit) or 'bearish' (debit)
+            params: {
+                'short_put_strike': float,
+                'long_put_strike': float,
+                'expiry': date,
+                'quantity': int,
+                'min_spread': float (optional, default 5)
+            }
+
+        Returns:
+            List of 2 LegSpec objects
+
+        Raises:
+            ValueError: If parameters invalid or strikes wrong
+        """
+        # Extract parameters
+        short_put_strike = params['short_put_strike']
+        long_put_strike = params['long_put_strike']
+        expiry = params['expiry']
+        quantity = params['quantity']
+        min_spread = params.get('min_spread', 5.0)
+
+        # Validate strikes
+        if short_put_strike <= long_put_strike:
+            raise ValueError(
+                f"short_put_strike ({short_put_strike}) must be > "
+                f"long_put_strike ({long_put_strike})"
+            )
+
+        # Validate spread width
+        spread_width = short_put_strike - long_put_strike
+        if spread_width < min_spread:
+            raise ValueError(
+                f"Spread width {spread_width} < min_spread {min_spread}"
+            )
+
+        # Generate legs based on direction
+        if direction == 'bullish':
+            # Credit spread: sell higher, buy lower
+            legs = [
+                LegSpec(
+                    right=OptionRight.PUT,
+                    strike=short_put_strike,
+                    quantity=quantity,
+                    action=LegAction.SELL,  # Short higher strike
+                    expiration=expiry,
+                    price=0.0
+                ),
+                LegSpec(
+                    right=OptionRight.PUT,
+                    strike=long_put_strike,
+                    quantity=quantity,
+                    action=LegAction.BUY,  # Long lower strike
+                    expiration=expiry,
+                    price=0.0
+                ),
+            ]
+        elif direction == 'bearish':
+            # Debit spread: buy higher, sell lower
+            legs = [
+                LegSpec(
+                    right=OptionRight.PUT,
+                    strike=short_put_strike,
+                    quantity=quantity,
+                    action=LegAction.BUY,  # Long higher strike
+                    expiration=expiry,
+                    price=0.0
+                ),
+                LegSpec(
+                    right=OptionRight.PUT,
+                    strike=long_put_strike,
+                    quantity=quantity,
+                    action=LegAction.SELL,  # Short lower strike
+                    expiration=expiry,
+                    price=0.0
+                ),
+            ]
+        else:
+            raise ValueError(f"Invalid direction: {direction}. Use 'bullish' or 'bearish'")
+
+        logger.info(
+            f"Generated {direction} put spread: {symbol} "
+            f"{'S' if direction == 'bullish' else 'B'}P{short_put_strike}/"
+            f"{'B' if direction == 'bullish' else 'S'}P{long_put_strike}"
+        )
+
+        return legs
+
+    def calculate_greeks(self, legs: List[LegSpec]) -> Greeks:
+        """
+        Calculate aggregate greeks for put spread.
+
+        Bullish (credit): Negative delta, positive theta, negative vega
+        Bearish (debit): Negative delta, negative theta, positive vega
+
+        Args:
+            legs: List of 2 LegSpec objects
+
+        Returns:
+            Greeks object with aggregate values
+        """
+        # Determine direction from legs
+        long_leg = next((leg for leg in legs if leg.action == LegAction.BUY), None)
+        short_leg = next((leg for leg in legs if leg.action == LegAction.SELL), None)
+
+        # Check if bullish (sell higher strike)
+        if short_leg and long_leg and short_leg.strike > long_leg.strike:
+            # Bullish: negative delta
+            return Greeks(
+                delta=-0.25,   # Negative delta
+                gamma=-0.05,   # Low gamma
+                theta=0.10,    # Positive theta (time decay works in favor)
+                vega=-0.15     # Negative vega
+            )
+        else:
+            # Bearish: negative delta (larger magnitude)
+            return Greeks(
+                delta=-0.40,   # More negative delta
+                gamma=0.05,    # Low gamma
+                theta=-0.10,   # Negative theta (time decay works against)
+                vega=0.15      # Positive vega
+            )
+
+    def validate_params(self, params: Dict[str, Any]) -> bool:
+        """
+        Validate put spread parameters.
+
+        Args:
+            params: Strategy parameters
+
+        Returns:
+            True if valid
+
+        Raises:
+            ValueError: If parameters invalid
+        """
+        required = ['short_put_strike', 'long_put_strike', 'expiry', 'quantity']
+
+        for key in required:
+            if key not in params:
+                raise ValueError(f"Missing required parameter: {key}")
+
+        # Validate strikes
+        if params['short_put_strike'] <= 0:
+            raise ValueError("short_put_strike must be positive")
+
+        if params['long_put_strike'] <= 0:
+            raise ValueError("long_put_strike must be positive")
+
+        # Validate quantity
+        if params['quantity'] <= 0:
+            raise ValueError("quantity must be positive")
+
+        # Validate expiry
+        if params['expiry'] <= date.today():
+            raise ValueError("expiry must be in future")
+
+        # Validate min_spread if provided
+        if 'min_spread' in params and params['min_spread'] <= 0:
+            raise ValueError("min_spread must be positive")
+
+        return True
+
+    def get_default_params(self) -> Dict[str, Any]:
+        """
+        Get default parameters for put spread.
+
+        Returns:
+            Dict of default parameters
+        """
+        return {
+            'spread_width': 5.0,      # Distance between strikes
+            'DTE': 35,                # Days to expiration
+            'delta_target': 0.25,     # Target delta for short leg
+            'min_spread': 5.0,        # Minimum spread width
+            'quantity': 1
+        }
+
+    def estimate_risk_reward(self, params: Dict[str, Any]) -> tuple[float, float]:
+        """
+        Estimate max profit and max loss for put spread.
+
+        Args:
+            params: Strategy parameters (should include 'net_premium' and 'direction')
+
+        Returns:
+            Tuple of (max_profit, max_loss)
+
+        Note:
+            Bullish (credit): Max profit = credit received, Max loss = spread - credit
+            Bearish (debit): Max profit = spread - debit paid, Max loss = debit paid
+        """
+        net_premium = params.get('net_premium', 0.0)
+        spread_width = params.get('spread_width', 5.0)
+        quantity = params.get('quantity', 1)
+        direction = params.get('direction', 'bullish')
+
+        if direction == 'bullish':
+            # Credit spread: received premium
+            max_profit = abs(net_premium) * quantity * 100
+            max_loss = (spread_width - abs(net_premium)) * quantity * 100
+        else:
+            # Debit spread: paid premium
+            max_loss = abs(net_premium) * quantity * 100
+            max_profit = (spread_width - abs(net_premium)) * quantity * 100
+
+        return (max_profit, max_loss)
+
+    def get_strategy_type(self) -> StrategyType:
+        """Get strategy type enum."""
+        return StrategyType.VERTICAL_SPREAD
