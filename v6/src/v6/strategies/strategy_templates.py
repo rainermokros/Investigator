@@ -320,3 +320,244 @@ def register_template(name: str, template_class: Type[StrategyTemplate]) -> None
         template_class: StrategyTemplate subclass
     """
     _registry.register_template(name, template_class)
+
+
+class IronCondorTemplate(StrategyTemplate):
+    """
+    Iron Condor strategy template.
+
+    Generates a 4-leg iron condor: long put, short put, short call, long call.
+    Collects premium, profits from range-bound underlying, limited risk.
+
+    Structure:
+        - Long put (lower wing): protection
+        - Short put (body): income
+        - Short call (body): income
+        - Long call (upper wing): protection
+    """
+
+    def generate_legs(
+        self,
+        symbol: str,
+        direction: str,
+        params: Dict[str, Any]
+    ) -> List[LegSpec]:
+        """
+        Generate iron condor legs.
+
+        Args:
+            symbol: Underlying symbol
+            direction: Trade direction (should be 'neutral' for IC)
+            params: {
+                'short_put_strike': float,
+                'short_call_strike': float,
+                'long_put_strike': float,
+                'long_call_strike': float,
+                'expiry': date,
+                'quantity': int,
+                'min_wing_width': float (optional, default 5)
+            }
+
+        Returns:
+            List of 4 LegSpec objects
+
+        Raises:
+            ValueError: If parameters invalid or strike relationships wrong
+        """
+        # Extract parameters
+        short_put_strike = params['short_put_strike']
+        short_call_strike = params['short_call_strike']
+        long_put_strike = params['long_put_strike']
+        long_call_strike = params['long_call_strike']
+        expiry = params['expiry']
+        quantity = params['quantity']
+        min_wing_width = params.get('min_wing_width', 5.0)
+
+        # Validate strike relationships: long_put < short_put < short_call < long_call
+        if not (long_put_strike < short_put_strike < short_call_strike < long_call_strike):
+            raise ValueError(
+                f"Invalid strike relationships for iron condor: "
+                f"long_put ({long_put_strike}) < short_put ({short_put_strike}) < "
+                f"short_call ({short_call_strike}) < long_call ({long_call_strike})"
+            )
+
+        # Validate wing widths
+        put_wing_width = short_put_strike - long_put_strike
+        call_wing_width = long_call_strike - short_call_strike
+
+        if put_wing_width < min_wing_width:
+            raise ValueError(
+                f"Put wing width {put_wing_width} < min_wing_width {min_wing_width}"
+            )
+
+        if call_wing_width < min_wing_width:
+            raise ValueError(
+                f"Call wing width {call_wing_width} < min_wing_width {min_wing_width}"
+            )
+
+        # Generate legs
+        legs = [
+            # Long put (lower wing) - BUY
+            LegSpec(
+                right=OptionRight.PUT,
+                strike=long_put_strike,
+                quantity=quantity,
+                action=LegAction.BUY,
+                expiration=expiry,
+                price=0.0  # Will be filled by market data
+            ),
+            # Short put (body) - SELL
+            LegSpec(
+                right=OptionRight.PUT,
+                strike=short_put_strike,
+                quantity=quantity,
+                action=LegAction.SELL,
+                expiration=expiry,
+                price=0.0
+            ),
+            # Short call (body) - SELL
+            LegSpec(
+                right=OptionRight.CALL,
+                strike=short_call_strike,
+                quantity=quantity,
+                action=LegAction.SELL,
+                expiration=expiry,
+                price=0.0
+            ),
+            # Long call (upper wing) - BUY
+            LegSpec(
+                right=OptionRight.CALL,
+                strike=long_call_strike,
+                quantity=quantity,
+                action=LegAction.BUY,
+                expiration=expiry,
+                price=0.0
+            ),
+        ]
+
+        logger.info(
+            f"Generated iron condor legs: {symbol} "
+            f"LP{long_put_strike}/SP{short_put_strike}/ "
+            f"SC{short_call_strike}/LC{long_call_strike}"
+        )
+
+        return legs
+
+    def calculate_greeks(self, legs: List[LegSpec]) -> Greeks:
+        """
+        Calculate aggregate greeks for iron condor.
+
+        Iron condor should have:
+        - Delta near 0 (balanced)
+        - Gamma near 0 (balanced)
+        - Theta positive (time decay works in favor)
+        - Vega near 0 (balanced volatility exposure)
+
+        Args:
+            legs: List of 4 LegSpec objects
+
+        Returns:
+            Greeks object with aggregate values
+        """
+        # For now, return placeholder greeks
+        # In production, would calculate from market data
+        return Greeks(
+            delta=0.0,   # Balanced
+            gamma=0.0,   # Low gamma
+            theta=0.5,   # Positive theta (time decay)
+            vega=0.0     # Balanced vega
+        )
+
+    def validate_params(self, params: Dict[str, Any]) -> bool:
+        """
+        Validate iron condor parameters.
+
+        Args:
+            params: Strategy parameters
+
+        Returns:
+            True if valid
+
+        Raises:
+            ValueError: If parameters invalid
+        """
+        required = [
+            'short_put_strike', 'short_call_strike',
+            'long_put_strike', 'long_call_strike',
+            'expiry', 'quantity'
+        ]
+
+        # Check all required params present
+        for key in required:
+            if key not in params:
+                raise ValueError(f"Missing required parameter: {key}")
+
+        # Validate strikes are positive
+        for key in ['short_put_strike', 'short_call_strike', 'long_put_strike', 'long_call_strike']:
+            if params[key] <= 0:
+                raise ValueError(f"{key} must be positive, got {params[key]}")
+
+        # Validate quantity
+        if params['quantity'] <= 0:
+            raise ValueError(f"quantity must be positive, got {params['quantity']}")
+
+        # Validate expiry is in future
+        if params['expiry'] <= date.today():
+            raise ValueError(f"expiry must be in future, got {params['expiry']}")
+
+        # Validate min_wing_width if provided
+        if 'min_wing_width' in params:
+            if params['min_wing_width'] <= 0:
+                raise ValueError(f"min_wing_width must be positive, got {params['min_wing_width']}")
+
+        return True
+
+    def get_default_params(self) -> Dict[str, Any]:
+        """
+        Get default parameters for iron condor.
+
+        Returns:
+            Dict of default parameters
+        """
+        return {
+            'wing_width': 10.0,          # Distance between short and long strikes
+            'DTE': 35,                   # Days to expiration (30-45 day range)
+            'delta_target': 0.20,        # Target delta for short strikes
+            'min_wing_width': 5.0,       # Minimum wing width
+            'quantity': 1
+        }
+
+    def estimate_risk_reward(self, params: Dict[str, Any]) -> tuple[float, float]:
+        """
+        Estimate max profit and max loss for iron condor.
+
+        Args:
+            params: Strategy parameters (should include 'net_premium')
+
+        Returns:
+            Tuple of (max_profit, max_loss)
+
+        Note:
+            Max profit: net premium collected
+            Max loss: (wing_width - net_premium) * quantity * 100
+        """
+        # Net premium collected (positive = credit)
+        net_premium = params.get('net_premium', 0.0)
+
+        # Wing width (assume symmetric)
+        wing_width = params.get('wing_width', 10.0)
+
+        # Quantity
+        quantity = params.get('quantity', 1)
+
+        # Max profit: premium collected
+        max_profit = abs(net_premium) * quantity * 100
+
+        # Max loss: (wing_width - premium) * quantity * 100
+        max_loss = (wing_width - abs(net_premium)) * quantity * 100
+
+        return (max_profit, max_loss)
+
+    def get_strategy_type(self) -> StrategyType:
+        """Get strategy type enum."""
+        return StrategyType.IRON_CONDOR
