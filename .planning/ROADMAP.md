@@ -39,18 +39,40 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 ## Current Work
 
-No active phases. Ready to plan next milestone.
+### Phase 9: Trading System Infrastructure Enhancements
+
+**Goal**: Add comprehensive data tables, strategy templates, advanced order types, and performance tracking
+**Depends on**: Phase 8 (Futures Data Collection)
+**Plans**: 0 plans (to be planned)
+
+**Enhancements:**
+
+- [ ] a) Add market_regimes table for regime state
+- [ ] b) Add performance_metrics table
+- [ ] c) Add signals table for pre-entry signals
+- [ ] d) Implement upsert operations
+- [ ] e) Implement strategy templates library
+- [ ] f) Add strategy performance tracking
+- [ ] g) Add regime-aware strategy selection
+- [ ] h) Implement OCA (One-Cancels-All) orders
+- [ ] i) Add bracket orders (max SL 2 x net premium)
+- [ ] j) Real unrealized P&L of the strategies
+
+**Details:**
+Run `/gsd:plan-phase 9` to break down into detailed plans.
 
 ## Future Work
 
-To be defined based on v1.0 results and futures data analysis.
+Additional enhancements based on v1.0 results and futures data analysis.
 
 ## Progress
 
 **Milestone v1.0 (V6 Futures Enhancement):** COMPLETE — Shipped 2026-01-30
+**Milestone v1.1 (Trading System Enhancements):** IN PROGRESS — Phase 9 added
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 1. V4 Codebase Analysis | v1.0 | 3/3 | Complete | 2026-01-26 |
 | 8. Futures Data Collection | v1.0 | 3/3 | Complete | 2026-01-30 |
+| 9. Trading System Infrastructure | v1.1 | 0/10 | Not started | - |
 

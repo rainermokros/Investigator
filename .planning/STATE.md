@@ -5,17 +5,18 @@
 See: .planning/PROJECT.md (updated 2026-01-30)
 
 **Core value:** Reliable, fault-tolerant data collection with leading indicator analysis
-**Current milestone:** v1.0 V6 Futures Enhancement (SHIPPED 2026-01-30)
-**Current focus:** Collecting 2-4 weeks of futures data for predictive value assessment
+**Current milestone:** v1.1 Trading System Enhancements (IN PROGRESS)
+**Current focus:** Phase 9 - Trading System Infrastructure Enhancements
 
 ## Current Position
 
-Milestone: v1.0 V6 Futures Enhancement — SHIPPED 2026-01-30
-Phase: Phase 8 complete
-Status: Between milestones - collecting futures data for analysis
-Last activity: 2026-01-30 — Completed v1.0 milestone
+Milestone: v1.1 Trading System Enhancements (NEW)
+Phase: 9 of 10+ (Trading System Infrastructure Enhancements)
+Plan: Not started
+Status: Phase added, ready for planning
+Last activity: 2026-01-30 — Phase 9 added to roadmap
 
-Progress: ████████████ 100% (v1.0)
+Progress: ███████████░ 90% (v1.0 complete, v1.1 started)
 
 ## Performance Metrics
 
@@ -66,6 +67,14 @@ None yet.
 ### Blockers/Concerns
 
 None.
+
+## Roadmap Evolution
+
+**Phase 9 added:**
+- Date: 2026-01-30
+- Description: Trading System Infrastructure Enhancements
+- Reason: Post-v1.0 enhancements to add data tables, strategy templates, advanced order types, and performance tracking
+- Enhancements: 10 items (market_regimes, performance_metrics, signals, upsert, strategy templates, performance tracking, regime-aware selection, OCA orders, bracket orders, unrealized P&L)
 
 ## Session Continuity
 
