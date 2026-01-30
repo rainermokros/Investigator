@@ -1045,3 +1045,250 @@ class PutSpreadTemplate(StrategyTemplate):
     def get_strategy_type(self) -> StrategyType:
         """Get strategy type enum."""
         return StrategyType.VERTICAL_SPREAD
+
+
+class WheelTemplate(StrategyTemplate):
+    """
+    Wheel strategy template.
+
+    Generates a wheel strategy: cash-secured put -> assignment -> covered call.
+    Income-generating strategy that collects premium through option selling.
+
+    Phases:
+        - Cash-secured put phase: Sell OTM puts to collect premium
+        - Assignment phase: Buy 100 shares per contract if assigned
+        - Covered call phase: Sell covered calls while holding shares
+    """
+
+    def generate_legs(
+        self,
+        symbol: str,
+        direction: str,
+        params: Dict[str, Any]
+    ) -> List[LegSpec]:
+        """
+        Generate wheel strategy legs.
+
+        Args:
+            symbol: Underlying symbol
+            direction: Trade direction ('bullish' for wheel)
+            params: {
+                'strike': float,
+                'expiry': date,
+                'quantity': int,
+                'phase': str ('put' or 'covered_call'),
+                'share_price': float (optional, for covered call phase)
+            }
+
+        Returns:
+            List of 1-2 LegSpec objects (1 for put, 2 for covered call)
+
+        Raises:
+            ValueError: If parameters invalid or phase not recognized
+        """
+        # Extract parameters
+        strike = params['strike']
+        expiry = params['expiry']
+        quantity = params['quantity']
+        phase = params.get('phase', 'put')
+
+        # Validate phase
+        if phase not in ('put', 'covered_call'):
+            raise ValueError(
+                f"Invalid phase: {phase}. Use 'put' or 'covered_call'"
+            )
+
+        if phase == 'put':
+            # Cash-secured put phase: sell OTM put
+            legs = [
+                LegSpec(
+                    right=OptionRight.PUT,
+                    strike=strike,
+                    quantity=quantity,
+                    action=LegAction.SELL,  # Sell put for premium
+                    expiration=expiry,
+                    price=0.0
+                ),
+            ]
+
+            logger.info(
+                f"Generated wheel put leg: {symbol} "
+                f"SP{strike} (cash-secured put)"
+            )
+        else:
+            # Covered call phase: sell covered call
+            share_price = params.get('share_price')
+
+            # Validate share price provided
+            if not share_price or share_price <= 0:
+                raise ValueError(
+                    f"share_price must be provided and positive for covered call phase, "
+                    f"got {share_price}"
+                )
+
+            legs = [
+                # Long shares (simulated as cash equivalent)
+                LegSpec(
+                    right=OptionRight.CALL,  # Use CALL to represent shares
+                    strike=share_price,
+                    quantity=quantity * 100,  # 100 shares per contract
+                    action=LegAction.BUY,
+                    expiration=expiry,
+                    price=0.0
+                ),
+                # Short covered call
+                LegSpec(
+                    right=OptionRight.CALL,
+                    strike=strike,
+                    quantity=quantity,
+                    action=LegAction.SELL,
+                    expiration=expiry,
+                    price=0.0
+                ),
+            ]
+
+            logger.info(
+                f"Generated wheel covered call legs: {symbol} "
+                f"long shares + SC{strike}"
+            )
+
+        return legs
+
+    def calculate_greeks(self, legs: List[LegSpec]) -> Greeks:
+        """
+        Calculate aggregate greeks for wheel strategy.
+
+        Short put phase: negative delta, negative theta, positive vega
+        Covered call phase: negative delta (reduced), negative theta, negative vega
+
+        Args:
+            legs: List of LegSpec objects
+
+        Returns:
+            Greeks object with aggregate values
+        """
+        # Check if put phase (1 leg) or covered call phase (2+ legs)
+        if len(legs) == 1 and legs[0].right == OptionRight.PUT:
+            # Short put phase
+            return Greeks(
+                delta=-0.20,   # Negative delta (short put)
+                gamma=-0.05,   # Low gamma
+                theta=0.10,    # Positive theta (time decay works in favor)
+                vega=0.15      # Positive vega (short option)
+            )
+        else:
+            # Covered call phase
+            return Greeks(
+                delta=-0.10,   # Reduced negative delta (shares + short call)
+                gamma=-0.03,   # Low gamma
+                theta=0.05,    # Positive theta (time decay)
+                vega=-0.10     # Negative vega (short call)
+            )
+
+    def validate_params(self, params: Dict[str, Any]) -> bool:
+        """
+        Validate wheel strategy parameters.
+
+        Args:
+            params: Strategy parameters
+
+        Returns:
+            True if valid
+
+        Raises:
+            ValueError: If parameters invalid
+        """
+        required = ['strike', 'expiry', 'quantity']
+
+        # Check all required params present
+        for key in required:
+            if key not in params:
+                raise ValueError(f"Missing required parameter: {key}")
+
+        # Validate strike is positive
+        if params['strike'] <= 0:
+            raise ValueError(f"strike must be positive, got {params['strike']}")
+
+        # Validate quantity is multiple of 100 (standard contract size)
+        if params['quantity'] % 100 != 0:
+            raise ValueError(
+                f"quantity must be in multiples of 100 (standard contract size), "
+                f"got {params['quantity']}"
+            )
+
+        if params['quantity'] <= 0:
+            raise ValueError(f"quantity must be positive, got {params['quantity']}")
+
+        # Validate expiry is in future
+        if params['expiry'] <= date.today():
+            raise ValueError(f"expiry must be in future, got {params['expiry']}")
+
+        # Validate phase if provided
+        phase = params.get('phase')
+        if phase and phase not in ('put', 'covered_call'):
+            raise ValueError(
+                f"Invalid phase: {phase}. Use 'put' or 'covered_call'"
+            )
+
+        # Validate share_price if covered call phase
+        if phase == 'covered_call':
+            share_price = params.get('share_price')
+            if not share_price or share_price <= 0:
+                raise ValueError(
+                    f"share_price must be provided and positive for covered call phase"
+                )
+
+        return True
+
+    def get_default_params(self) -> Dict[str, Any]:
+        """
+        Get default parameters for wheel strategy.
+
+        Returns:
+            Dict of default parameters
+        """
+        return {
+            'DTE_target': 30,          # Days to expiration target (20-45 day range)
+            'delta_target': 0.20,      # Target delta for short puts/calls
+            'roll_threshold': 0.10,    # Delta threshold for rolling
+            'capital_allocation': 0.10, # Fraction of capital to allocate
+            'quantity': 100,           # 1 contract (100 shares)
+            'phase': 'put'             # Start in put phase
+        }
+
+    def estimate_risk_reward(self, params: Dict[str, Any]) -> tuple[float, float]:
+        """
+        Estimate max profit and max loss for wheel strategy.
+
+        Args:
+            params: Strategy parameters
+
+        Returns:
+            Tuple of (avg_monthly_premium_estimate, max_downside)
+
+        Note:
+            Max profit (put phase): premium collected
+            Max loss (put phase): strike * 100 * quantity - premium
+            Ongoing: sum of premiums collected over cycles
+        """
+        strike = params.get('strike', 100.0)
+        premium = params.get('premium', 2.0)  # Assume $2.00 premium
+        quantity = params.get('quantity', 100)
+        phase = params.get('phase', 'put')
+
+        if phase == 'put':
+            # Cash-secured put phase
+            max_profit = premium * quantity  # Premium collected
+            max_loss = (strike * quantity) - (premium * quantity)  # Strike cost - premium
+        else:
+            # Covered call phase - estimate ongoing income
+            # Average monthly premium estimate
+            avg_monthly_premium = premium * quantity * 12 / 30  # Rough estimate
+            max_profit = avg_monthly_premium
+            max_loss = (strike * quantity) - (premium * quantity)  # Share downside
+
+        return (max_profit, max_loss)
+
+    def get_strategy_type(self) -> StrategyType:
+        """Get strategy type enum."""
+        return StrategyType.CUSTOM  # Wheel is a custom strategy type
