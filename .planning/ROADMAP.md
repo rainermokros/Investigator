@@ -124,10 +124,23 @@ Plans:
 - [ ] 07-01: Monitoring and KPI dashboard (data health, model performance, trading metrics, alerts)
 - [ ] 07-02: Integration testing and deployment (end-to-end testing, deployment automation, runbooks)
 
+### Phase 8: Futures Data Collection (V6 Enhancement)
+**Goal**: Collect ES/NQ/RTY futures data as leading indicators for entry signal prediction
+**Depends on**: Phase 7 (V6 system operational)
+**Research**: Unlikely (standard IB API integration, established patterns)
+**Plans**: 3 plans
+
+Plans:
+- [x] 8-01: Futures data collection system (IB subscription, Delta Lake persistence, test coverage) - **Complete 2026-01-27**
+- [x] 8-02: Dashboard integration & analysis (real-time display, correlation analysis, lead-lag detection) - **Complete 2026-01-27**
+- [ ] 8-03: Performance optimizations (partitioning, Z-ordering, cache refresh, unified loaders)
+
+**Phase 8 Status**: Production-ready futures data collection operational. Collecting 2-4 weeks of data for predictive value assessment before integrating into DecisionEngine.
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -138,6 +151,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
 | 5. ML Prediction Pipeline | 0/3 | Not started | - |
 | 6. Trading System | 0/3 | Not started | - |
 | 7. Monitoring & Testing | 0/2 | Not started | - |
+| 8. Futures Data Collection | 2/3 | In Progress | 2026-01-27 |
 
 ## V4 vs V5 Key Differences
 
