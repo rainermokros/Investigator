@@ -22,7 +22,7 @@ import polars as pl
 from deltalake import DeltaTable, write_deltalake
 from loguru import logger
 
-from src.v6.core.futures_fetcher import FuturesSnapshot
+from v6.core.futures_fetcher import FuturesSnapshot
 
 
 class FuturesSnapshotsTable:
