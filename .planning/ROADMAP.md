@@ -43,14 +43,14 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 **Goal**: Add comprehensive data tables, strategy templates, advanced order types, and performance tracking
 **Depends on**: Phase 8 (Futures Data Collection)
-**Plans**: 0 plans (to be planned)
+**Plans**: 1/10 complete (started 2026-01-30)
 
 **Enhancements:**
 
-- [ ] a) Add market_regimes table for regime state
-- [ ] b) Add performance_metrics table
-- [ ] c) Add signals table for pre-entry signals
-- [ ] d) Implement upsert operations
+- [x] a) Add market_regimes table for regime state (09-01)
+- [x] b) Add performance_metrics table (09-01)
+- [x] c) Add signals table for pre-entry signals (09-01)
+- [x] d) Implement upsert operations (09-01)
 - [ ] e) Implement strategy templates library
 - [ ] f) Add strategy performance tracking
 - [ ] g) Add regime-aware strategy selection
@@ -74,5 +74,5 @@ Additional enhancements based on v1.0 results and futures data analysis.
 |-------|-----------|----------------|--------|-----------|
 | 1. V4 Codebase Analysis | v1.0 | 3/3 | Complete | 2026-01-26 |
 | 8. Futures Data Collection | v1.0 | 3/3 | Complete | 2026-01-30 |
-| 9. Trading System Infrastructure | v1.1 | 0/10 | Not started | - |
+| 9. Trading System Infrastructure | v1.1 | 1/10 | In progress | 2026-01-30 |
 

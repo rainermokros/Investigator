@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 
 ## Current Position
 
-Milestone: v1.1 Trading System Enhancements (NEW)
+Milestone: v1.1 Trading System Enhancements
 Phase: 9 of 10+ (Trading System Infrastructure Enhancements)
-Plan: Not started
-Status: Phase added, ready for planning
-Last activity: 2026-01-30 — Phase 9 added to roadmap
+Plan: 1 of 10 complete
+Status: In progress (data tables complete)
+Last activity: 2026-01-30 — Completed 09-01-PLAN.md
 
-Progress: ███████████░ 90% (v1.0 complete, v1.1 started)
+Progress: ███████████░ 91% (v1.0 complete, v1.1 in progress)
 
 ## Performance Metrics
 
@@ -26,16 +26,23 @@ Progress: ███████████░ 90% (v1.0 complete, v1.1 started)
 - Total execution time: ~30 min
 - Milestone duration: 4 days (2026-01-27 → 2026-01-30)
 
+**Milestone v1.1 Velocity:**
+- Total plans completed: 1 (1 in Phase 9)
+- Average duration: ~14 min/plan
+- Total execution time: ~14 min
+- Phase duration: 1 day (2026-01-30 → current)
+
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan | Status |
 |-------|-------|-------|----------|--------|
 | 1. V4 Codebase Analysis | 3/3 | 3 | ~5 min | Complete |
 | 8. Futures Data Collection | 3/3 | 3 | ~6 min | Complete |
+| 9. Trading System Infrastructure | 1/10 | 1 | ~14 min | In progress |
 
 **Recent Trend:**
-- Last 3 plans: 8-01, 8-02, 8-03 (all complete)
-- Trend: Stable, production-ready code
+- Last 4 plans: 8-01, 8-02, 8-03, 09-01 (all complete)
+- Trend: Production-ready code with comprehensive test coverage
 
 ## Accumulated Context
 
@@ -55,6 +62,12 @@ Recent decisions affecting current work:
 - Date partitioning applied to new writes only (no backfill migration for existing data)
 - Z-ordering optimization run as separate cron job (not integrated into write path for simplicity)
 - Cache refresh buttons pattern established (st.cache_data.clear() + st.rerun())
+
+**Phase 9 Decisions:**
+- All tables partitioned by timestamp (consistent with futures_snapshots pattern)
+- Anti-join deduplication for idempotent writes (simpler than MERGE, avoids DuckDB dependency)
+- Store complex data as JSON (flexible schema for greeks, metadata, context fields)
+- Upsert uses read-merge-write pattern (compatible with Delta Lake operations)
 
 ### Deferred Issues
 
@@ -79,6 +92,6 @@ None.
 ## Session Continuity
 
 Last session: 2026-01-30
-Last action: Completed v1.0 V6 Futures Enhancement milestone
-Next action: Plan next milestone or add Phase 9
+Last action: Completed 09-01-PLAN.md (Data Tables & Upsert Operations)
+Next action: Execute next plan in Phase 9 or continue planning
 Resume file: None
