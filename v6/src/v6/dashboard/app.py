@@ -11,7 +11,7 @@ Usage:
 
 import streamlit as st
 
-from src.v6.dashboard.config import DashboardConfig
+from v6.dashboard.config import DashboardConfig
 
 
 def main():
@@ -37,12 +37,9 @@ def main():
 
     # Navigation links (auto-generated from pages/ directory)
     st.sidebar.page_link("app.py", label="Home", icon="🏠")
-    st.sidebar.page_link("pages/1_positions.py", label="Positions", icon="📈")
+    st.sidebar.page_link("pages/1_positions.py", label="Strategies Dashboard", icon="📈")
     st.sidebar.page_link("pages/2_portfolio.py", label="Portfolio", icon="💼")
-    st.sidebar.page_link("pages/3_alerts.py", label="Alerts", icon="🔔", disabled=True)
-    st.sidebar.page_link("pages/4_health.py", label="System Health", icon="🩺")
-    st.sidebar.page_link("pages/5_paper_trading.py", label="Paper Trading", icon="📝")
-    st.sidebar.page_link("pages/6_futures.py", label="Futures", icon="📊")
+    st.sidebar.page_link("pages/3_unrealized_pnl.py", label="Unrealized P&L", icon="📊")
 
     # Sidebar info
     st.sidebar.markdown("---")
@@ -53,50 +50,59 @@ def main():
     st.title("📊 V6 Trading System Dashboard")
     st.markdown("Welcome to the V6 automated trading system monitor")
 
-    # Summary metrics (placeholder - will be populated in Plan 2)
-    col1, col2, col3 = st.columns(3)
-
-    with col1:
-        st.metric(
-            label="Total Positions",
-            value="0",
-            delta=None,
-            help="Total number of open positions"
-        )
-
-    with col2:
-        st.metric(
-            label="Portfolio Delta",
-            value="0.00",
-            delta=None,
-            help="Net portfolio delta exposure"
-        )
-
-    with col3:
-        st.metric(
-            label="Unrealized P&L",
-            value="$0.00",
-            delta=None,
-            help="Total unrealized profit and loss"
-        )
-
-    # Info section
     st.markdown("---")
-    st.markdown("### 📋 Dashboard Pages")
+    st.markdown("### 📈 Strategies Dashboard")
 
     st.markdown("""
-    - **📈 Positions**: View all active positions with Greeks, P&L, and filtering
-    - **💼 Portfolio**: Portfolio analytics with Greeks visualization and P&L history
-    - **🔔 Alerts**: Alert management (coming in Plan 2)
-    - **🩺 System Health**: System status, metrics, and data freshness monitoring
-    - **📝 Paper Trading**: Track paper trading performance and validate strategies
-    - **📊 Futures**: Monitor futures data (ES, NQ, RTY) with correlation analysis
+    **View all your active strategies** including:
+    - Entry timestamps and symbols
+    - Strategy types (Iron Condor, Call Spread, Put Spread)
+    - Expiration dates with color-coded DTE
+    - Current underlying prices
+    - Breakeven points
+    - Unrealized P&L (color-coded)
+    - Strategy Delta with risk indicators
+    - Strike details (short=red, long=green, calls=bold, puts=italic)
+
+    **Click any strategy name to view:**
+    - Delta history (last 2 days)
+    - Strategy value over time
+    - Key statistics and trends
     """)
+
+    st.markdown("---")
+    st.markdown("### 💼 Portfolio Overview")
+
+    st.markdown("""
+    **Portfolio-level metrics and performance trends:**
+    - Total unrealized P&L across all strategies
+    - Realized P&L from closed trades (30 days)
+    - Active positions count and best/worst performers
+    - Performance trend chart (30-day history)
+    - Per-strategy breakdown with expandable sections
+    - Top 5 best/worst positions list
+    """)
+
+    st.markdown("---")
+    st.markdown("### 📊 Unrealized P&L")
+
+    st.markdown("""
+    **Detailed unrealized P&L monitoring with real-time updates:**
+    - Strategy selector (All Strategies or individual)
+    - P&L summary cards (unrealized, realized, total)
+    - Position breakdown table with leg details
+    - Historical P&L chart (30 days)
+    - Position P&L mini-charts (7 days)
+    - Risk alerts for positions approaching thresholds
+    - Auto-refresh every 30 seconds
+    """)
+
+    st.info("👈 Use the sidebar to navigate between pages")
 
     # Data freshness indicator
     st.markdown("---")
-    st.caption("Data source: Delta Lake (updates every 30s)")
-    st.caption("Note: Dashboard reads from Delta Lake to avoid IB API rate limits")
+    st.caption("Data source: Delta Lake + IB Gateway")
+    st.caption("Greeks updated every 5s from option_snapshots")
 
 
 if __name__ == "__main__":
