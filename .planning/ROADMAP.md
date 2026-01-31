@@ -43,7 +43,7 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 **Goal**: Add comprehensive data tables, strategy templates, advanced order types, and performance tracking
 **Depends on**: Phase 8 (Futures Data Collection)
-**Plans**: 4/10 complete (started 2026-01-30)
+**Plans**: 5/10 complete (started 2026-01-30)
 
 **Enhancements:**
 
@@ -54,9 +54,9 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 - [x] e) Implement strategy templates library (09-02)
 - [x] f) Add strategy performance tracking (09-02)
 - [x] g) Add regime-aware strategy selection (09-03)
-- [ ] h) Implement OCA (One-Cancels-All) orders
-- [ ] i) Add bracket orders (max SL 2 x net premium)
-- [ ] j) Real unrealized P&L of the strategies
+- [x] h) Implement OCA (One-Cancels-All) orders (09-04)
+- [x] i) Add bracket orders (max SL 2 x net premium) (09-04)
+- [x] j) Real unrealized P&L of the strategies (09-05)
 
 **Details:**
 Run `/gsd:plan-phase 9` to break down into detailed plans.
@@ -74,5 +74,5 @@ Additional enhancements based on v1.0 results and futures data analysis.
 |-------|-----------|----------------|--------|-----------|
 | 1. V4 Codebase Analysis | v1.0 | 3/3 | Complete | 2026-01-26 |
 | 8. Futures Data Collection | v1.0 | 3/3 | Complete | 2026-01-30 |
-| 9. Trading System Infrastructure | v1.1 | 3/10 | In progress | 2026-01-30 |
+| 9. Trading System Infrastructure | v1.1 | 5/10 | In progress | 2026-01-31 |
 

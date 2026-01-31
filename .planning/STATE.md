@@ -12,9 +12,9 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 
 Milestone: v1.1 Trading System Enhancements
 Phase: 9 of 10+ (Trading System Infrastructure Enhancements)
-Plan: 4 of 10 complete
-Status: In progress (data tables + templates + regime selection + OCA/bracket orders complete)
-Last activity: 2026-01-30 — Completed 09-04-PLAN.md
+Plan: 5 of 10 complete
+Status: In progress (data tables + templates + regime selection + OCA/bracket orders + P&L dashboard complete)
+Last activity: 2026-01-31 — Completed 09-05-PLAN.md
 
 Progress: ██████████░░ 94% (v1.0 complete, v1.1 in progress)
 
@@ -27,10 +27,10 @@ Progress: ██████████░░ 94% (v1.0 complete, v1.1 in progr
 - Milestone duration: 4 days (2026-01-27 → 2026-01-30)
 
 **Milestone v1.1 Velocity:**
-- Total plans completed: 4 (4 in Phase 9)
-- Average duration: ~15 min/plan
-- Total execution time: ~61 min
-- Phase duration: 1 day (2026-01-30 → current)
+- Total plans completed: 5 (5 in Phase 9)
+- Average duration: ~14 min/plan
+- Total execution time: ~69 min
+- Phase duration: 2 days (2026-01-30 → 2026-01-31)
 
 **By Phase:**
 
@@ -38,10 +38,10 @@ Progress: ██████████░░ 94% (v1.0 complete, v1.1 in progr
 |-------|-------|-------|----------|--------|
 | 1. V4 Codebase Analysis | 3/3 | 3 | ~5 min | Complete |
 | 8. Futures Data Collection | 3/3 | 3 | ~6 min | Complete |
-| 9. Trading System Infrastructure | 4/10 | 4 | ~15 min | In progress |
+| 9. Trading System Infrastructure | 5/10 | 5 | ~14 min | In progress |
 
 **Recent Trend:**
-- Last 7 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04 (all complete)
+- Last 8 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05 (all complete)
 - Trend: Production-ready code with comprehensive test coverage
 
 ## Accumulated Context
@@ -72,6 +72,9 @@ Recent decisions affecting current work:
 - Max SL ratio = 2.0x net premium (conservative risk management)
 - SL/TP linked to entry via OCA (IB handles cancellation automatically)
 - Strategy-specific bracket levels (different formulas for IC vs spreads vs wheel)
+- Black-Scholes model for real-time option pricing (adequate for estimation, computationally efficient)
+- Dashboard auto-refresh at 30s interval (balances freshness vs performance)
+- Single source of truth for P&L calculations (calculator reused across pages)
 
 ### Deferred Issues
 
@@ -95,7 +98,7 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-01-30
-Last action: Completed 09-04-PLAN.md (OCA and Bracket Orders)
-Next action: Execute next plan in Phase 9 (09-05: Unrealized P&L Dashboard)
+Last session: 2026-01-31
+Last action: Completed 09-05-PLAN.md (Unrealized P&L Dashboard)
+Next action: Execute next plan in Phase 9 (09-06: Remaining enhancement)
 Resume file: None
