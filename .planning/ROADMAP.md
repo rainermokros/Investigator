@@ -68,7 +68,7 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 **Goal**: Build production-ready system with data quality monitoring, ensemble models, futures integration, and execution optimization
 **Depends on**: Phase 9 (Trading System Infrastructure)
-**Plans**: 1/6 complete (completed 2026-01-31)
+**Plans**: 2/6 complete (completed 2026-01-31)
 **Estimated Duration**: ~1 day
 
 **Focus Areas:**
@@ -85,25 +85,29 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
   - Quality metrics dashboard (real-time data health)
   - Alert system for data degradation (Slack/email)
 
-- [ ] **10-02: Ensemble Models** ⭐ (Priority)
+- [x] **10-02: Futures Pre-Market Display** ⭐ (Priority) — completed 2026-01-31
+  - PreMarketFetcher for ES/NQ/RTY data collection
+  - Dashboard component with 3-column display
+  - % change from previous close with color-coding
+  - 5-day moving average for historical context
+  - Sparkline charts for trend visualization
+  - Prominent placement at top of dashboard
+
+- [ ] **10-03: Correlation Tracking** ⭐ (Priority)
   - Simple voting/averaging of existing models
   - Model performance comparison dashboard
   - Feature importance tracking per regime
   - Measure improvement → decide if complex stacking needed
   - Regime-specific ensemble weights
 
-- [ ] **10-03: Futures Signals Integration**
-  - Integrate ES/NQ/RTY signals into existing strategy framework
-  - Pre-market/after-hours edge detection
-  - Futures-ETF correlation analysis (real-time monitoring)
-  - Regime-aware futures signal weighting
+- [ ] **10-04: Ensemble Models** ⭐ (Priority)
+  - Simple voting/averaging of existing models
+  - Model performance comparison dashboard
+  - Feature importance tracking per regime
+  - Measure improvement → decide if complex stacking needed
+  - Regime-specific ensemble weights
 
-- [ ] **10-04: Market Correlation & Crowding Detection**
-  - "Market correlation" metric dashboard
-  - Position crowding alerts
-  - Automated exposure reduction when correlation high
-  - Cash reserve optimization
-  - Diversification metrics across strategies
+- [ ] **10-05: Market Correlation & Crowding Detection**
 
 - [ ] **10-05: Execution Optimization**
   - Randomized entry times (don't be predictable)
@@ -166,6 +170,6 @@ Additional enhancements based on validation results and backtesting analysis.
 | 1. V4 Codebase Analysis | v1.0 | 3/3 | Complete | 2026-01-26 |
 | 8. Futures Data Collection | v1.0 | 3/3 | Complete | 2026-01-30 |
 | 9. Trading System Infrastructure | v1.1 | 5/5 | Complete | 2026-01-31 |
-| 10. System Robustness & Competitive Edge | v1.1 | 0/6 | Not started | - |
+| 10. System Robustness & Competitive Edge | v1.1 | 2/6 | In progress | 2026-01-31 |
 | 11. Backtesting & Validation | v1.1 | 0/2 | Not started | - |
 
