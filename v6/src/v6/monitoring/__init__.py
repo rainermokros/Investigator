@@ -7,12 +7,20 @@ This package provides monitoring and alerting capabilities for the v6 trading sy
 - System health monitoring
 """
 
+from v6.monitoring.alerts import (
+    Alert,
+    AlertManager,
+)
 from v6.monitoring.data_quality import (
     DataQualityMonitor,
     DataQualityReport,
 )
 
 __all__ = [
+    # Alerts
+    "Alert",
+    "AlertManager",
+    # Data quality
     "DataQualityMonitor",
     "DataQualityReport",
 ]
