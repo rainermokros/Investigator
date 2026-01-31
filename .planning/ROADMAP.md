@@ -43,7 +43,7 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 **Goal**: Add comprehensive data tables, strategy templates, advanced order types, and performance tracking
 **Depends on**: Phase 8 (Futures Data Collection)
-**Plans**: 5/10 complete (started 2026-01-30)
+**Plans**: 5/5 complete (completed 2026-01-31)
 
 **Enhancements:**
 
@@ -58,21 +58,114 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 - [x] i) Add bracket orders (max SL 2 x net premium) (09-04)
 - [x] j) Real unrealized P&L of the strategies (09-05)
 
-**Details:**
-Run `/gsd:plan-phase 9` to break down into detailed plans.
+**Details:** See `.planning/phases/v6/09-trading-system-infrastructure-enhancements/`
+
+---
+
+## Upcoming Work
+
+### Phase 10: System Robustness & Competitive Edge ⭐ IN PROGRESS
+
+**Goal**: Build production-ready system with data quality monitoring, ensemble models, futures integration, and execution optimization
+**Depends on**: Phase 9 (Trading System Infrastructure)
+**Plans**: 1/6 complete (completed 2026-01-31)
+**Estimated Duration**: ~1 day
+
+**Focus Areas:**
+- Data Quality (40%) - Anomaly detection, validation pipeline, correlation tracking
+- Competitive Edge (40%) - Ensemble models, futures signals integration
+- Balance (20%) - Execution optimization, technical debt cleanup
+
+**Plans:**
+
+- [x] **10-01: Data Quality Monitoring System** ⭐ (Priority) — completed 2026-01-31
+  - Anomaly detection for corrupted/missing data (IsolationForest)
+  - Validation pipeline for market data (futures + ETFs)
+  - Health score indicator (0-100, green/yellow/red)
+  - Quality metrics dashboard (real-time data health)
+  - Alert system for data degradation (Slack/email)
+
+- [ ] **10-02: Ensemble Models** ⭐ (Priority)
+  - Simple voting/averaging of existing models
+  - Model performance comparison dashboard
+  - Feature importance tracking per regime
+  - Measure improvement → decide if complex stacking needed
+  - Regime-specific ensemble weights
+
+- [ ] **10-03: Futures Signals Integration**
+  - Integrate ES/NQ/RTY signals into existing strategy framework
+  - Pre-market/after-hours edge detection
+  - Futures-ETF correlation analysis (real-time monitoring)
+  - Regime-aware futures signal weighting
+
+- [ ] **10-04: Market Correlation & Crowding Detection**
+  - "Market correlation" metric dashboard
+  - Position crowding alerts
+  - Automated exposure reduction when correlation high
+  - Cash reserve optimization
+  - Diversification metrics across strategies
+
+- [ ] **10-05: Execution Optimization**
+  - Randomized entry times (don't be predictable)
+  - Limit order best practices enforcement
+  - Avoid obvious support/resistance levels
+  - Slippage analysis and minimization
+  - Order timing optimization
+
+- [ ] **10-06: Technical Debt Cleanup** (20% allocation)
+  - Consolidate 6.* hotfixes into clean architecture
+  - Remove duplicate phases (06-options-strategies vs 6-options-strategies)
+  - Standardize naming conventions
+  - Modular architecture for rapid pivots
+  - Code quality metrics dashboard
+
+**Details:** Run `/gsd:plan-phase 10` to break down into detailed plans.
+
+---
+
+### Phase 11: Backtesting & Validation ⭐ NEW
+
+**Goal**: Prove system works with rigorous historical validation and live paper trading
+**Depends on**: Phase 10 (System Robustness & Competitive Edge)
+**Plans**: 0/2 (not started)
+**Estimated Duration**: 2-3 days
+
+**Why Separate?** Dedicated phase for thorough validation before live deployment
+
+**Plans:**
+
+- [ ] **11-01: Backtesting Engine**
+  - Historical simulation framework (walk-forward validation)
+  - Monte Carlo simulations (1000+ scenarios)
+  - Edge quantification vs buy-and-hold baseline
+  - Performance attribution analysis
+  - Slippage modeling (realistic execution costs)
+  - Regime-specific performance analysis
+
+- [ ] **11-02: Live Paper Trading**
+  - Small capital deployment ($2-5k)
+  - Real-world validation of assumptions
+  - Psychological factor testing (no manual override!)
+  - Fill rate and slippage tracking
+  - Comparison to backtesting results
+  - Go/no-go decision for Phase 12 (live scaling)
+
+**Details:** Run `/gsd:plan-phase 11` to break down into detailed plans.
 
 ## Future Work
 
-Additional enhancements based on v1.0 results and futures data analysis.
+Additional enhancements based on validation results and backtesting analysis.
 
 ## Progress
 
 **Milestone v1.0 (V6 Futures Enhancement):** COMPLETE — Shipped 2026-01-30
-**Milestone v1.1 (Trading System Enhancements):** IN PROGRESS — Phase 9 added
+**Milestone v1.1 (Trading System Enhancements):** IN PROGRESS — Phase 9 complete, Phase 10-11 planned
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 1. V4 Codebase Analysis | v1.0 | 3/3 | Complete | 2026-01-26 |
 | 8. Futures Data Collection | v1.0 | 3/3 | Complete | 2026-01-30 |
-| 9. Trading System Infrastructure | v1.1 | 5/10 | In progress | 2026-01-31 |
+| 9. Trading System Infrastructure | v1.1 | 5/5 | Complete | 2026-01-31 |
+| 10. System Robustness & Competitive Edge | v1.1 | 0/6 | Not started | - |
+| 11. Backtesting & Validation | v1.1 | 0/2 | Not started | - |
 

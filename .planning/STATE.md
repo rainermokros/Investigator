@@ -6,15 +6,15 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 
 **Core value:** Reliable, fault-tolerant data collection with leading indicator analysis
 **Current milestone:** v1.1 Trading System Enhancements (IN PROGRESS)
-**Current focus:** Phase 9 - Trading System Infrastructure Enhancements
+**Current focus:** Phase 10 - System Robustness & Competitive Edge
 
 ## Current Position
 
 Milestone: v1.1 Trading System Enhancements
-Phase: 9 of 10+ (Trading System Infrastructure Enhancements)
-Plan: 5 of 10 complete
-Status: In progress (data tables + templates + regime selection + OCA/bracket orders + P&L dashboard complete)
-Last activity: 2026-01-31 — Completed 09-05-PLAN.md
+Phase: 10 of 11+ (System Robustness & Competitive Edge)
+Plan: 1 of 6 complete
+Status: In progress (Phase 9 complete, Phase 10 started)
+Last activity: 2026-01-31 — Completed 10-01 (Data Quality Monitoring)
 
 Progress: ██████████░░ 94% (v1.0 complete, v1.1 in progress)
 
@@ -27,9 +27,9 @@ Progress: ██████████░░ 94% (v1.0 complete, v1.1 in progr
 - Milestone duration: 4 days (2026-01-27 → 2026-01-30)
 
 **Milestone v1.1 Velocity:**
-- Total plans completed: 5 (5 in Phase 9)
-- Average duration: ~14 min/plan
-- Total execution time: ~69 min
+- Total plans completed: 6 (5 in Phase 9, 1 in Phase 10)
+- Average duration: ~13 min/plan
+- Total execution time: ~78 min
 - Phase duration: 2 days (2026-01-30 → 2026-01-31)
 
 **By Phase:**
@@ -38,11 +38,14 @@ Progress: ██████████░░ 94% (v1.0 complete, v1.1 in progr
 |-------|-------|-------|----------|--------|
 | 1. V4 Codebase Analysis | 3/3 | 3 | ~5 min | Complete |
 | 8. Futures Data Collection | 3/3 | 3 | ~6 min | Complete |
-| 9. Trading System Infrastructure | 5/10 | 5 | ~14 min | In progress |
+| 9. Trading System Infrastructure | 5/5 | 5 | ~14 min | Complete |
+| 10. System Robustness & Competitive Edge | 1/6 | 6 | ~7 min | In progress |
+| 11. Backtesting & Validation | 0/2 | 2 | ~30 min (est) | Not started |
 
 **Recent Trend:**
-- Last 8 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05 (all complete)
+- Last 9 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01 (all complete)
 - Trend: Production-ready code with comprehensive test coverage
+- Next: Phase 10 (5 remaining plans), Phase 11 (2 plans)
 
 ## Accumulated Context
 
@@ -76,6 +79,13 @@ Recent decisions affecting current work:
 - Dashboard auto-refresh at 30s interval (balances freshness vs performance)
 - Single source of truth for P&L calculations (calculator reused across pages)
 
+**Phase 10 Decisions (10-01):**
+- IsolationForest with contamination='auto' (no manual threshold tuning)
+- Health score formula: base 100, -5 per anomaly, -10 for stale, -20 for >5% missing
+- Alert rate limiting: 1/hour per source, critical bypasses limit
+- Evidently AI NOT used initially (IsolationForest sufficient for basic anomaly detection)
+- Streamlit native components for dashboard consistency (external dashboards not needed)
+
 ### Deferred Issues
 
 None yet.
@@ -95,10 +105,19 @@ None.
 - Description: Trading System Infrastructure Enhancements
 - Reason: Post-v1.0 enhancements to add data tables, strategy templates, advanced order types, and performance tracking
 - Enhancements: 10 items (market_regimes, performance_metrics, signals, upsert, strategy templates, performance tracking, regime-aware selection, OCA orders, bracket orders, unrealized P&L)
+- Status: Complete (5/5 plans) - 2026-01-31
+
+**Phase 10-11 added:**
+- Date: 2026-01-31
+- Description: System Robustness & Competitive Edge + Backtesting & Validation
+- Reason: Build production-ready system with data quality monitoring, ensemble models, futures integration, execution optimization, and rigorous validation before live deployment
+- Phase 10: 6 plans (data quality, ensembles, futures integration, correlation monitoring, execution optimization, technical debt)
+- Phase 11: 2 plans (backtesting engine, live paper trading)
+- Success criteria: Data quality issues detected in 5min, ensemble accuracy 66%+, futures signals integrated, execution slippage reduced 20%, backtesting shows positive edge, paper trading achieves 60%+ accuracy
 
 ## Session Continuity
 
 Last session: 2026-01-31
-Last action: Completed 09-05-PLAN.md (Unrealized P&L Dashboard)
-Next action: Execute next plan in Phase 9 (09-06: Remaining enhancement)
+Last action: Completed 10-01 (Data Quality Monitoring)
+Next action: Continue with 10-02 (Ensemble Models) or other Phase 10 plans
 Resume file: None
