@@ -68,7 +68,7 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 **Goal**: Build production-ready system with data quality monitoring, ensemble models, futures integration, and execution optimization
 **Depends on**: Phase 9 (Trading System Infrastructure)
-**Plans**: 2/6 complete (completed 2026-01-31)
+**Plans**: 3/6 complete (completed 2026-01-31)
 **Estimated Duration**: ~1 day
 
 **Focus Areas:**
@@ -93,12 +93,14 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
   - Sparkline charts for trend visualization
   - Prominent placement at top of dashboard
 
-- [ ] **10-03: Correlation Tracking** ⭐ (Priority)
-  - Simple voting/averaging of existing models
-  - Model performance comparison dashboard
-  - Feature importance tracking per regime
-  - Measure improvement → decide if complex stacking needed
-  - Regime-specific ensemble weights
+- [x] **10-03: Correlation Tracking** ⭐ (Priority) — completed 2026-01-31
+  - CorrelationTracker with 60-minute rolling correlations
+  - Z-score divergence detection (>2 standard deviations)
+  - 3x3 correlation heatmap dashboard (futures vs ETFs)
+  - Time-series charts with ±2 SD threshold lines
+  - Divergence alerts rate-limited to 1/day per pair
+  - Delta Lake logging for historical tracking
+  - Market hours filtering (8am-5pm ET)
 
 - [ ] **10-04: Ensemble Models** ⭐ (Priority)
   - Simple voting/averaging of existing models
@@ -170,6 +172,6 @@ Additional enhancements based on validation results and backtesting analysis.
 | 1. V4 Codebase Analysis | v1.0 | 3/3 | Complete | 2026-01-26 |
 | 8. Futures Data Collection | v1.0 | 3/3 | Complete | 2026-01-30 |
 | 9. Trading System Infrastructure | v1.1 | 5/5 | Complete | 2026-01-31 |
-| 10. System Robustness & Competitive Edge | v1.1 | 2/6 | In progress | 2026-01-31 |
+| 10. System Robustness & Competitive Edge | v1.1 | 3/6 | In progress | 2026-01-31 |
 | 11. Backtesting & Validation | v1.1 | 0/2 | Not started | - |
 

@@ -12,9 +12,9 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 
 Milestone: v1.1 Trading System Enhancements
 Phase: 10 of 11+ (System Robustness & Competitive Edge)
-Plan: 2 of 6 complete
+Plan: 3 of 6 complete
 Status: In progress (Phase 9 complete, Phase 10 started)
-Last activity: 2026-01-31 — Completed 10-02 (Futures Pre-Market Display)
+Last activity: 2026-01-31 — Completed 10-03 (Correlation Tracking)
 
 Progress: ██████████░░ 94% (v1.0 complete, v1.1 in progress)
 
@@ -27,9 +27,9 @@ Progress: ██████████░░ 94% (v1.0 complete, v1.1 in progr
 - Milestone duration: 4 days (2026-01-27 → 2026-01-30)
 
 **Milestone v1.1 Velocity:**
-- Total plans completed: 7 (5 in Phase 9, 2 in Phase 10)
-- Average duration: ~12 min/plan
-- Total execution time: ~84 min
+- Total plans completed: 8 (5 in Phase 9, 3 in Phase 10)
+- Average duration: ~11 min/plan
+- Total execution time: ~88 min
 - Phase duration: 2 days (2026-01-30 → 2026-01-31)
 
 **By Phase:**
@@ -39,13 +39,13 @@ Progress: ██████████░░ 94% (v1.0 complete, v1.1 in progr
 | 1. V4 Codebase Analysis | 3/3 | 3 | ~5 min | Complete |
 | 8. Futures Data Collection | 3/3 | 3 | ~6 min | Complete |
 | 9. Trading System Infrastructure | 5/5 | 5 | ~14 min | Complete |
-| 10. System Robustness & Competitive Edge | 2/6 | 6 | ~6 min | In progress |
+| 10. System Robustness & Competitive Edge | 3/6 | 6 | ~7 min | In progress |
 | 11. Backtesting & Validation | 0/2 | 2 | ~30 min (est) | Not started |
 
 **Recent Trend:**
-- Last 10 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02 (all complete)
+- Last 11 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03 (all complete)
 - Trend: Production-ready code with comprehensive test coverage
-- Next: Phase 10 (4 remaining plans), Phase 11 (2 plans)
+- Next: Phase 10 (3 remaining plans), Phase 11 (2 plans)
 
 ## Accumulated Context
 
@@ -95,6 +95,14 @@ Recent decisions affecting current work:
 - Prominent placement at top of dashboard (not buried)
 - 30-second cache balances freshness with performance
 - Sparkline charts show 5-day trend history
+
+**Phase 10 Decisions (10-03):**
+- 60-minute rolling window for futures-ETF correlation (smooths intraday noise)
+- Z-score threshold >2 (2 standard deviations) for divergence detection
+- Rate limiting: 1 alert per day per pair (24-hour window, divergence is slower-moving)
+- Only alert during market hours (8am-5pm ET when both instruments active)
+- 9 pairs tracked: ES-SPY, NQ-QQQ, RTY-IWM (direct) + 6 cross-pairs for completeness
+- Delta Lake table for historical divergences (correlation_divergences)
 
 ### Deferred Issues
 
