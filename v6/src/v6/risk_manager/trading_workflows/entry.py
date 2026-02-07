@@ -200,6 +200,57 @@ class EntryWorkflow:
         self.logger.info(f"✓ Entry signal validated for {symbol}")
         return True
 
+    async def verify_strike_freshness(
+        self,
+        symbol: str,
+        stored_price: float,
+        ib_conn
+    ) -> bool:
+        """
+        Verify underlying price against live IBKR data.
+
+        Rejects order if stored price differs from live price by more than 0.5%.
+        This prevents execution errors from stale Delta Lake snapshots.
+
+        Args:
+            symbol: Underlying symbol
+            stored_price: Price from Delta Lake snapshot
+            ib_conn: IBConnectionManager instance for live price fetch
+
+        Returns:
+            True if price is fresh (within 0.5%), False if stale
+
+        Raises:
+            ValueError: If live price cannot be fetched
+        """
+        try:
+            live_price = await ib_conn.get_live_underlying_price(symbol)
+        except ValueError as e:
+            self.logger.error(f"Cannot verify strike freshness: {e}")
+            # Fail closed - reject order if we can't verify
+            raise ValueError(f"Cannot verify live price for {symbol}: {e}")
+
+        # Calculate percentage difference
+        if stored_price <= 0:
+            raise ValueError(f"Invalid stored price for {symbol}: {stored_price}")
+
+        pct_diff = abs(live_price - stored_price) / stored_price
+        threshold = 0.005  # 0.5%
+
+        if pct_diff > threshold:
+            self.logger.warning(
+                f"STALE DATA for {symbol}: "
+                f"stored=${stored_price:.2f}, live=${live_price:.2f}, "
+                f"difference={pct_diff*100:.2f}% > {threshold*100:.1f}%"
+            )
+            return False
+
+        self.logger.info(
+            f"✓ Price freshness verified for {symbol}: "
+            f"${live_price:.2f} (diff={pct_diff*100:.2f}%)"
+        )
+        return True
+
     async def execute_entry(
         self,
         symbol: str,
