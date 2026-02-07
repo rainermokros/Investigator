@@ -12,9 +12,9 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 
 Milestone: v1.1 Trading System Enhancements
 Phase: 10.5 of 11+ (Production Readiness)
-Plan: 3 of 4 complete
-Status: In progress (Phase 10 complete, Phase 10.5 started)
-Last activity: 2026-02-07 — Completed 10.5-03 (Dynamic Client ID Management)
+Plan: 4 of 4 complete
+Status: In progress (Phase 10 complete, Phase 10.5 complete, pending Phase 11)
+Last activity: 2026-02-07 — Completed 10.5-04 (Regime-Aware Position Sizing)
 
 Progress: ██████████░░ 95% (v1.0 complete, v1.1 in progress)
 
@@ -125,6 +125,13 @@ Recent decisions affecting current work:
 - All 14 V6 scripts now tracked in registry with no conflicts
 - CLIENT_ID_REFERENCE.md documents current state and migration path for remaining hardcoded scripts
 
+**Phase 10.5 Decisions (10.5-04):**
+- Created DerivedStatisticsTable stub to fix missing dependency (graceful degradation - returns empty stats)
+- Fixed import path in enhanced_market_regime.py (v6.decisions -> v6.strategy_builder.decision_engine)
+- RegimeAwarePositionSizer with configurable YAML multipliers (high_volatility: 0.5x, crash: 0.25x)
+- Minimum quantity of 1 enforced (never zero unless base is zero)
+- Position sizes automatically adjusted in EntryWorkflow based on market regime
+
 ### Deferred Issues
 
 None yet.
@@ -157,6 +164,6 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-07
-Last action: Completed 10.5-03 (Dynamic Client ID Management)
-Next action: Continue with remaining Phase 10.5 plan (10.5-04) or Phase 11 plans
+Last action: Completed 10.5-04 (Regime-Aware Position Sizing)
+Next action: Continue with Phase 11 plans (Backtesting & Validation) or new requirements
 Resume file: None
