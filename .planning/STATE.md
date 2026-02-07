@@ -11,12 +11,12 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 ## Current Position
 
 Milestone: v1.1 Trading System Enhancements
-Phase: 10 of 11+ (System Robustness & Competitive Edge)
-Plan: 3 of 6 complete
-Status: In progress (Phase 9 complete, Phase 10 started)
-Last activity: 2026-01-31 — Completed 10-03 (Correlation Tracking)
+Phase: 10.5 of 11+ (Production Readiness)
+Plan: 1 of 1 complete
+Status: In progress (Phase 9 complete, Phase 10.5 started)
+Last activity: 2026-02-07 — Completed 10.5-01 (Live IBKR Strike Verification)
 
-Progress: ██████████░░ 94% (v1.0 complete, v1.1 in progress)
+Progress: ██████████░░ 95% (v1.0 complete, v1.1 in progress)
 
 ## Performance Metrics
 
@@ -104,6 +104,13 @@ Recent decisions affecting current work:
 - 9 pairs tracked: ES-SPY, NQ-QQQ, RTY-IWM (direct) + 6 cross-pairs for completeness
 - Delta Lake table for historical divergences (correlation_divergences)
 
+**Phase 10.5 Decisions (10.5-01):**
+- 0.5% threshold for stale data detection (balances safety vs false positives)
+- Fail-closed behavior (reject orders when price cannot be verified)
+- Midpoint of bid/ask for live price (more accurate than last/close)
+- Integration point before execute_entry (not before evaluate_entry_signal)
+- Warning-level logging for stale data rejections (for monitoring)
+
 ### Deferred Issues
 
 None yet.
@@ -135,7 +142,7 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-01-31
-Last action: Completed 10-02 (Futures Pre-Market Display)
-Next action: Continue with 10-03 (Correlation Tracking) or other Phase 10 plans
+Last session: 2026-02-07
+Last action: Completed 10.5-01 (Live IBKR Strike Verification)
+Next action: Continue with remaining Phase 10.5 or Phase 11 plans
 Resume file: None
