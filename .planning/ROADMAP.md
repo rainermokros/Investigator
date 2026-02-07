@@ -69,7 +69,6 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 **Goal**: Build production-ready system with data quality monitoring, ensemble models, futures integration, and execution optimization
 **Depends on**: Phase 9 (Trading System Infrastructure)
 **Plans**: 3/7 complete (completed 2026-01-31)
-**Estimated Duration**: ~1-2 days
 
 **Focus Areas:**
 - Data Quality (40%) - Anomaly detection, validation pipeline, correlation tracking
@@ -134,10 +133,50 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 ---
 
+### Phase 10.5: Production Readiness ⭐ NEW
+
+**Goal**: Production safety and autonomy features for reliable trading
+**Depends on**: Phase 10 partial (System Robustness)
+**Plans**: 4/4 (planned 2026-02-07)
+**Estimated Duration**: ~1 day
+
+**Why Separate?** Critical production safety features that enable autonomous operation
+
+**Plans:**
+
+- [ ] **10.5-01: Live IBKR Strike Verification** ⭐ (Priority 0)
+  - Add get_live_underlying_price() to IBConnectionManager
+  - Add verify_strike_freshness() to EntryWorkflow
+  - Integrate verification into execute_best_strategies.py
+  - Reject orders when Delta Lake data is >0.5% stale
+  - Log rejections with price difference details
+
+- [ ] **10.5-02: Unified Scheduler Integration** ⭐ (Priority 0)
+  - Add execute_best_strategies task to scheduler_jobs Delta Lake table
+  - Job: 10:00 AM weekdays, depends on strategy_analysis_complete
+  - Add completion marker writing in execute_best_strategies.py
+  - Ensure scheduler reads jobs from Delta Lake (not hardcoded)
+
+- [ ] **10.5-03: Dynamic Client ID Management** 🟡 (Priority 1)
+  - Verify ClientIDRegistry implementation is complete
+  - Audit all V6 scripts for ClientIDRegistry usage
+  - Update client_ids.json with all component assignments
+  - Create CLIENT_ID_REFERENCE.md documentation
+
+- [ ] **10.5-04: Regime-Aware Position Sizing** 🟡 (Priority 1)
+  - Create RegimeAwarePositionSizer class
+  - Create regime_sizing.yaml configuration file
+  - Integrate into EntryWorkflow.execute_entry()
+  - Apply multipliers: High Vol=0.5x, Crash=0.25x
+
+**Details:** Plans created in `.planning/phases/v6/10.5-production-readiness/`
+
+---
+
 ### Phase 11: Backtesting & Validation ⭐ NEW
 
 **Goal**: Prove system works with rigorous historical validation and live paper trading
-**Depends on**: Phase 10 (System Robustness & Competitive Edge)
+**Depends on**: Phase 10.5 (Production Readiness)
 **Plans**: 0/2 (not started)
 **Estimated Duration**: 2-3 days
 
@@ -178,4 +217,5 @@ Additional enhancements based on validation results and backtesting analysis.
 | 8. Futures Data Collection | v1.0 | 3/3 | Complete | 2026-01-30 |
 | 9. Trading System Infrastructure | v1.1 | 5/5 | Complete | 2026-01-31 |
 | 10. System Robustness & Competitive Edge | v1.1 | 3/7 | In progress | 2026-01-31 |
+| 10.5. Production Readiness | v1.1 | 0/4 | Not started | - |
 | 11. Backtesting & Validation | v1.1 | 0/2 | Not started | - |
