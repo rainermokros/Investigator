@@ -119,6 +119,12 @@ Recent decisions affecting current work:
 - Graceful failure handling - completion marker write failures don't affect main execution
 - Helper method ensure_execute_best_strategies_exists() for backfilling tasks to existing installations
 
+**Phase 10.5 Decisions (10.5-03):**
+- ClientIDRegistry path fixed to correctly resolve to v6/config/client_ids.json (was v6/src/v6/config/client_ids.json)
+- Added auto_register_if_missing() convenience method for scripts to auto-register if not already in registry
+- All 14 V6 scripts now tracked in registry with no conflicts
+- CLIENT_ID_REFERENCE.md documents current state and migration path for remaining hardcoded scripts
+
 ### Deferred Issues
 
 None yet.
@@ -151,6 +157,6 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-07
-Last action: Completed 10.5-02 (Unified Scheduler Integration)
-Next action: Continue with remaining Phase 10.5 plans (10.5-03, 10.5-04) or Phase 11 plans
+Last action: Completed 10.5-03 (Dynamic Client ID Management)
+Next action: Continue with remaining Phase 10.5 plan (10.5-04) or Phase 11 plans
 Resume file: None
