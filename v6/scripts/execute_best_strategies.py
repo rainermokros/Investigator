@@ -49,6 +49,7 @@ from v6.utils.ib_connection import IBConnectionManager
 from v6.system_monitor.alert_system.manager import AlertManager
 from v6.data.underlying_price import UnderlyingPriceService
 from v6.config.client_id_registry import ClientIDRegistry
+from v6.system_monitor.data.scheduler_config import SchedulerConfigTable
 
 
 async def initialize_entry_workflow(
@@ -345,6 +346,37 @@ async def main(dry_run: bool = False):
     logger.success("\n" + "=" * 80)
     logger.success("EXECUTION COMPLETE")
     logger.success("=" * 80)
+
+    # Write completion marker for scheduler dependency tracking
+    try:
+        config_table = SchedulerConfigTable()
+        completion_data = {
+            "task_name": "execute_best_strategies",
+            "status": "success" if len(successful) > 0 else "partial",
+            "executed_at": datetime.now(),
+            "symbols_executed": len(successful),
+            "symbols_skipped": len(failed),
+            "total_credits": sum(r.get('credit', 0) for r in successful),
+        }
+
+        # Write to scheduler_jobs completion marker table
+        import polars as pl
+        from deltalake import write_deltalake
+
+        completion_path = Path("data/lake/scheduler_config/completions")
+        completion_path.mkdir(parents=True, exist_ok=True)
+
+        completion_df = pl.DataFrame([completion_data])
+        write_deltalake(
+            str(completion_path),
+            completion_df,
+            mode="append",
+        )
+
+        logger.info("Completion marker written")
+
+    except Exception as e:
+        logger.warning(f"Failed to write completion marker: {e}")
 
     return 0 if len(successful) > 0 else 1
 
