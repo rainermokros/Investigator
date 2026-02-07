@@ -68,8 +68,8 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 **Goal**: Build production-ready system with data quality monitoring, ensemble models, futures integration, and execution optimization
 **Depends on**: Phase 9 (Trading System Infrastructure)
-**Plans**: 3/6 complete (completed 2026-01-31)
-**Estimated Duration**: ~1 day
+**Plans**: 3/7 complete (completed 2026-01-31)
+**Estimated Duration**: ~1-2 days
 
 **Focus Areas:**
 - Data Quality (40%) - Anomaly detection, validation pipeline, correlation tracking
@@ -110,22 +110,27 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
   - Regime-specific ensemble weights
 
 - [ ] **10-05: Market Correlation & Crowding Detection**
+  - Multi-symbol correlation matrix (70+ ETFs)
+  - Crowding detector (open interest skew, put/call ratio)
+  - Volume spike detection (>2x average)
+  - Correlation divergence alerts
+  - Crowding dashboard with heatmap
 
-- [ ] **10-05: Execution Optimization**
-  - Randomized entry times (don't be predictable)
-  - Limit order best practices enforcement
-  - Avoid obvious support/resistance levels
-  - Slippage analysis and minimization
-  - Order timing optimization
+- [ ] **10-06: Execution Optimization**
+  - Randomized entry times (0-60s jitter per strategy)
+  - Limit order best practices (default to limit, market fallback)
+  - Avoid obvious support/resistance levels (round numbers)
+  - Slippage analysis and tracking
+  - Execution quality dashboard
 
-- [ ] **10-06: Technical Debt Cleanup** (20% allocation)
+- [ ] **10-07: Technical Debt Cleanup** (20% allocation)
   - Consolidate 6.* hotfixes into clean architecture
   - Remove duplicate phases (06-options-strategies vs 6-options-strategies)
   - Standardize naming conventions
   - Modular architecture for rapid pivots
   - Code quality metrics dashboard
 
-**Details:** Run `/gsd:plan-phase 10` to break down into detailed plans.
+**Details:** Plans created in `.planning/phases/v6/10-system-robustness-competitive-edge/`
 
 ---
 
@@ -172,6 +177,5 @@ Additional enhancements based on validation results and backtesting analysis.
 | 1. V4 Codebase Analysis | v1.0 | 3/3 | Complete | 2026-01-26 |
 | 8. Futures Data Collection | v1.0 | 3/3 | Complete | 2026-01-30 |
 | 9. Trading System Infrastructure | v1.1 | 5/5 | Complete | 2026-01-31 |
-| 10. System Robustness & Competitive Edge | v1.1 | 3/6 | In progress | 2026-01-31 |
+| 10. System Robustness & Competitive Edge | v1.1 | 3/7 | In progress | 2026-01-31 |
 | 11. Backtesting & Validation | v1.1 | 0/2 | Not started | - |
-
