@@ -44,6 +44,7 @@ from v6.strategy_builder.strategy_selector import StrategySelector
 from v6.strategy_builder.decision_engine.engine import DecisionEngine
 from v6.strategy_builder.repository import StrategyRepository
 from v6.risk_manager.trading_workflows.entry import EntryWorkflow
+from v6.risk_manager.trading_workflows.regime_sizing import RegimeAwarePositionSizer
 from v6.system_monitor.execution_engine.engine import OrderExecutionEngine
 from v6.utils.ib_connection import IBConnectionManager
 from v6.system_monitor.alert_system.manager import AlertManager
@@ -106,14 +107,19 @@ async def initialize_entry_workflow(
     logger.success("✓ StrategyRepository initialized")
 
     # 6. Entry Workflow (uses StrategyBuilderFactory internally)
+    # 6a. Regime-Aware Position Sizer (for dynamic position sizing based on market regime)
+    regime_sizer = RegimeAwarePositionSizer()
+    logger.success("✓ RegimeAwarePositionSizer initialized (high_vol=0.5x, crash=0.25x)")
+
     entry_workflow = EntryWorkflow(
         decision_engine=decision_engine,
         execution_engine=execution_engine,
         strategy_repo=strategy_repo,
         max_portfolio_delta=0.3,  # 30 delta limit
         max_positions_per_symbol=5,
+        regime_sizer=regime_sizer,  # Enable regime-based position sizing
     )
-    logger.success("✓ EntryWorkflow initialized (uses StrategyBuilderFactory)")
+    logger.success("✓ EntryWorkflow initialized (uses StrategyBuilderFactory + regime sizing)")
 
     # 7. Price Service (for consistent underlying pricing)
     price_service = UnderlyingPriceService(ib_conn=ib_conn)
