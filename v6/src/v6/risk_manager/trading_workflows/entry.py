@@ -64,6 +64,8 @@ from v6.strategy_builder.models import (
     StrategyType,
 )
 from v6.strategy_builder.repository import StrategyRepository
+from v6.risk_manager.trading_workflows.regime_sizing import RegimeAwarePositionSizer
+from v6.strategy_builder.decision_engine.enhanced_market_regime import EnhancedMarketRegimeDetector
 
 # Alias for backward compatibility
 PortfolioLimitExceeded = PortfolioLimitExceededError
@@ -107,6 +109,7 @@ class EntryWorkflow:
         max_portfolio_delta: float = 0.3,
         max_positions_per_symbol: int = 5,
         portfolio_limits=None,
+        regime_sizer: RegimeAwarePositionSizer = None,  # Optional - regime-based sizing
     ):
         """
         Initialize entry workflow.
@@ -119,6 +122,7 @@ class EntryWorkflow:
             max_portfolio_delta: Maximum net portfolio delta allowed
             max_positions_per_symbol: Maximum positions per symbol
             portfolio_limits: Optional PortfolioLimitsChecker for risk validation
+            regime_sizer: Optional RegimeAwarePositionSizer for regime-based sizing
         """
         self.decision_engine = decision_engine
         self.execution_engine = execution_engine
@@ -127,6 +131,7 @@ class EntryWorkflow:
         self.max_portfolio_delta = max_portfolio_delta
         self.max_positions_per_symbol = max_positions_per_symbol
         self.portfolio_limits = portfolio_limits
+        self.regime_sizer = regime_sizer
         self.logger = logger
 
     async def evaluate_entry_signal(
@@ -295,6 +300,37 @@ class EntryWorkflow:
             raise ValueError(f"Strategy validation failed: {strategy}")
 
         self.logger.info(f"✓ Strategy built: {strategy}")
+
+        # Step 1.25: Apply regime-aware position sizing if configured
+        if self.regime_sizer:
+            original_quantity = params.get("quantity", 1)
+
+            # Get market context for regime detection
+            iv_rank = params.get("iv_rank", 50.0)
+            vix = params.get("vix", 18.0)
+            underlying_price = params.get("underlying_price", strategy.legs[0].underlying_price if strategy.legs else 0.0)
+
+            adjusted_quantity = await self.regime_sizer.adjust_position_size(
+                symbol=symbol,
+                base_quantity=original_quantity,
+                current_iv_rank=iv_rank,
+                current_vix=vix,
+                underlying_price=underlying_price,
+            )
+
+            if adjusted_quantity != original_quantity:
+                self.logger.info(
+                    f"Regime-aware sizing applied: {symbol} "
+                    f"{original_quantity} -> {adjusted_quantity}"
+                )
+
+                # Rebuild strategy with adjusted quantity
+                params["quantity"] = adjusted_quantity
+                strategy = await builder.build(symbol, underlying_price, params)
+
+                # Validate again with new quantity
+                if not builder.validate(strategy):
+                    raise ValueError(f"Strategy validation failed after regime adjustment: {strategy}")
 
         # Step 1.5: Check portfolio limits (if checker provided)
         if self.portfolio_limits:
