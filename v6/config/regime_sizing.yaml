@@ -1,0 +1,37 @@
+# Regime-Aware Position Sizing Configuration
+#
+# Defines position size multipliers based on market regime.
+# During volatile conditions, position sizes are reduced to manage risk.
+#
+# Multipliers are applied to base quantity:
+#   adjusted_quantity = base_quantity * multiplier
+#
+# Minimum adjusted quantity is always 1 (unless base is 0)
+
+regime_size_multipliers:
+  # Low volatility - full size
+  low_volatility: 1.0
+
+  # Normal conditions - full size
+  normal: 1.0
+
+  # High volatility - half size
+  high_volatility: 0.5
+
+  # Crash conditions - quarter size
+  crash: 0.25
+
+  # Bullish trend - full size
+  bullish_trend: 1.0
+
+  # Bearish trend - reduced size
+  bearish_trend: 0.75
+
+  # Transition/uncertain - reduced size
+  transition: 0.75
+
+# Notes:
+# - "derived_regime" from EnhancedMarketRegimeDetector is used for matching
+# - Falls back to outlook + iv_level combination if derived_regime not found
+# - Multipliers can be adjusted based on risk appetite
+# - Values between 0.0 and 1.0 reduce size, >1.0 increase size
