@@ -337,3 +337,42 @@ class SchedulerConfigTable:
             logger.error(f"Invalid frequency: {frequency}. Must be one of {valid_freqs}")
             return False
         return self.update_task(task_name, {"frequency": frequency})
+
+    def ensure_execute_best_strategies_exists(self) -> bool:
+        """
+        Ensure execute_best_strategies task exists in the table.
+        Adds it if missing (for existing installations).
+
+        Returns:
+            True if task exists or was added successfully
+        """
+        try:
+            df = self.get_all_tasks()
+            existing = df.filter(pl.col("task_name") == "execute_best_strategies")
+
+            if len(existing) > 0:
+                logger.debug("execute_best_strategies task already exists")
+                return True
+
+            # Task doesn't exist, add it
+            task = SchedulerTask(
+                task_name="execute_best_strategies",
+                description="Execute best strategies for SPY/QQQ/IWM",
+                script_path="scripts/execute_best_strategies.py",
+                enabled=True,
+                frequency="daily",
+                schedule_time="10:00",
+                market_phase="market_open",
+                require_market_open=True,
+                priority=25,
+                max_retries=1,
+                timeout_seconds=600,
+            )
+
+            write_deltalake(str(self.table_path), pl.DataFrame([task.to_dict()]), mode="append")
+            logger.info("✓ Added execute_best_strategies task to scheduler config")
+            return True
+
+        except Exception as e:
+            logger.error(f"Failed to ensure execute_best_strategies exists: {e}")
+            return False
