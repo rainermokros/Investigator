@@ -1,13 +1,14 @@
 {
-  "workflow_mode": "interactive",
-  "depth": "standard",
+  "model_profile": "quality",
+  "mode": "yolo",
+  "depth": "comprehensive",
   "gates": {
     "confirm_phases": true,
     "confirm_roadmap": true,
     "confirm_plans": true
   },
   "parallelization": {
-    "max_concurrent_agents": 3,
+    "max_concurrent_agents": 6,
     "skip_checkpoints": false,
     "min_plans_for_parallel": 2
   }
