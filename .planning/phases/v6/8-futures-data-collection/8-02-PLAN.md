@@ -2,174 +2,162 @@
 phase: 8-futures-data-collection
 plan: 02
 type: execute
+wave: 1
 depends_on: ['8-01']
-files_modified: [v6/src/v6/dashboard/data/futures_data.py, v6/src/v6/core/futures_analyzer.py, v6/src/v6/dashboard/pages/6_futures.py, v6/src/v6/dashboard/app.py]
+files_modified: [v6/src/v6/data/futures_persistence.py, v6/scripts/collect_futures_snapshots.py]
+autonomous: true
+
+must_haves:
+  truths:
+    - "Futures snapshots written to Delta Lake with idempotent deduplication"
+    - "Table partitioned by symbol and date for efficient time-series queries"
+    - "Batch writer buffers writes (60s interval) to avoid small files problem"
+    - "Collection script runs every 15 minutes via cron"
+  artifacts:
+    - path: "v6/src/v6/data/futures_persistence.py"
+      provides: "Delta Lake persistence for futures data"
+      exports: ["FuturesSnapshotsTable", "DeltaLakeFuturesWriter", "FuturesDataReader"]
+    - path: "v6/scripts/collect_futures_snapshots.py"
+      provides: "Cron-friendly futures collection script"
+      contains: "async main"
+    - path: "data/lake/futures_snapshots"
+      provides: "Delta Lake table with futures time-series data"
+  key_links:
+    - from: "v6/scripts/collect_futures_snapshots.py"
+      to: "v6/src/v6/data/futures_persistence.py"
+      via: "FuturesSnapshotsTable.write_snapshots"
+      pattern: "write_snapshots.*snapshots"
+    - from: "v6/src/v6/data/futures_persistence.py"
+      to: "data/lake/futures_snapshots"
+      via: "write_deltalake with partitioning"
+      pattern: "write_deltalake.*partition_by"
 ---
 
 <objective>
-Integrate futures data into dashboard and create analysis tools to assess predictive value after 2-4 weeks of data accumulation.
+Create Delta Lake persistence layer for futures data with partitioning, batch writing, and idempotent deduplication.
 
-Purpose: Make futures data visible in real-time dashboard and create analysis tools to determine if futures improve entry signal prediction.
+Purpose: Store futures snapshots efficiently for time-series queries and correlation analysis. Partition by symbol and date for fast historical queries. Batch writes to avoid Delta Lake small files problem.
 
-Output: Working futures dashboard with real-time display and correlation analysis tools.
+Output: Working futures persistence layer and collection script ready for cron deployment.
 </objective>
 
 <execution_context>
-@~/.claude/get-shit-done/workflows/execute-plan.md
-@.planning/STATE.md
-@.planning/phases/8-futures-data-collection/8-02-PLAN.md
+@/home/bigballs/.claude/get-shit-done/workflows/execute-plan.md
+@/home/bigballs/.claude/get-shit-done/templates/summary.md
 </execution_context>
 
 <context>
 @.planning/PROJECT.md
 @.planning/ROADMAP.md
 @.planning/STATE.md
-@v6/src/v6/dashboard/app.py
-@v6/src/v6/dashboard/data/position_data.py
-@v6/src/v6/data/delta_persistence.py
-@.planning/phases/8-futures-data-collection/8-01-PLAN.md
+@.planning/phases/v6/8-futures-data-collection/8-CONTEXT.md
+@.planning/phases/v6/8-futures-data-collection/8-RESEARCH.md
+@.planning/phases/v6/8-futures-data-collection/8-01-PLAN.md
 </context>
 
 <tasks>
 
 <task type="auto">
-  <name>Task 1: Create futures data loader for dashboard</name>
-  <files>v6/src/v6/dashboard/data/futures_data.py</files>
+  <name>Task 1: Create Delta Lake futures persistence layer</name>
+  <files>v6/src/v6/data/futures_persistence.py</files>
   <action>
-    Create futures data loader module:
-    - Load latest futures snapshots from Delta Lake futures_snapshots table
-    - Cache with TTL=30s (reduce database queries)
-    - Methods:
-      - get_latest_snapshots() -> Dict[str, FuturesSnapshot] (ES, NQ, RTY)
-      - get_historical_snapshots(symbol: str, hours: int) -> DataFrame
-      - get_change_metrics(symbol: str) -> Dict[str, float] (1h, 4h, overnight, daily)
-    - Error handling: return empty dict if no data available
-    - Use existing delta_writer.py patterns for Delta Lake queries
+    Create futures persistence module with three classes:
+
+    **FuturesSnapshotsTable:**
+    - __init__(table_path: str = "data/lake/futures_snapshots")
+    - _ensure_table_exists() - creates table with schema if not exists
+    - get_table() -> DeltaTable
+    - write_snapshots(snapshots: List[dict]) -> int with idempotent deduplication
+    - read_latest_snapshots(symbol: Optional[str], limit: int) -> pl.DataFrame
+    - read_time_range(symbol, start, end, fields) -> pl.DataFrame
+    - get_stats() -> dict
+
+    Schema (Polars):
+    - timestamp: Datetime("us"), symbol: String
+    - bid, ask, last: Float64
+    - volume, open_interest: Int64
+    - implied_vol: Float64
+    - change_1h, change_4h, change_overnight, change_daily: Float64
+    - expiry: String, is_front_month: Boolean
+    - date: Date (for partitioning)
+
+    **DeltaLakeFuturesWriter:**
+    - __init__(table, batch_interval=60, batch_size=100)
+    - async on_snapshot(snapshot: dict) -> None (buffers writes)
+    - async start_batch_writing() -> None
+    - async stop_batch_writing() -> None (flushes buffer)
+    - _batch_writing_loop() background task
+
+    **FuturesDataReader:**
+    - __init__(table)
+    - read_latest_snapshots(symbol, limit)
+    - read_time_range(symbol, start, end, fields)
+    - calculate_correlation(symbol1, symbol2, days, field)
+    - read_time_travel(symbol, version)
+
+    Per RESEARCH Pattern 3: Partition by symbol AND date for efficient queries.
+    Per RESEARCH Pattern 4: Batch writes with 60s flush interval.
+    Per CONTEXT: No retention limit - keep historical data indefinitely.
   </action>
-  <verify>Can load latest ES snapshot from Delta Lake, cache works (30s TTL), empty dict returned when no data</verify>
-  <done>Futures data loader created with caching and Delta Lake integration</done>
+  <verify>FuturesSnapshotsTable creates Delta Lake table, write_snapshots persists data, partitions created (symbol=ES/, date=2026-01-27/)</verify>
+  <done>Delta Lake persistence layer with partitioning, batch writing, and idempotent deduplication</done>
 </task>
 
 <task type="auto">
-  <name>Task 2: Implement futures correlation analyzer</name>
-  <files>v6/src/v6/core/futures_analyzer.py</files>
+  <name>Task 2: Create cron-friendly collection script</name>
+  <files>v6/scripts/collect_futures_snapshots.py</files>
   <action>
-    Create futures analysis module for correlation analysis:
-    - Calculate rolling correlations between futures and spot:
-      - ES vs SPY, NQ vs QQQ, RTY vs IWM
-    - Lead-lag analysis:
-      - Test if futures move X minutes before spot (5, 15, 30, 60 min leads)
-      - Calculate correlation at different lead times
-    - Predictive value assessment:
-      - Measure futures directional accuracy vs subsequent spot moves
-      - Calculate signal-to-noise ratio
-    - Methods:
-      - calculate_correlation(futures_symbol: str, spot_symbol: str, days: int) -> float
-      - calculate_lead_lag(futures_symbol: str, spot_symbol: str, max_lead_minutes: int) -> Dict[int, float]
-      - assess_predictive_value(futures_symbol: str, spot_symbol: str, days: int) -> Dict[str, float]
-    - Return empty dict with warning if insufficient data (< 7 days)
-  </action>
-  <verify>Can calculate ES vs SPY correlation, lead-lag analysis works with test data, insufficient data warning appears</verify>
-  <done>Futures correlation analyzer implemented with lead-lag and predictive value analysis</done>
-</task>
+    Create collection script with:
+    - CLI args: --symbols (ES,NQ,RTY), --timeout (60s), --ib-host, --ib-port, --client-id, --dry-run
+    - parse_args() function
+    - async collect_futures() main function:
+      - Initialize IBConnectionManager
+      - Create FuturesFetcher and FuturesSnapshotsTable
+      - Call subscribe_to_futures()
+      - Convert snapshots to dict format
+      - Write to Delta Lake (unless dry-run)
+      - Return count of snapshots collected
+    - Proper exit codes: 0 (success), 1 (recoverable), 2 (fatal)
+    - Logging with loguru (INFO level, formatted output)
 
-<task type="auto">
-  <name>Task 3: Create futures dashboard page</name>
-  <files>v6/src/v6/dashboard/pages/6_futures.py</files>
-  <action>
-    Create Streamlit dashboard page for futures monitoring:
-    - Page title: "Futures Data"
-    - Real-time futures display table:
-      - Columns: Symbol, Bid, Ask, Last, Volume, Change 1H, Change 4H, Change Overnight, Change Daily
-      - Color coding: green for positive changes, red for negative
-      - Auto-refresh every 30s (st.cache_data with TTL)
-    - Futures vs spot comparison charts:
-      - Line chart: ES vs SPY (last 4 hours)
-      - Line chart: NQ vs QQQ (last 4 hours)
-      - Line chart: RTY vs IWM (last 4 hours)
-      - Dual y-axis (futures price, spot price)
-    - Correlation analysis section:
-      - Display correlation coefficients (ES-SPY, NQ-QQQ, RTY-IWM)
-      - Lead-lag analysis results (if sufficient data)
-      - Predictive value assessment (if sufficient data)
-      - Warning message if < 7 days of data: "Data collection in progress. Analysis available after 7 days."
-    - Use existing dashboard patterns (pages/1_overview.py, pages/2_positions.py)
-  </action>
-  <verify>Dashboard page loads without errors, futures table displays with color coding, charts render with historical data, warning appears with insufficient data</verify>
-  <done>Futures dashboard page created with real-time display and correlation analysis</done>
-</task>
+    Per CONTEXT decision: Collect futures snapshots every 15 minutes.
+    Per CONTEXT: Collect 24/7 - futures trade 23 hours/day.
 
-<task type="auto">
-  <name>Task 4: Update dashboard app navigation</name>
-  <files>v6/src/v6/dashboard/app.py</files>
-  <action>
-    Update main dashboard app to include futures page:
-    - Add Page 6: "Futures" to navigation (after Page 5: System Health)
-    - Import futures page: from pages.6_futures import show_futures_page
-    - Add to page routing: PAGES.append({"name": "Futures", "func": show_futures_page})
-    - Ensure page order: Overview, Positions, Decisions, Risk, Alerts, Futures, System Health
+    Usage examples in docstring:
+    ```bash
+    python scripts/collect_futures_snapshots.py
+    python scripts/collect_futures_snapshots.py --symbols ES,NQ --dry-run
+    ```
+
+    Cron recommendation in comments:
+    */15 6-22 * * 1-5 (every 15 min, 6am-10pm ET, weekdays)
   </action>
-  <verify>Dashboard app loads without errors, Futures page appears in navigation, clicking navigates to futures page</verify>
-  <done>Dashboard app updated with futures page in navigation</done>
+  <verify>Script runs with --help, collects ES,NQ,RTY with --dry-run, writes to Delta Lake without --dry-run, exit codes correct</verify>
+  <done>Cron-friendly collection script with CLI args and proper error handling</done>
 </task>
 
 </tasks>
 
 <verification>
 Before declaring plan complete:
-- [ ] Futures data loader loads snapshots from Delta Lake with 30s cache
-- [ ] Correlation analyzer calculates ES vs SPY correlation with test data
-- [ ] Dashboard page displays futures table with color coding
-- [ ] Charts render with historical data (4-hour view)
-- [ ] Navigation includes Futures page
-- [ ] Warning message appears with insufficient data (< 7 days)
+- [ ] Delta Lake table created at data/lake/futures_snapshots
+- [ ] Partitions exist: symbol=ES/, symbol=NQ/, symbol=RTY/
+- [ ] Date partition folders within symbol partitions
+- [ ] write_snapshots is idempotent (re-running doesn't duplicate)
+- [ ] Batch writer buffers and flushes correctly
+- [ ] Collection script runs successfully with --dry-run
+- [ ] Collection script writes data without --dry-run
 </verification>
 
 <success_criteria>
-
-- Futures data visible in dashboard with real-time updates
-- Correlation analysis tools functional (ready for 2-4 week assessment)
-- Dashboard displays futures vs spot comparison charts
-- Lead-lag analysis working (detect if futures lead spot)
-- Ready to collect data for 2-4 weeks before assessing predictive value
-
+- Futures snapshots persisting to Delta Lake with correct schema
+- Partition by symbol and date working (queryable by time range)
+- Idempotent writes (no duplicates on retry)
+- Batch writer avoiding small files problem
+- Collection script ready for cron deployment
+- Ready for Plan 3 (Dashboard & analysis tools)
 </success_criteria>
 
 <output>
-After completion, create `.planning/phases/8-futures-data-collection/8-02-SUMMARY.md`:
-
-# Phase 8 Plan 2: Dashboard Integration & Analysis Summary
-
-**Futures dashboard integration with real-time display and correlation analysis tools**
-
-## Accomplishments
-
-- Futures data loader with Delta Lake integration and 30s caching
-- Correlation analyzer for ES-SPY, NQ-QQQ, RTY-IWM with lead-lag analysis
-- Streamlit futures dashboard page with real-time display and charts
-- Dashboard navigation updated to include futures monitoring
-
-## Files Created/Modified
-
-- `v6/src/v6/dashboard/data/futures_data.py` - Futures data loader with caching
-- `v6/src/v6/core/futures_analyzer.py` - Correlation and lead-lag analysis
-- `v6/src/v6/dashboard/pages/6_futures.py` - Futures monitoring dashboard page
-- `v6/src/v6/dashboard/app.py` - Updated navigation to include futures page
-
-## Deviations from Plan
-
-None expected - standard dashboard integration.
-
-## Issues Encountered
-
-None expected.
-
-## Next Step
-
-Phase 8 complete. System now collecting futures data (ES, NQ, RTY) with dashboard visibility. Ready for 2-4 week data accumulation period before analyzing predictive value.
-
-**Future Work** (after 2-4 weeks):
-- Run correlation analysis to assess predictive value
-- If valuable: Integrate futures signals into DecisionEngine (priority rule 0: pre-market futures surge)
-- If not valuable: Continue collection for research, add to documentation
-
+After completion, create `.planning/phases/v6/8-futures-data-collection/8-02-SUMMARY.md`
+</output>

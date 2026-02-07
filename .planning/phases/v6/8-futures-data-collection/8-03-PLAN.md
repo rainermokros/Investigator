@@ -2,227 +2,227 @@
 phase: 8-futures-data-collection
 plan: 03
 type: execute
-depends_on: ['8-02']
-files_modified: [v6/src/v6/data/delta_persistence.py, v6/src/v6/dashboard/pages/1_positions.py, v6/src/v6/dashboard/pages/2_portfolio.py, v6/scripts/optimize_tables.py]
+wave: 2
+depends_on: ['8-01', '8-02']
+files_modified: [v6/src/v6/system_monitor/futures_analyzer/futures_analyzer.py, v6/src/v6/system_monitor/dashboard/data/futures_data.py, v6/src/v6/system_monitor/dashboard/pages/6_futures.py, v6/src/v6/system_monitor/dashboard/app.py]
+autonomous: true
+
+must_haves:
+  truths:
+    - "Dashboard displays ES, NQ, RTY futures with real-time updates"
+    - "Correlation analysis calculates ES-SPY, NQ-QQQ, RTY-IWM correlations"
+    - "Lead-lag analysis detects if futures movements lead spot ETFs"
+    - "7-day data requirement enforced before showing analysis"
+    - "Cache refresh button clears Streamlit cache and reruns"
+  artifacts:
+    - path: "v6/src/v6/system_monitor/futures_analyzer/futures_analyzer.py"
+      provides: "Correlation and lead-lag analysis"
+      exports: ["FuturesAnalyzer"]
+    - path: "v6/src/v6/system_monitor/dashboard/data/futures_data.py"
+      provides: "Dashboard data loader with caching"
+      exports: ["get_latest_snapshots", "get_historical_snapshots"]
+    - path: "v6/src/v6/system_monitor/dashboard/pages/6_futures.py"
+      provides: "Streamlit futures monitoring page"
+      contains: "show_futures_page"
+    - path: "v6/src/v6/system_monitor/dashboard/app.py"
+      provides: "Dashboard navigation with futures link"
+  key_links:
+    - from: "v6/src/v6/system_monitor/dashboard/pages/6_futures.py"
+      to: "v6/src/v6/system_monitor/futures_analyzer/futures_analyzer.py"
+      via: "FuturesAnalyzer.calculate_correlation"
+      pattern: "FuturesAnalyzer.*calculate"
+    - from: "v6/src/v6/system_monitor/dashboard/data/futures_data.py"
+      to: "data/lake/futures_snapshots"
+      via: "DeltaTable.to_pandas"
+      pattern: "DeltaTable.*to_pandas"
 ---
 
 <objective>
-Implement quick performance optimizations identified in data structure review: date partitioning for faster queries, Z-ordering for time-series performance, and cache refresh buttons for better UX.
+Build dashboard integration and analysis tools to visualize futures data and assess predictive value over time.
 
-Purpose: Apply low-effort, high-impact performance improvements identified in Phase 8 data structure review (2026-01-28).
+Purpose: Make futures data visible in real-time dashboard and create correlation analysis tools to determine if futures improve entry signal prediction. After 2-4 weeks of data accumulation, we can assess predictive value.
 
-Output: Faster dashboard queries, better time-series performance, improved user experience during active trading.
+Output: Working futures dashboard with real-time display, correlation analysis, and lead-lag detection.
 </objective>
 
 <execution_context>
-@~/.claude/get-shit-done/workflows/execute-plan.md
-@.planning/STATE.md
-@.planning/phases/8-futures-data-collection/8-03-PLAN.md
+@/home/bigballs/.claude/get-shit-done/workflows/execute-plan.md
+@/home/bigballs/.claude/get-shit-done/templates/summary.md
 </execution_context>
 
 <context>
 @.planning/PROJECT.md
 @.planning/ROADMAP.md
 @.planning/STATE.md
-@.planning/phases/8-futures-data-collection/8-02-SUMMARY.md
-@.planning/phases/8-futures-data-collection/8-DATA_STRUCTURE_REVIEW.md
-@v6/src/v6/data/delta_persistence.py
-@v6/src/v6/dashboard/pages/6_futures.py
-@v6/src/v6/dashboard/pages/1_positions.py
-@v6/src/v6/dashboard/pages/2_portfolio.py
+@.planning/phases/v6/8-futures-data-collection/8-CONTEXT.md
+@.planning/phases/v6/8-futures-data-collection/8-RESEARCH.md
+@.planning/phases/v6/8-futures-data-collection/8-01-PLAN.md
+@.planning/phases/v6/8-futures-data-collection/8-02-PLAN.md
 </context>
 
 <tasks>
 
 <task type="auto">
-  <name>Task 1: Add date partition to strategy_executions table</name>
-  <files>v6/src/v6/data/delta_persistence.py</files>
+  <name>Task 1: Implement futures correlation analyzer</name>
+  <files>v6/src/v6/system_monitor/futures_analyzer/futures_analyzer.py</files>
   <action>
-    Modify the DeltaLakePositionWriter to add date partitioning to strategy_executions table:
+    Create FuturesAnalyzer class with:
 
-    1. Update write_deltalake calls to include partition_by=["date"]
-    2. Ensure all writes include the date column (already exists in schema)
-    3. Update table initialization to use date partition
-    4. Add migration note in comments (existing tables won't auto-partition, new writes will be partitioned)
+    **Core Methods:**
+    - calculate_correlation(futures_symbol: str, spot_symbol: str, days: int = 7) -> float
+      - Rolling correlation between futures and spot ETFs
+      - Uses Polars correlation calculation
+      - Returns -1 to 1 correlation coefficient
+      - Minimum 7 days data requirement (returns None if insufficient)
 
-    **Why**: Partitioning by date enables:
-    - Faster time-range queries (dashboard filters by recent dates)
-    - Efficient data pruning (drop old partitions)
-    - Better performance for dashboard time-range filters
+    - calculate_lead_lag(futures_symbol: str, spot_symbol: str, max_lead_minutes: int = 60, days: int = 7) -> Dict[int, float]
+      - Tests if futures movements lead spot by X minutes
+      - Lead times: 5, 15, 30, 60 minutes
+      - Returns correlation at each lead time
+      - Identifies optimal lead time
 
-    **Implementation**:
-    ```python
-    # In DeltaLakePositionWriter._write_strategy_execution
-    write_deltalake(
-        self.table_path,
-        df,
-        mode="append",
-        partition_by=["date"],  # Add this
-        engine="rust"
-    )
-    ```
+    - assess_predictive_value(futures_symbol: str, spot_symbol: str, days: int = 7) -> Dict[str, Any]
+      - Directional accuracy: % correct directional predictions
+      - Signal-to-noise ratio: corr² / (1 - corr²)
+      - Optimal lead time identification
+      - Lead improvement vs base correlation
 
-    **Note**: Existing unpartitioned data will remain as-is. New writes will be partitioned. Consider backfilling if needed (optional).
+    **Technical Details:**
+    - Delta Lake time-travel queries via FuturesDataReader
+    - Asof joins for timestamp matching (1-minute tolerance)
+    - Null value handling and data validation
+    - Futures-ETF mappings: ES→SPY, NQ→QQQ, RTY→IWM
+    - Data sources: futures_snapshots and option_snapshots (underlying_price)
+
+    Per RESEARCH Pattern 5: Use asof joins to align futures and spot data on timestamp.
   </action>
-  <verify>Check that new strategy_executions writes create date partition folders in data/lake/strategy_executions/</verify>
-  <done>strategy_executions table now partitioned by date, faster time-range queries</done>
+  <verify>FuturesAnalyzer calculates ES vs SPY correlation, lead-lag analysis returns dict with 4 lead times, insufficient data returns None with warning</verify>
+  <done>Futures correlation analyzer with lead-lag and predictive value assessment</done>
 </task>
 
 <task type="auto">
-  <name>Task 2: Add Z-ordering optimization for time-series queries</name>
-  <files>v6/src/v6/data/delta_persistence.py, v6/scripts/optimize_tables.py</files>
+  <name>Task 2: Create futures data loader for dashboard</name>
+  <files>v6/src/v6/system_monitor/dashboard/data/futures_data.py</files>
   <action>
-    Implement Z-ordering optimization for frequently queried time-series tables:
+    Create futures data loader module with:
+    - get_latest_snapshots() -> Dict[str, dict]
+      - Loads latest snapshots from Delta Lake
+      - Uses @st.cache_data(ttl=30) for caching
+      - Returns {symbol: {last, bid, ask, changes...}}
 
-    1. Create `scripts/optimize_tables.py` with periodic optimization job
-    2. Apply Z-ordering on timestamp column for tables with time-series queries:
-       - futures_snapshots (already Z-ordered by timestamp in review recommendation)
-       - position_updates
-       - option_snapshots
-    3. Add helper function to optimize after writes
+    - get_historical_snapshots(symbol: str, hours: int = 4) -> pl.DataFrame
+      - Time-series data for charts
+      - Cached with TTL=30
 
-    **Why**: Z-ordering colocates data with similar timestamp values, improving:
-    - Time-range query performance (futures historical charts)
-    - Correlation analysis speed (futures vs spot joins)
-    - Data freshness queries
+    - get_change_metrics(symbol: str) -> Dict[str, float]
+      - Returns 1h, 4h, overnight, daily changes
+      - Cached with TTL=30
 
-    **Implementation**:
-    ```python
-    # scripts/optimize_tables.py
-    from deltalake import DeltaTable
-    import polars as pl
+    - format_change(value: float) -> str with color
+      - Returns formatted string with color indicator
 
-    def optimize_futures_table(table_path: str = "data/lake/futures_snapshots"):
-        """Optimize futures table with Z-ordering on timestamp."""
-        dt = DeltaTable(table_path)
-        dt.optimize.z_order(["timestamp"])
-        print(f"Optimized {table_path} with Z-order on timestamp")
-
-    def optimize_all_tables():
-        """Optimize all time-series tables."""
-        tables = [
-            "data/lake/futures_snapshots",
-            "data/lake/position_updates",
-            "data/lake/option_snapshots",
-        ]
-        for table in tables:
-            try:
-                optimize_futures_table(table)
-            except Exception as e:
-                print(f"Failed to optimize {table}: {e}")
-
-    if __name__ == "__main__":
-        optimize_all_tables()
-    ```
-
-    4. Update delta_persistence.py to call optimization after batch writes (optional, can be separate cron job)
+    - Error handling: return empty dict/DataFrame if no data
+    - Use existing dashboard data patterns (position_data.py, portfolio.py)
   </action>
-  <verify>Run optimize_tables.py script, verify it completes without errors on existing tables</verify>
-  <done>Z-ordering applied to time-series tables, improved query performance for time-range and correlation queries</done>
+  <verify>get_latest_snapshots returns ES, NQ, RTY data from Delta Lake, cache works (30s TTL), empty dict when no data available</verify>
+  <done>Futures data loader with Streamlit caching and Delta Lake integration</done>
 </task>
 
 <task type="auto">
-  <name>Task 3: Add cache refresh buttons to positions and portfolio pages</name>
-  <files>v6/src/v6/dashboard/pages/1_positions.py, v6/src/v6/dashboard/pages/2_portfolio.py</files>
+  <name>Task 3: Create futures dashboard page</name>
+  <files>v6/src/v6/system_monitor/dashboard/pages/6_futures.py</files>
   <action>
-    Add manual cache refresh buttons to positions and portfolio dashboard pages (pattern already exists in futures page):
+    Create Streamlit dashboard page with:
 
-    1. Copy pattern from `pages/6_futures.py` cache refresh implementation
-    2. Add refresh button to positions page sidebar
-    3. Add refresh button to portfolio page sidebar
-    4. Use st.cache_data.clear() and st.rerun() on click
+    **Real-Time Display:**
+    - Page title: "Futures Data"
+    - Futures snapshot table (ES, NQ, RTY)
+    - Columns: Symbol, Bid, Ask, Last, Volume, Change 1H, Change 4H, Change Overnight, Change Daily
+    - Color-coded changes (green for positive, red for negative)
+    - Data freshness indicator (timestamp of latest snapshot)
+    - Cache refresh button in sidebar (st.cache_data.clear() + st.rerun())
+    - Auto-refresh toggle (default: off)
 
-    **Why**: During active trading, 30-second cache means stale data. Manual refresh gives users control.
+    **Historical Charts:**
+    - 4-hour price history for each futures contract
+    - Line charts with min/max statistics
+    - Expandable sections per symbol
 
-    **Implementation** (from futures page pattern):
-    ```python
-    # In positions page
-    with st.sidebar:
-        st.header("Controls")
-        if st.button("🔄 Refresh Now"):
-            st.cache_data.clear()
-            st.success("Cache cleared!")
-            st.rerun()
+    **Correlation Analysis (after 7 days):**
+    - Correlation coefficients display (ES-SPY, NQ-QQQ, RTY-IWM)
+    - Color-coded by strength (≥0.8 strong, ≥0.5 moderate, <0.5 weak)
+    - Three-column metrics layout
 
-        st.caption("Auto-refresh every 30s")
-    ```
+    **Lead-Lag Analysis:**
+    - Lead time results: 5, 15, 30, 60 minute correlations
+    - Optimal lead time highlighted
+    - Expandable sections per pair
 
-    **Files to modify**:
-    - v6/src/v6/dashboard/pages/1_positions.py
-    - v6/src/v6/dashboard/pages/2_portfolio.py
+    **Predictive Value Assessment:**
+    - Directional accuracy percentage
+    - Signal-to-noise ratio
+    - Overall assessment (strong/moderate/weak)
+    - Integration recommendations
 
-    **Note**: Futures page (6_futures.py) already has this - just copy the pattern.
+    **Data Collection Progress:**
+    - 7-day data requirement warning
+    - Progress percentage indicator
+    - Start/end timestamps display
+
+    Use existing dashboard patterns (pages/1_positions.py, pages/2_portfolio.py)
   </action>
-  <verify>Load positions and portfolio pages, verify refresh buttons appear in sidebar, clicking clears cache and refreshes data</verify>
-  <done>Cache refresh buttons added to positions and portfolio pages, improved UX during active trading</done>
+  <verify>Dashboard page loads, futures table displays with color coding, charts render with 4-hour data, 7-day warning appears when insufficient data, refresh button clears cache</verify>
+  <done>Futures dashboard page with real-time display and correlation analysis</done>
+</task>
+
+<task type="auto">
+  <name>Task 4: Update dashboard app navigation</name>
+  <files>v6/src/v6/system_monitor/dashboard/app.py</files>
+  <action>
+    Update main dashboard app:
+    - Import futures page: from pages.6_futures import show_futures_page
+    - Add to PAGES list: {"name": "Futures", "func": show_futures_page}
+    - Position in navigation: After "Paper Trading" page
+    - Icon: Use appropriate icon or emoji (📊)
+    - Update home page documentation if present
+    - Ensure page routing includes new page
+
+    Navigation order:
+    1. Overview (Home)
+    2. Positions
+    3. Portfolio
+    4. Alerts (if enabled)
+    5. System Health
+    6. Paper Trading
+    7. Futures (NEW)
+  </action>
+  <verify>Dashboard app loads without errors, Futures page appears in navigation, clicking navigates to futures page</verify>
+  <done>Dashboard navigation updated with futures page link</done>
 </task>
 
 </tasks>
 
 <verification>
 Before declaring plan complete:
-- [ ] strategy_executions writes create date partition folders
-- [ ] optimize_tables.py script runs without errors
-- [ ] Z-ordering applied to futures_snapshots, position_updates, option_snapshots
-- [ ] Positions page has refresh button in sidebar
-- [ ] Portfolio page has refresh button in sidebar
-- [ ] Refresh buttons clear cache and reload data correctly
+- [ ] FuturesAnalyzer calculates ES vs SPY correlation with test data
+- [ ] Dashboard data loader loads from Delta Lake with 30s cache
+- [ ] Dashboard page displays futures table with color coding
+- [ ] Charts render with historical data (4-hour view)
+- [ ] Navigation includes Futures page
+- [ ] Warning message appears with insufficient data (< 7 days)
+- [ ] Refresh button clears cache and reloads
 </verification>
 
 <success_criteria>
-
-- All three optimizations implemented and tested
-- Dashboard queries faster due to date partitioning
-- Time-series queries faster due to Z-ordering
-- Users can manually refresh data on positions and portfolio pages
-- Existing functionality not broken
-
+- Futures data visible in dashboard with real-time updates
+- Correlation analysis tools functional (ready for 2-4 week assessment)
+- Dashboard displays futures vs spot comparison charts
+- Lead-lag analysis working (detects if futures lead spot)
+- Ready to collect data for 2-4 weeks before assessing predictive value
 </success_criteria>
 
 <output>
-After completion, create `.planning/phases/8-futures-data-collection/8-03-SUMMARY.md`:
+After completion, create `.planning/phases/v6/8-futures-data-collection/8-03-SUMMARY.md`
 
-# Phase 8 Plan 3: Performance Optimizations Summary
-
-**Quick performance wins: date partitioning, Z-ordering optimization, and cache refresh controls**
-
-## Accomplishments
-
-- Added date partitioning to strategy_executions for faster time-range queries
-- Implemented Z-ordering optimization script for time-series tables
-- Added cache refresh buttons to positions and portfolio pages
-
-## Files Created/Modified
-
-- `v6/src/v6/data/delta_persistence.py` - Added date partitioning to writes
-- `v6/scripts/optimize_tables.py` - Created Z-ordering optimization script
-- `v6/src/v6/dashboard/pages/1_positions.py` - Added cache refresh button
-- `v6/src/v6/dashboard/pages/2_portfolio.py` - Added cache refresh button
-
-## Performance Impact
-
-- Date partitioning: 2-5x faster time-range queries
-- Z-ordering: Improved time-series and correlation query performance
-- Cache refresh: Better UX during active trading
-
-## Deviations from Plan
-
-None expected - all optimizations are low-risk, high-impact changes.
-
-## Issues Encountered
-
-None expected.
-
-## Next Steps
-
-Phase 8 complete. Futures data collection system optimized and production-ready.
-
-**Optional Future Work** (Phase 8-04):
-- Unified data loader base class (refactoring)
-- Denormalize Greeks into strategy_executions (schema change)
-
-**Current Priority**:
-- Collect 2-4 weeks of futures data for correlation analysis
-- Assess predictive value and integrate into DecisionEngine if valuable
-
+**Note:** This completes Phase 8. The system is now ready for 2-4 weeks of data collection before assessing if futures improve entry signal prediction.
 </output>
