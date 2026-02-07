@@ -12,9 +12,9 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 
 Milestone: v1.1 Trading System Enhancements
 Phase: 10.5 of 11+ (Production Readiness)
-Plan: 1 of 1 complete
-Status: In progress (Phase 9 complete, Phase 10.5 started)
-Last activity: 2026-02-07 — Completed 10.5-01 (Live IBKR Strike Verification)
+Plan: 3 of 4 complete
+Status: In progress (Phase 10 complete, Phase 10.5 started)
+Last activity: 2026-02-07 — Completed 10.5-03 (Dynamic Client ID Management)
 
 Progress: ██████████░░ 95% (v1.0 complete, v1.1 in progress)
 
@@ -111,6 +111,14 @@ Recent decisions affecting current work:
 - Integration point before execute_entry (not before evaluate_entry_signal)
 - Warning-level logging for stale data rejections (for monitoring)
 
+**Phase 10.5 Decisions (10.5-02):**
+- Daily execution at 10:00 AM ET (after data collection at 8:00 AM and strategy analysis at 9:45 AM)
+- Market open requirement enforced via require_market_open=True (prevents off-hours execution)
+- Priority 25 ensures runs after data collection (priority 30+) but before other execution tasks
+- Completion markers written to data/lake/scheduler_config/completions with append mode for history
+- Graceful failure handling - completion marker write failures don't affect main execution
+- Helper method ensure_execute_best_strategies_exists() for backfilling tasks to existing installations
+
 ### Deferred Issues
 
 None yet.
@@ -143,6 +151,6 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-07
-Last action: Completed 10.5-01 (Live IBKR Strike Verification)
-Next action: Continue with remaining Phase 10.5 or Phase 11 plans
+Last action: Completed 10.5-02 (Unified Scheduler Integration)
+Next action: Continue with remaining Phase 10.5 plans (10.5-03, 10.5-04) or Phase 11 plans
 Resume file: None
