@@ -13,10 +13,10 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 Milestone: v1.1 Trading System Enhancements
 Phase: 10.5 of 11+ (Production Readiness)
 Plan: 4 of 4 complete
-Status: In progress (Phase 10 complete, Phase 10.5 complete, pending Phase 11)
-Last activity: 2026-02-07 — Completed 10.5-04 (Regime-Aware Position Sizing)
+Status: Phase 10.5 complete, ready for Phase 11 (Backtesting & Validation)
+Last activity: 2026-02-07 — Completed Phase 10.5 (Production Readiness)
 
-Progress: ██████████░░ 95% (v1.0 complete, v1.1 in progress)
+Progress: ██████████░░ 96% (v1.0 complete, v1.1 in progress)
 
 ## Performance Metrics
 
