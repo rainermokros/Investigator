@@ -33,7 +33,7 @@ class ClientIDRegistry:
     data collection, etc.) to make assignment easier.
     """
 
-    REGISTRY_FILE = Path(__file__).parent.parent / "config" / "client_ids.json"
+    REGISTRY_FILE = Path(__file__).parent.parent.parent.parent / "config" / "client_ids.json"
 
     # Default ranges if config file missing
     DEFAULT_RANGES = {
@@ -229,6 +229,25 @@ class ClientIDRegistry:
             for script, cid in self._assignments.items()
             if start <= cid <= end
         }
+
+    def auto_register_if_missing(self, script_name: str, category: str = "misc_scripts") -> int:
+        """
+        Auto-register a script if not already in registry.
+
+        Convenience method for scripts that want to ensure they have an ID
+        without explicitly calling register_script().
+
+        Args:
+            script_name: Name of the script
+            category: Category for ID range
+
+        Returns:
+            Client ID
+        """
+        if script_name in self._assignments:
+            return self._assignments[script_name]
+
+        return self.register_script(script_name, category)
 
     def _save_registry(self) -> None:
         """Save registry to JSON file."""
