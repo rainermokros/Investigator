@@ -1,0 +1,24 @@
+{
+  "_comment": "Centralized client ID registry for v6 trading bot. Avoid conflicts by checking existing IDs before adding new ones.",
+  "_ranges": {
+    "health_monitoring": [999, 999],
+    "unified_monitor": [9950, 9950],
+    "position_sync": [9960, 9960],
+    "strategy_execution": [9971, 9979],
+    "data_collection": [9980, 9994],
+    "misc_scripts": [9995, 9999]
+  },
+  "assignments": {
+    "health_check": 999,
+    "unified_monitor": 9950,
+    "sync_positions": 9960,
+    "execute_best_strategies": 9971,
+    "execute_bracket_orders": 9972,
+    "execute_iron_condors": 9973,
+    "execute_iron_condors_auto": 9974,
+    "auto_strategy_builder_execute": 9975,
+    "collect_option_snapshots": 9980,
+    "backfill_option_snapshots": 9981,
+    "load_historical_data": 9982
+  }
+}
