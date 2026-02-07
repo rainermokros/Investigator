@@ -225,6 +225,33 @@ async def execute_symbol_strategy(
                 'score': best.score
             }
 
+        # Verify strike freshness against live IBKR data
+        try:
+            is_fresh = await entry_workflow.verify_strike_freshness(
+                symbol=symbol,
+                stored_price=underlying_price,
+                ib_conn=entry_workflow.execution_engine.ib_conn
+            )
+
+            if not is_fresh:
+                logger.warning(f"Stale data detected for {symbol}, skipping execution")
+                return {
+                    'symbol': symbol,
+                    'success': False,
+                    'reason': 'Stale data: live price differs by >0.5%',
+                    'best_strategy': best.strategy_name,
+                    'score': best.score
+                }
+        except ValueError as e:
+            logger.error(f"Price verification failed for {symbol}: {e}")
+            return {
+                'symbol': symbol,
+                'success': False,
+                'reason': f'Price verification failed: {e}',
+                'best_strategy': best.strategy_name,
+                'score': best.score
+            }
+
         # Execute entry
         logger.info(f"\nExecuting {best.strategy_name} for {symbol}...")
         execution = await entry_workflow.execute_entry(
