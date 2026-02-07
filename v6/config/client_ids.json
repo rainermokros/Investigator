@@ -19,6 +19,9 @@
     "auto_strategy_builder_execute": 9975,
     "collect_option_snapshots": 9980,
     "backfill_option_snapshots": 9981,
-    "load_historical_data": 9982
+    "load_historical_data": 9982,
+    "simple_monitor": 9995,
+    "verify_positions": 9996,
+    "refresh_option_data": 9999
   }
 }
