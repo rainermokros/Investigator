@@ -1,0 +1,20 @@
+V6 Obsolete Files Archive
+Archived: 2026-02-03 07:57:55
+Total files: 103
+
+Contents:
+  - scripts/: Unused scripts
+  - config/: Old config files
+  - core/: Core modules
+  - dashboard/: Unused dashboard components
+  - data/: Unused data modules
+  - decisions/: Decision engine
+  - execution/: Execution engine
+  - indicators/: Indicators
+  - models/: Data models
+  - orchestration/: Orchestrators
+  - risk/: Risk management
+  - scheduler/: Old schedulers
+  - src_scripts/: src/v6/scripts
+  - strategies/: Strategy builders
+  - workflows/: Trading workflows

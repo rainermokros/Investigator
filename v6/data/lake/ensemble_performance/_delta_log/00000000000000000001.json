@@ -1,0 +1,2 @@
+{"remove":{"path":"part-00000-5237c59b-257e-402d-9f70-27b7ba14e066-c000.snappy.parquet","dataChange":true,"deletionTimestamp":1770514748325,"extendedFileMetadata":true,"partitionValues":{},"size":2613}}
+{"commitInfo":{"timestamp":1770514748325,"operation":"DELETE","operationParameters":{"predicate":"true"},"engineInfo":"delta-rs:py-1.3.2","readVersion":0,"clientVersion":"delta-rs.py-1.3.2","operationMetrics":{"execution_time_ms":0,"num_added_files":0,"num_copied_rows":0,"num_deleted_rows":0,"num_removed_files":1,"rewrite_time_ms":0,"scan_time_ms":0}}}

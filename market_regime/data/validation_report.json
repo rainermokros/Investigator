@@ -1,0 +1,46 @@
+{
+  "symbols_valid": 0,
+  "symbols_total": 4,
+  "reports": {
+    "SPY": {
+      "symbol": "SPY",
+      "total_bars": 0,
+      "date_range": null,
+      "checks": {},
+      "issues": [
+        "Parquet file not found: data/raw/SPY_daily.parquet"
+      ],
+      "passed": false
+    },
+    "QQQ": {
+      "symbol": "QQQ",
+      "total_bars": 0,
+      "date_range": null,
+      "checks": {},
+      "issues": [
+        "Parquet file not found: data/raw/QQQ_daily.parquet"
+      ],
+      "passed": false
+    },
+    "IWM": {
+      "symbol": "IWM",
+      "total_bars": 0,
+      "date_range": null,
+      "checks": {},
+      "issues": [
+        "Parquet file not found: data/raw/IWM_daily.parquet"
+      ],
+      "passed": false
+    },
+    "GLD": {
+      "symbol": "GLD",
+      "total_bars": 0,
+      "date_range": null,
+      "checks": {},
+      "issues": [
+        "Parquet file not found: data/raw/GLD_daily.parquet"
+      ],
+      "passed": false
+    }
+  }
+}

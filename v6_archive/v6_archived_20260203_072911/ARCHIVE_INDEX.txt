@@ -1,0 +1,14 @@
+V6 Codebase Archive
+Archived: 2026-02-03 07:29:11
+Total files: 80
+
+Contents:
+  - root_scripts/: Root level test/demo scripts
+  - dashboard_v2/: Old dashboard v2
+  - old_dashboards/: Old dashboard versions (v3, v4, v5)
+  - scripts/: Unused utility scripts
+  - scripts_audit/: Audit scripts
+  - src_v6_data/: Test files from data module
+  - src_v6_execution/: Test files from execution module
+  - src_v6_scripts/: Unused src/scripts
+  - src_v6_workflows/: Test workflows
