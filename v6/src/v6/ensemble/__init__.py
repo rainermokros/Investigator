@@ -6,13 +6,9 @@ to improve prediction accuracy through voting and averaging techniques.
 """
 
 from v6.ensemble.voting_ensemble import VotingEnsemble
+from v6.ensemble.performance_tracker import EnsemblePerformanceTracker
 
-# Import performance tracker when available
-try:
-    from v6.ensemble.performance_tracker import EnsemblePerformanceTracker
-    __all__ = [
-        "VotingEnsemble",
-        "EnsemblePerformanceTracker",
-    ]
-except ImportError:
-    __all__ = ["VotingEnsemble"]
+__all__ = [
+    "VotingEnsemble",
+    "EnsemblePerformanceTracker",
+]

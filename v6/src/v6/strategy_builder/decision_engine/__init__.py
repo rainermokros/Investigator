@@ -15,26 +15,45 @@ Key patterns:
 - Return Decision or None
 
 Usage:
-    from v6.strategy_builder.decision_engine import register_all_rules
-    from v6.strategy_builder.decision_engine.engine import DecisionEngine
+    from v6.strategy_builder.decision_engine import create_decision_engine
 
-    engine = DecisionEngine()
-    register_all_rules(engine)
+    # Create DecisionEngine with all rules registered
+    engine = create_decision_engine()
+
+Intraday Momentum Detection:
+    from v6.strategy_builder.decision_engine.intraday_momentum import (
+        IntradayMomentumDetector,
+        integrate_momentum_with_regime,
+    )
+
+    detector = IntradayMomentumDetector(num_candles=5)
+    momentum = await detector.detect_momentum(symbol="SPY", ...)
 """
 
 # Export all rule classes and DecisionEngine
 from v6.strategy_builder.decision_engine.engine import DecisionEngine
 from v6.strategy_builder.decision_engine.catastrophe import CatastropheProtection
+from v6.strategy_builder.decision_engine.intraday_momentum import (
+    IntradayMomentum,
+    IntradayMomentumDetector,
+    MomentumSignal,
+    integrate_momentum_with_regime,
+)
 from v6.strategy_builder.decision_engine.protection_rules import IVCrushDelta
 from v6.strategy_builder.decision_engine.roll_rules import DTERoll, TimeExit
 
 __all__ = [
     "DecisionEngine",
+    "create_decision_engine",
     "register_all_rules",
     "CatastropheProtection",
     "IVCrushDelta",
     "DTERoll",
     "TimeExit",
+    "IntradayMomentum",
+    "IntradayMomentumDetector",
+    "MomentumSignal",
+    "integrate_momentum_with_regime",
 ]
 
 
@@ -77,3 +96,46 @@ def register_all_rules(engine) -> None:
 
     for rule in rules:
         engine.register_rule(rule)
+
+
+def create_decision_engine() -> DecisionEngine:
+    """
+    Create a DecisionEngine with all rules registered.
+
+    **Factory function** - This is the RECOMMENDED way to create a DecisionEngine
+    for production use. It ensures all 4 Risk Manager rules are registered.
+
+    Per the "Spread Integrity" plan:
+    - Bracket Orders handle TP/SL (entry-time)
+    - Risk Manager handles 4 runtime rules
+    - Total: 6 rules (4 Risk Manager + 2 Bracket)
+
+    Returns:
+        DecisionEngine with all rules registered
+
+    Example:
+        >>> from v6.strategy_builder.decision_engine import create_decision_engine
+        >>>
+        >>> engine = create_decision_engine()
+        >>> print(f"Created engine with {engine.rule_count} rules")
+        Created engine with 4 rules
+
+    **Usage in Workflows:**
+        ```python
+        from v6.strategy_builder.decision_engine import create_decision_engine
+        from v6.risk_manager.trading_workflows import PositionMonitoringWorkflow
+
+        # Create DecisionEngine with rules
+        decision_engine = create_decision_engine()
+
+        # Pass to workflow
+        monitoring = PositionMonitoringWorkflow(
+            decision_engine=decision_engine,
+            alert_manager=alert_manager,
+            strategy_repo=strategy_repo,
+        )
+        ```
+    """
+    engine = DecisionEngine()
+    register_all_rules(engine)
+    return engine

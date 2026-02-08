@@ -10,6 +10,7 @@ Key features:
 - Strategy building via StrategyBuilder
 - Order execution via OrderExecutionEngine
 - Strategy persistence via StrategyRepository
+- Prediction tracking for variance analysis
 
 Usage:
     from v6.workflows import EntryWorkflow
@@ -40,6 +41,7 @@ Usage:
 
 from datetime import datetime
 from uuid import uuid4
+from typing import Optional
 
 from loguru import logger
 
@@ -53,7 +55,7 @@ from v6.system_monitor.execution_engine.models import (
     OrderType,
     TimeInForce,
 )
-from v6.risk_manager.models import PortfolioLimitExceededError
+from v6.risk_manager.models import PortfolioLimitExceededError, RiskLimitsConfig
 from v6.strategy_builder.builders import StrategyBuilder
 from v6.strategy_builder.models import (
     ExecutionStatus,
@@ -66,6 +68,12 @@ from v6.strategy_builder.models import (
 from v6.strategy_builder.repository import StrategyRepository
 from v6.risk_manager.trading_workflows.regime_sizing import RegimeAwarePositionSizer
 from v6.strategy_builder.decision_engine.enhanced_market_regime import EnhancedMarketRegimeDetector
+from v6.strategy_builder.decision_engine.portfolio_risk import PortfolioRiskCalculator, PortfolioRisk
+from v6.risk_manager.portfolio_limits import PortfolioLimitsChecker
+from v6.system_monitor.data.strategy_predictions import (
+    StrategyPredictionsTable,
+    StrategyPrediction,
+)
 
 # Alias for backward compatibility
 PortfolioLimitExceeded = PortfolioLimitExceededError
@@ -109,7 +117,9 @@ class EntryWorkflow:
         max_portfolio_delta: float = 0.3,
         max_positions_per_symbol: int = 5,
         portfolio_limits=None,
+        portfolio_risk_calc: PortfolioRiskCalculator = None,  # NEW - portfolio risk integration
         regime_sizer: RegimeAwarePositionSizer = None,  # Optional - regime-based sizing
+        track_predictions: bool = True,  # NEW - prediction tracking for variance analysis
     ):
         """
         Initialize entry workflow.
@@ -122,7 +132,9 @@ class EntryWorkflow:
             max_portfolio_delta: Maximum net portfolio delta allowed
             max_positions_per_symbol: Maximum positions per symbol
             portfolio_limits: Optional PortfolioLimitsChecker for risk validation
+            portfolio_risk_calc: Optional PortfolioRiskCalculator for portfolio state at entry
             regime_sizer: Optional RegimeAwarePositionSizer for regime-based sizing
+            track_predictions: Enable prediction storage for variance analysis
         """
         self.decision_engine = decision_engine
         self.execution_engine = execution_engine
@@ -131,7 +143,10 @@ class EntryWorkflow:
         self.max_portfolio_delta = max_portfolio_delta
         self.max_positions_per_symbol = max_positions_per_symbol
         self.portfolio_limits = portfolio_limits
+        self.portfolio_risk_calc = portfolio_risk_calc
         self.regime_sizer = regime_sizer
+        self.track_predictions = track_predictions
+        self.predictions_table = StrategyPredictionsTable() if track_predictions else None
         self.logger = logger
 
     async def evaluate_entry_signal(
@@ -156,7 +171,7 @@ class EntryWorkflow:
                 - iv_rank: IV rank percentile (0-100) - logged only
                 - vix: Current VIX value - logged only
                 - underlying_price: Current underlying price
-                - portfolio_delta: Current net portfolio delta (optional)
+                - portfolio_delta: Current net portfolio delta (optional, overridden by calculator)
                 - position_count: Current open positions for symbol (optional)
 
         Returns:
@@ -173,6 +188,33 @@ class EntryWorkflow:
 
         # Log IV Rank and VIX for context (not filtered)
         self.logger.info(f"  Market context: IV Rank={iv_rank:.1f}, VIX={vix:.1f}")
+
+        # NEW: Get portfolio risk if calculator available
+        if self.portfolio_risk_calc:
+            try:
+                portfolio_risk: PortfolioRisk = await self.portfolio_risk_calc.calculate_portfolio_risk()
+                portfolio_delta = portfolio_risk.greeks.delta
+                market_data["portfolio_delta"] = portfolio_delta
+
+                # Update position count from portfolio risk if available
+                if position_count == 0 and portfolio_risk.position_count > 0:
+                    # Get count for this specific symbol if available
+                    symbol_delta = portfolio_risk.greeks.delta_per_symbol.get(symbol, 0.0)
+                    # If symbol has delta, it has at least one position
+                    if symbol_delta != 0.0:
+                        position_count = 1  # Conservative estimate
+                        market_data["position_count"] = position_count
+
+                self.logger.info(
+                    f"  Portfolio state: delta={portfolio_delta:.2f}, "
+                    f"gamma={portfolio_risk.greeks.gamma:.2f}, "
+                    f"positions={portfolio_risk.position_count}, "
+                    f"symbols={portfolio_risk.symbol_count}"
+                )
+            except Exception as e:
+                self.logger.warning(f"Failed to calculate portfolio risk: {e}, using provided portfolio_delta")
+        else:
+            self.logger.debug("No PortfolioRiskCalculator - using provided portfolio_delta")
 
         # Check 1: Portfolio has delta capacity
         if abs(portfolio_delta) < self.max_portfolio_delta:
@@ -334,14 +376,47 @@ class EntryWorkflow:
 
         # Step 1.5: Check portfolio limits (if checker provided)
         if self.portfolio_limits:
-            # Calculate position delta (sum of SELL legs)
-            # Note: This is a simplified calculation - actual delta depends on Greeks
-            position_delta = sum(
-                leg.quantity if leg.action == LegAction.SELL else -leg.quantity
-                for leg in strategy.legs
-            )
+            # Calculate position delta using Greeks if available
+            position_delta = 0.0
+            used_greeks = False
 
-            # Calculate position value (rough estimate)
+            # Try to use actual Greeks from strategy metadata
+            if hasattr(strategy, 'metadata') and strategy.metadata:
+                for leg in strategy.legs:
+                    # Look for delta in metadata: leg_PUT_delta, leg_CALL_delta
+                    leg_key = f"leg_{leg.right.value}_delta"
+                    leg_delta = strategy.metadata.get(leg_key, 0.0)
+
+                    if leg_delta != 0.0:
+                        # Use actual Greek delta
+                        used_greeks = True
+                        if leg.action == LegAction.SELL:
+                            # Short options: positive delta for calls, negative for puts
+                            # SELLing a call gives us negative delta (we're short)
+                            # SELLing a put gives us positive delta (we're short)
+                            if leg.right.value == "CALL":
+                                position_delta -= abs(leg_delta) * leg.quantity
+                            else:  # PUT
+                                position_delta += abs(leg_delta) * leg.quantity
+                        else:  # BUY
+                            # BUYing a call gives us positive delta
+                            # BUYing a put gives us negative delta
+                            if leg.right.value == "CALL":
+                                position_delta += abs(leg_delta) * leg.quantity
+                            else:  # PUT
+                                position_delta -= abs(leg_delta) * leg.quantity
+
+            # Fallback to quantity-based if no Greeks available
+            if not used_greeks or position_delta == 0.0:
+                # Simplified calculation: use quantity as delta proxy
+                # SELL legs contribute positively to net delta (for credit spreads)
+                # BUY legs contribute negatively
+                position_delta = sum(
+                    leg.quantity if leg.action == LegAction.SELL else -leg.quantity
+                    for leg in strategy.legs
+                )
+
+            # Calculate position value (max risk estimation)
             # Use strike * quantity * 100 multiplier for options
             position_value = sum(
                 abs(leg.quantity) * leg.strike * 100
@@ -356,16 +431,59 @@ class EntryWorkflow:
             )
 
             if not allowed:
-                self.logger.warning(f"Entry REJECTED by portfolio limits: {reason}")
+                self.logger.warning(
+                    f"Entry REJECTED by portfolio limits: {reason}\n"
+                    f"  Position delta: {position_delta:.2f} ({'using Greeks' if used_greeks else 'quantity-based'})\n"
+                    f"  Position value: ${position_value:,.0f}\n"
+                    f"  Symbol: {strategy.symbol}"
+                )
                 raise PortfolioLimitExceededError(
                     message=f"Portfolio limit exceeded: {reason}",
                     limit_type="portfolio_limits",
-                    current_value=0.0,
+                    current_value=position_delta,
                     limit_value=0.0,
                     symbol=strategy.symbol,
                 )
 
-            self.logger.info("✓ Entry allowed by portfolio limits")
+            self.logger.info(
+                f"✓ Entry allowed by portfolio limits: "
+                f"delta={position_delta:.2f}, value=${position_value:,.0f}"
+            )
+
+        # Step 1.75: Store prediction for variance analysis (if enabled)
+        prediction_id = None
+        if self.predictions_table and hasattr(strategy, 'metadata'):
+            # Get prediction score from strategy metadata if available
+            predicted_score = strategy.metadata.get("predicted_score", 0.0)
+            predicted_return_pct = strategy.metadata.get("expected_return_pct", 0.0)
+
+            if predicted_score > 0:
+                # Get market context for regime
+                regime = params.get("regime", "unknown")
+                iv_rank = params.get("iv_rank", 50.0)
+
+                # Create prediction record
+                prediction = StrategyPrediction(
+                    prediction_id=str(uuid4()),
+                    timestamp=datetime.now(),
+                    symbol=symbol,
+                    strategy_type=strategy_type.value,
+                    predicted_score=predicted_score,
+                    predicted_return_pct=predicted_return_pct,
+                    regime_at_entry=regime,
+                    iv_rank_at_entry=iv_rank,
+                    dte=params.get("dte", 45),
+                    strike_width=strategy.metadata.get("width", 10),
+                    entry_price=strategy.metadata.get("entry_price", 0.0),
+                )
+
+                self.predictions_table.store_prediction(prediction)
+                prediction_id = prediction.prediction_id
+
+                self.logger.debug(
+                    f"Stored prediction: {prediction_id[:8]}... "
+                    f"(score={predicted_score:.1f}, regime={regime})"
+                )
 
         # Step 2: Create StrategyExecution
         execution_id = str(uuid4())
@@ -403,6 +521,12 @@ class EntryWorkflow:
             close_time=None,
             status=ExecutionStatus.PENDING,
         )
+
+        # Store prediction_id in execution metadata for later update
+        if prediction_id:
+            if execution.entry_params is None:
+                execution.entry_params = {}
+            execution.entry_params["prediction_id"] = prediction_id
 
         # Step 3: Place orders for each leg
         order_ids = []
@@ -503,3 +627,79 @@ class EntryWorkflow:
         )
 
         return execution
+
+    @classmethod
+    def from_config(
+        cls,
+        decision_engine: DecisionEngine,
+        execution_engine: OrderExecutionEngine,
+        strategy_repo: StrategyRepository,
+        trading_config=None,
+    ) -> "EntryWorkflow":
+        """
+        Create EntryWorkflow with portfolio integration from config.
+
+        Factory method that creates a fully-wired EntryWorkflow with all
+        portfolio components (risk calculator, limits checker) configured.
+
+        Args:
+            decision_engine: DecisionEngine for signal evaluation
+            execution_engine: OrderExecutionEngine for order placement
+            strategy_repo: StrategyRepository for persistence
+            trading_config: Optional trading config dict with keys:
+                - max_portfolio_delta: Maximum portfolio delta (default: 50.0)
+                - max_per_symbol_delta: Max delta per symbol (default: 25.0)
+                - max_portfolio_gamma: Maximum portfolio gamma (default: 2.0)
+                - max_single_position_pct: Max position as % (default: 0.02)
+                - max_correlated_pct: Max correlated exposure % (default: 0.05)
+                - max_positions_per_symbol: Max positions per symbol (default: 5)
+
+        Returns:
+            EntryWorkflow with portfolio risk calculator and limits checker wired
+
+        Example:
+            >>> workflow = EntryWorkflow.from_config(
+            ...     decision_engine=decision_engine,
+            ...     execution_engine=execution_engine,
+            ...     strategy_repo=strategy_repo
+            ... )
+        """
+        # Set default limits if not provided
+        if trading_config is None:
+            trading_config = {}
+
+        # Extract limits with defaults
+        max_portfolio_delta = trading_config.get("max_portfolio_delta", 50.0)
+        max_per_symbol_delta = trading_config.get("max_per_symbol_delta", max_portfolio_delta * 0.5)
+        max_portfolio_gamma = trading_config.get("max_portfolio_gamma", 2.0)
+        max_single_position_pct = trading_config.get("max_single_position_pct", 0.02)
+        max_correlated_pct = trading_config.get("max_correlated_pct", 0.05)
+        max_positions_per_symbol = trading_config.get("max_positions_per_symbol", 5)
+
+        # Create portfolio risk calculator
+        portfolio_risk_calc = PortfolioRiskCalculator()
+
+        # Create portfolio limits checker
+        limits = RiskLimitsConfig(
+            max_portfolio_delta=max_portfolio_delta,
+            max_per_symbol_delta=max_per_symbol_delta,
+            max_portfolio_gamma=max_portfolio_gamma,
+            max_single_position_pct=max_single_position_pct,
+            max_correlated_pct=max_correlated_pct,
+            total_exposure_cap=None,  # No cap by default
+        )
+
+        portfolio_limits = PortfolioLimitsChecker(
+            risk_calculator=portfolio_risk_calc,
+            limits=limits,
+        )
+
+        return cls(
+            decision_engine=decision_engine,
+            execution_engine=execution_engine,
+            strategy_repo=strategy_repo,
+            portfolio_risk_calc=portfolio_risk_calc,
+            portfolio_limits=portfolio_limits,
+            max_portfolio_delta=max_portfolio_delta,
+            max_positions_per_symbol=max_positions_per_symbol,
+        )

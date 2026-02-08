@@ -1,213 +1,272 @@
 """
-Futures Configuration Module
+Futures Configuration Loader
 
-Provides futures contract specifications and data collection settings for
-ES (E-mini S&P 500), NQ (E-mini Nasdaq 100), and RTY (E-mini Russell 2000).
+Loads and validates futures collection configuration from YAML file.
 
-Purpose: Collect futures data as leading indicators for entry signal prediction.
-Futures trade 23h/day vs 6.5h for equities, giving pre-market and after-hours insights.
+Config location: config/futures_config.yaml
+
+Schema:
+- enabled: Enable/disable futures collection
+- symbols: List of futures symbols (ES, NQ, RTY)
+- collection_interval: Seconds between collections (default: 300 = 5 min)
+- batch_write_interval: Seconds between batch writes (default: 60)
+- batch_size: Write when buffer reaches this size (default: 100)
+- maintenance_window: Start/end time for maintenance (ET)
+- contract_rollover: Days before expiry to roll contracts
+- ib_connection: IB Gateway connection settings
+- collection: Collection timeout and retry settings
+- storage: Delta Lake storage path
+- rate_limiting: Rate limiting settings
 """
 
+import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, List, Optional
 
-
-@dataclass
-class FuturesContract:
-    """
-    Individual futures contract specification.
-
-    Attributes:
-        symbol: Futures symbol (ES, NQ, RTY)
-        secType: Security type (FUT for futures)
-        exchange: Exchange (CME for Chicago Mercantile Exchange)
-        currency: Contract currency (USD)
-        lastTradeDateOrContractMonth: Expiration date (empty for continuous)
-        multipler: Contract multiplier (e.g., 50 for ES)
-        minTick: Minimum tick size
-        display_name: Human-readable name
-    """
-    symbol: str
-    secType: str = "FUT"
-    exchange: str = "CME"
-    currency: str = "USD"
-    lastTradeDateOrContractMonth: str = ""  # Empty for continuous futures
-    multiplier: Optional[str] = None
-    minTick: Optional[float] = None
-    display_name: Optional[str] = None
-
-    def __post_init__(self):
-        """Set defaults based on symbol."""
-        if self.display_name is None:
-            names = {
-                "ES": "E-mini S&P 500",
-                "NQ": "E-mini Nasdaq 100",
-                "RTY": "E-mini Russell 2000"
-            }
-            self.display_name = names.get(self.symbol, self.symbol)
-
-        if self.multiplier is None:
-            multipliers = {
-                "ES": "50",
-                "NQ": "20",
-                "RTY": "50"
-            }
-            self.multiplier = multipliers.get(self.symbol, "50")
-
-        if self.minTick is None:
-            minTicks = {
-                "ES": 0.25,
-                "NQ": 0.25,
-                "RTY": 0.1
-            }
-            self.minTick = minTicks.get(self.symbol, 0.25)
+import yaml
+from loguru import logger
 
 
 @dataclass
-class FuturesDataCollection:
-    """
-    Data collection settings for futures.
+class MaintenanceWindow:
+    """Maintenance window configuration."""
+    start: str  # HH:MM format
+    end: str    # HH:MM format
 
-    Attributes:
-        snapshot_interval_sec: Seconds between data snapshots (default: 60s)
-        aggregate_interval_min: Minutes between aggregate calculations (default: 5m)
-        fields_to_collect: List of fields to collect from IB
-        change_windows: Time windows for change calculations (in minutes)
-    """
-    snapshot_interval_sec: int = 60  # 1 minute
-    aggregate_interval_min: int = 5   # 5 minutes
-    fields_to_collect: List[str] = None
-    change_windows: Dict[str, int] = None
-
-    def __post_init__(self):
-        """Set defaults if not provided."""
-        if self.fields_to_collect is None:
-            self.fields_to_collect = [
-                "bid",
-                "ask",
-                "last",
-                "volume",
-                "open_interest",
-                "implied_vol"
-            ]
-
-        if self.change_windows is None:
-            self.change_windows = {
-                "change_1h": 60,           # 1 hour
-                "change_4h": 240,          # 4 hours
-                "change_overnight": 480,   # 8 hours (typical overnight session)
-                "change_daily": 1440       # 24 hours
-            }
+    def parse_time(self, time_str: str):
+        """Parse HH:MM string to time object."""
+        from datetime import time
+        hour, minute = map(int, time_str.split(":"))
+        return time(hour, minute)
 
 
 @dataclass
-class FuturesConnectionConfig:
-    """
-    IB connection settings for futures data.
+class ContractRollover:
+    """Contract rollover configuration."""
+    days_before_expiry: int = 7
 
-    Attributes:
-        ib_host: IB gateway host
-        ib_port: IB gateway port (7497 for TWS, 4001 for gateway)
-        ib_client_id: Client ID for IB connection
-        max_retries: Maximum connection retry attempts
-        retry_delay: Seconds between retries
-        heartbeat_interval: Seconds between heartbeat checks
-    """
-    ib_host: str = "127.0.0.1"
-    ib_port: int = 7497
-    ib_client_id: int = 1
-    max_retries: int = 3
-    retry_delay: float = 2.0
-    heartbeat_interval: int = 30
+
+@dataclass
+class IBConnectionConfig:
+    """IB Gateway connection configuration."""
+    host: str = "127.0.0.1"
+    port: int = 4002
+    client_id: int = 9981
+
+
+@dataclass
+class CollectionConfig:
+    """Collection settings."""
+    timeout: int = 60
+    max_retries: int = 2
+    retry_delay: int = 5
+
+
+@dataclass
+class StorageConfig:
+    """Storage configuration."""
+    table_path: str = "data/lake/futures_snapshots"
+
+
+@dataclass
+class RateLimitingConfig:
+    """Rate limiting configuration."""
+    wait_after_batch: int = 60  # seconds
+    max_requests_per_minute: int = 12
+
+
+@dataclass
+class ChangeMetricsConfig:
+    """Change metrics configuration."""
+    enable_1h: bool = True
+    enable_4h: bool = True
+    enable_overnight: bool = True
+    enable_daily: bool = True
 
 
 @dataclass
 class FuturesConfig:
-    """
-    Complete futures configuration for data collection.
+    """Complete futures configuration."""
 
-    Combines contract specifications, data collection settings,
-    and connection configuration for ES, NQ, RTY futures.
-
-    Attributes:
-        contracts: Dictionary of futures contract specs by symbol
-        data_collection: Data collection settings
-        connection: IB connection settings
-        continuous_futures: Use continuous futures (auto-roll on expiration)
-        enabled_symbols: List of symbols to collect data for
-
-    Example:
-        config = FuturesConfig()
-        es_contract = config.contracts["ES"]
-        interval = config.data_collection.snapshot_interval_sec
-    """
-
-    contracts: Dict[str, FuturesContract] = None
-    data_collection: FuturesDataCollection = None
-    connection: FuturesConnectionConfig = None
-    continuous_futures: bool = True
-    enabled_symbols: List[str] = None
+    enabled: bool = True
+    symbols: List[str] = None
+    collection_interval: int = 300
+    batch_write_interval: int = 60
+    batch_size: int = 100
+    maintenance_window: Optional[MaintenanceWindow] = None
+    contract_rollover: Optional[ContractRollover] = None
+    ib_connection: Optional[IBConnectionConfig] = None
+    collection: Optional[CollectionConfig] = None
+    storage: Optional[StorageConfig] = None
+    rate_limiting: Optional[RateLimitingConfig] = None
+    change_metrics: Optional[ChangeMetricsConfig] = None
 
     def __post_init__(self):
-        """Initialize default configuration."""
-        if self.contracts is None:
-            self.contracts = {
-                "ES": FuturesContract(symbol="ES"),
-                "NQ": FuturesContract(symbol="NQ"),
-                "RTY": FuturesContract(symbol="RTY")
-            }
+        """Set defaults after initialization."""
+        if self.symbols is None:
+            self.symbols = ["ES", "NQ", "RTY"]
+        if self.maintenance_window is None:
+            self.maintenance_window = MaintenanceWindow(start="17:00", end="18:00")
+        if self.contract_rollover is None:
+            self.contract_rollover = ContractRollover()
+        if self.ib_connection is None:
+            self.ib_connection = IBConnectionConfig()
+        if self.collection is None:
+            self.collection = CollectionConfig()
+        if self.storage is None:
+            self.storage = StorageConfig()
+        if self.rate_limiting is None:
+            self.rate_limiting = RateLimitingConfig()
+        if self.change_metrics is None:
+            self.change_metrics = ChangeMetricsConfig()
 
-        if self.data_collection is None:
-            self.data_collection = FuturesDataCollection()
+    @classmethod
+    def from_dict(cls, data: dict) -> "FuturesConfig":
+        """Create config from dictionary."""
+        maintenance = data.get("maintenance_window", {})
+        contract = data.get("contract_rollover", {})
+        ib = data.get("ib_connection", {})
+        collection = data.get("collection", {})
+        storage = data.get("storage", {})
+        rate = data.get("rate_limiting", {})
+        metrics = data.get("change_metrics", {})
 
-        if self.connection is None:
-            self.connection = FuturesConnectionConfig()
+        return cls(
+            enabled=data.get("enabled", True),
+            symbols=data.get("symbols", ["ES", "NQ", "RTY"]),
+            collection_interval=data.get("collection_interval", 300),
+            batch_write_interval=data.get("batch_write_interval", 60),
+            batch_size=data.get("batch_size", 100),
+            maintenance_window=MaintenanceWindow(
+                start=maintenance.get("start", "17:00"),
+                end=maintenance.get("end", "18:00")
+            ),
+            contract_rollover=ContractRollover(
+                days_before_expiry=contract.get("days_before_expiry", 7)
+            ),
+            ib_connection=IBConnectionConfig(
+                host=ib.get("host", "127.0.0.1"),
+                port=ib.get("port", 4002),
+                client_id=ib.get("client_id", 9981)
+            ),
+            collection=CollectionConfig(
+                timeout=collection.get("timeout", 60),
+                max_retries=collection.get("max_retries", 2),
+                retry_delay=collection.get("retry_delay", 5)
+            ),
+            storage=StorageConfig(
+                table_path=storage.get("table_path", "data/lake/futures_snapshots")
+            ),
+            rate_limiting=RateLimitingConfig(
+                wait_after_batch=rate.get("wait_after_batch", 60),
+                max_requests_per_minute=rate.get("max_requests_per_minute", 12)
+            ),
+            change_metrics=ChangeMetricsConfig(
+                enable_1h=metrics.get("enable_1h", True),
+                enable_4h=metrics.get("enable_4h", True),
+                enable_overnight=metrics.get("enable_overnight", True),
+                enable_daily=metrics.get("enable_daily", True)
+            )
+        )
 
-        if self.enabled_symbols is None:
-            self.enabled_symbols = ["ES", "NQ", "RTY"]
-
-    def get_contract(self, symbol: str) -> FuturesContract:
+    def validate(self) -> List[str]:
         """
-        Get contract specification for symbol.
-
-        Args:
-            symbol: Futures symbol (ES, NQ, RTY)
+        Validate configuration.
 
         Returns:
-            FuturesContract: Contract specification
-
-        Raises:
-            ValueError: If symbol not in contracts
+            List of validation errors (empty if valid)
         """
-        if symbol not in self.contracts:
-            raise ValueError(f"Unknown futures symbol: {symbol}. Available: {list(self.contracts.keys())}")
-        return self.contracts[symbol]
+        errors = []
 
-    def is_enabled(self, symbol: str) -> bool:
-        """
-        Check if symbol is enabled for data collection.
+        # Validate symbols
+        valid_symbols = {"ES", "NQ", "RTY"}
+        for symbol in self.symbols:
+            if symbol not in valid_symbols:
+                errors.append(f"Invalid symbol: {symbol}. Must be one of {valid_symbols}")
 
-        Args:
-            symbol: Futures symbol
+        # Validate intervals
+        if self.collection_interval < 60:
+            errors.append("collection_interval must be >= 60 seconds")
+        if self.batch_write_interval < 10:
+            errors.append("batch_write_interval must be >= 10 seconds")
+        if self.batch_size < 1:
+            errors.append("batch_size must be >= 1")
 
-        Returns:
-            bool: True if enabled
-        """
-        return symbol in self.enabled_symbols
+        # Validate maintenance window format
+        try:
+            self.maintenance_window.parse_time(self.maintenance_window.start)
+            self.maintenance_window.parse_time(self.maintenance_window.end)
+        except Exception as e:
+            errors.append(f"Invalid maintenance_window time format: {e}")
 
-    def get_enabled_contracts(self) -> Dict[str, FuturesContract]:
-        """
-        Get all enabled contracts.
+        # Validate IB connection
+        if self.ib_connection.port < 1 or self.ib_connection.port > 65535:
+            errors.append(f"Invalid IB port: {self.ib_connection.port}")
+        if self.ib_connection.client_id < 1:
+            errors.append(f"Invalid client_id: {self.ib_connection.client_id}")
 
-        Returns:
-            dict: Dictionary of enabled contracts by symbol
-        """
-        return {
-            symbol: self.contracts[symbol]
-            for symbol in self.enabled_symbols
-            if symbol in self.contracts
-        }
+        # Validate contract rollover
+        if self.contract_rollover.days_before_expiry < 1:
+            errors.append("contract_rollover.days_before_expiry must be >= 1")
+
+        # Validate collection settings
+        if self.collection.timeout < 10:
+            errors.append("collection.timeout must be >= 10 seconds")
+        if self.collection.max_retries < 0:
+            errors.append("collection.max_retries must be >= 0")
+
+        return errors
 
 
-# Default configuration instance
-default_futures_config = FuturesConfig()
+def load_futures_config(config_path: Optional[str] = None) -> FuturesConfig:
+    """
+    Load futures configuration from YAML file.
+
+    Args:
+        config_path: Path to config file (default: config/futures_config.yaml)
+
+    Returns:
+        FuturesConfig object
+
+    Raises:
+        ValueError: If configuration is invalid
+        FileNotFoundError: If config file doesn't exist
+    """
+    if config_path is None:
+        # Determine project root and config path
+        project_root = Path(__file__).parent.parent.parent
+        config_path = project_root / "config" / "futures_config.yaml"
+
+    config_file = Path(config_path)
+
+    if not config_file.exists():
+        logger.warning(f"Futures config file not found: {config_file}, using defaults")
+        return FuturesConfig()
+
+    try:
+        with open(config_file, "r") as f:
+            data = yaml.safe_load(f)
+
+        if not data:
+            logger.warning(f"Empty config file: {config_file}, using defaults")
+            return FuturesConfig()
+
+        config = FuturesConfig.from_dict(data)
+
+        # Validate
+        errors = config.validate()
+        if errors:
+            error_msg = "Configuration validation errors:\n" + "\n".join(f"  - {e}" for e in errors)
+            raise ValueError(error_msg)
+
+        logger.info(f"✓ Loaded futures config from {config_file}")
+        logger.debug(f"  Symbols: {config.symbols}")
+        logger.debug(f"  Collection interval: {config.collection_interval}s")
+        logger.debug(f"  Batch write interval: {config.batch_write_interval}s")
+        logger.debug(f"  Maintenance window: {config.maintenance_window.start}-{config.maintenance_window.end}")
+
+        return config
+
+    except yaml.YAMLError as e:
+        raise ValueError(f"Error parsing YAML config: {e}")

@@ -6,7 +6,7 @@ import pytest
 from datetime import datetime, timedelta
 
 from v6.strategies.performance_tracker import StrategyPerformanceTracker
-from v6.data.performance_metrics_persistence import (
+from v6.system_monitor.data.performance_metrics_persistence import (
     Greeks,
     PerformanceMetricsTable,
     PerformanceWriter,

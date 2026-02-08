@@ -9,7 +9,7 @@ import pytest
 from datetime import datetime, timedelta
 from unittest.mock import Mock, patch
 
-from v6.dashboard.components.pnl_display import UnrealizedPnLCalculator
+from v6.system_monitor.dashboard.components.pnl_display import UnrealizedPnLCalculator
 
 
 class TestBlackScholesPricing:

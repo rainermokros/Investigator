@@ -5,18 +5,18 @@
 See: .planning/PROJECT.md (updated 2026-01-30)
 
 **Core value:** Reliable, fault-tolerant data collection with leading indicator analysis
-**Current milestone:** v1.1 Trading System Enhancements (COMPLETE)
-**Current focus:** Phase 12 - Live Scaling Preparation
+**Current milestone:** v1.2 Entry Manager Streamlining (PLANNED)
+**Current focus:** Phase 12 - Entry Manager - Strategy Builder Streamlining
 
 ## Current Position
 
-Milestone: v1.1 Trading System Enhancements
-Phase: 11-backtesting-validation
-Plan: 2 of 2 complete (backtesting and paper trading validation complete)
-Status: Phase 11 complete, ready for Phase 12 (live scaling)
-Last activity: 2026-02-08 — Phase 11-02 live paper trading validation system complete
+Milestone: v1.2 Entry Manager Streamlining
+Phase: 12-entry-manager-streamlining
+Plan: 0 of 4 complete (planning complete)
+Status: Phase 12 planned, ready for implementation
+Last activity: 2026-02-08 — Phase 12 planning complete (4 plans created)
 
-Progress: ██████████░░ 99% (v1.0 complete, v1.1 complete)
+Progress: ██████████░░ 99% (v1.0 complete, v1.1 complete, v1.2 planned)
 
 ## Performance Metrics
 
@@ -42,11 +42,13 @@ Progress: ██████████░░ 99% (v1.0 complete, v1.1 complete
 | 10. System Robustness & Competitive Edge | 7/7 | 7 | ~8 min | Complete |
 | 10.5. Production Readiness | 4/4 | 4 | ~6 min | Complete |
 | 11. Backtesting & Validation | 2/2 | 2 | ~10 min/plan | Complete |
+| 11.5. Spread Integrity Rules | 1/1 | 1 | ~60 min | Complete |
+| 12. Entry Manager Streamlining | 0/4 | 0 | — | Pending |
 
 **Recent Trend:**
-- Last 24 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10.5-01, 10.5-02, 10.5-03, 10.5-04, 11-01, 11-02 (all complete)
+- Last 26 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10.5-01, 10.5-02, 10.5-03, 10.5-04, 11-01, 11-02, 11.5-01 (all complete)
 - Trend: Production-ready code with comprehensive test coverage
-- Next: Phase 12 live scaling (pending paper trading results)
+- Next: Phase 12 Entry Manager Streamlining (4 plans: Scoring Engine, Budget Pre-Filter, Gatekeeper, Feedback Loop)
 
 ## Accumulated Context
 
@@ -215,9 +217,17 @@ None.
 - Phase 11: 2 plans (backtesting engine, live paper trading)
 - Success criteria: Data quality issues detected in 5min, ensemble accuracy 66%+, futures signals integrated, execution slippage reduced 20%, backtesting shows positive edge, paper trading achieves 60%+ accuracy
 
+**Phase 12 added:**
+- Date: 2026-02-08
+- Description: Entry Manager - Strategy Builder Streamlining
+- Reason: Address architectural limitations (First-Wins logic, Rule Explosion, missing Gatekeeper, no feedback loop)
+- Phase 12: 4 plans (Scoring & Ranking Engine, Greeks Budget Pre-Filter, Market Stress Gatekeeper, Backtesting Feedback Loop)
+- Success criteria: All rules evaluated and scored, budget checked before construction, gatekeeper blocks unsafe strategies, parameters auto-tuned from historical data
+
 ## Session Continuity
 
 Last session: 2026-02-08
-Last action: Phase 11-02 live paper trading validation system complete (3 commits: orchestrator/psychology, comparator/go-no-go, CLI/dashboard/tests)
-Next action: Run paper trading for 30+ trades, then execute go/no-go evaluation
-Resume file: None
+Last action: Phase 12 Entry Manager Streamlining planning complete (4 plans created)
+Next action: Execute Plan 12-01 (Scoring & Ranking Engine)
+Uncommitted changes: entry.py with portfolio risk integration and prediction tracking
+Resume file: `.planning/phases/v6/12-entry-manager-streamlining/`

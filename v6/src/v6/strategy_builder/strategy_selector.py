@@ -16,16 +16,18 @@ Metrics:
 - Probability of success (from delta)
 - Expected return
 - IV rank context
+- IV skew (put/call ratio)
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, date, timedelta
 from typing import List, Dict, Optional
 from loguru import logger
 
 from v6.strategy_builder.builders import IronCondorBuilder, VerticalSpreadBuilder
 from v6.strategy_builder.models import Strategy
 from v6.data.underlying_price import UnderlyingPriceService
+from v6.data.option_snapshots import OptionSnapshotsTable
 
 
 @dataclass(slots=True)
@@ -138,7 +140,7 @@ class StrategySelector:
         target_dte: int,
         use_smart_lookup: bool
     ) -> Strategy:
-        """Build Iron Condor."""
+        """Build Iron Condor with skew-aware strike selection."""
         # Get underlying price from centralized service or fallback to Delta Lake
         if self.price_service:
             try:
@@ -149,15 +151,25 @@ class StrategySelector:
         else:
             underlying_price = await self._get_underlying_from_deltalake(symbol)
 
-        # Build iron condor
+        # Calculate skew ratio
+        skew_ratio = await self._calculate_skew_ratio(symbol, underlying_price, target_dte)
+
+        # Build iron condor with skew-aware params
         params = {
             'dte': target_dte,
             'put_width': 10,
             'call_width': 10,
             'quantity': quantity,
+            'skew_ratio': skew_ratio,
         }
 
-        return await self.ic_builder.build(symbol, underlying_price, params)
+        strategy = await self.ic_builder.build(symbol, underlying_price, params)
+
+        # Add skew metrics to metadata
+        strategy.metadata['skew_ratio'] = skew_ratio
+        strategy.metadata['skew_interpretation'] = self._interpret_skew(skew_ratio)
+
+        return strategy
 
     async def _build_bull_put_spread(
         self,
@@ -166,7 +178,7 @@ class StrategySelector:
         target_dte: int,
         use_smart_lookup: bool
     ) -> Strategy:
-        """Build Bull Put Spread (vertical spread with BEAR direction = credit put spread)."""
+        """Build Bull Put Spread with skew-aware strike selection."""
         # Get underlying price from centralized service or fallback to Delta Lake
         if self.price_service:
             try:
@@ -177,15 +189,25 @@ class StrategySelector:
         else:
             underlying_price = await self._get_underlying_from_deltalake(symbol)
 
-        # Build bull put spread (vertical spread, BEAR direction = put spread)
+        # Calculate skew ratio
+        skew_ratio = await self._calculate_skew_ratio(symbol, underlying_price, target_dte)
+
+        # Build bull put spread with skew-aware params
         params = {
             'direction': 'BEAR',
             'width': 10,
             'dte': target_dte,
             'quantity': quantity,
+            'skew_ratio': skew_ratio,
         }
 
-        return self.vsb_builder.build(symbol, underlying_price, params)
+        strategy = self.vsb_builder.build(symbol, underlying_price, params)
+
+        # Add skew metrics to metadata
+        strategy.metadata['skew_ratio'] = skew_ratio
+        strategy.metadata['skew_interpretation'] = self._interpret_skew(skew_ratio)
+
+        return strategy
 
     async def _get_underlying_from_deltalake(self, symbol: str) -> float:
         """Fallback: estimate underlying price from Delta Lake option snapshots."""
@@ -215,9 +237,8 @@ class StrategySelector:
         target_dte: int,
         use_smart_lookup: bool
     ) -> Strategy:
-        """Build Bear Call Spread (credit spread: sell OTM call, buy higher strike call)."""
+        """Build Bear Call Spread with skew-aware strike selection."""
         from v6.strategy_builder.models import LegSpec, OptionRight, LegAction, Strategy, StrategyType
-        from datetime import datetime, date, timedelta
 
         # Get underlying price from centralized service or fallback to Delta Lake
         if self.price_service:
@@ -228,6 +249,9 @@ class StrategySelector:
                 underlying_price = await self._get_underlying_from_deltalake(symbol)
         else:
             underlying_price = await self._get_underlying_from_deltalake(symbol)
+
+        # Calculate skew ratio
+        skew_ratio = await self._calculate_skew_ratio(symbol, underlying_price, target_dte)
 
         # Bear call spread: Sell OTM call, buy higher strike call (credit spread)
         width = 10
@@ -272,6 +296,8 @@ class StrategySelector:
                 'underlying_price': underlying_price,
                 'short_strike': short_strike,
                 'long_strike': long_strike,
+                'skew_ratio': skew_ratio,
+                'skew_interpretation': self._interpret_skew(skew_ratio),
             }
         )
 
@@ -511,3 +537,59 @@ class StrategySelector:
         )
 
         return ranked[0] if ranked else None
+
+    async def _calculate_skew_ratio(
+        self,
+        symbol: str,
+        underlying_price: float,
+        target_dte: int
+    ) -> float:
+        """
+        Calculate IV skew ratio (put IV / call IV) for the symbol.
+
+        Args:
+            symbol: Underlying symbol
+            underlying_price: Current underlying price
+            target_dte: Target days to expiration
+
+        Returns:
+            Skew ratio (>1.0 = put skew elevated, <1.0 = call skew elevated)
+        """
+        from v6.strategy_builder.smart_strike_selector import SmartStrikeSelector
+
+        # Initialize option snapshots table
+        snapshots = OptionSnapshotsTable()
+        expiry = date.today() + timedelta(days=target_dte)
+
+        # Create IV lookup function
+        def get_iv_for_skew(strike: float, right: str) -> float:
+            iv = snapshots.get_iv_for_strike(symbol, strike, right, expiry)
+            return iv if iv is not None else 0.20  # Default to 20% if not found
+
+        # Calculate skew using SmartStrikeSelector
+        selector = SmartStrikeSelector(days_to_expiration=target_dte)
+        skew_ratio = selector.calculate_skew_ratio(
+            symbol=symbol,
+            underlying_price=underlying_price,
+            target_dte=target_dte,
+            get_iv_func=get_iv_for_skew,
+        )
+
+        return skew_ratio
+
+    def _interpret_skew(self, skew_ratio: float) -> str:
+        """
+        Interpret skew ratio into human-readable form.
+
+        Args:
+            skew_ratio: IV put/call ratio
+
+        Returns:
+            String interpretation
+        """
+        if skew_ratio > 1.2:
+            return 'high_put_skew'
+        elif skew_ratio < 0.8:
+            return 'high_call_skew'
+        else:
+            return 'neutral'

@@ -15,7 +15,116 @@ Build a next-generation automated options trading system with advanced automatio
 - Better risk-adjusted returns than v5 (lower drawdown, better Sharpe ratio)
 - Full visibility into all system operations in real-time
 
-**Journey:** Architecture & Infrastructure → Position Synchronization → Decision Rules Engine → Strategy Execution → Risk Management → Monitoring Dashboard → Testing & Deployment
+**Journey:** Architecture → Position Sync → Decision Engine → Strategy Execution → Risk Management → Dashboard → Testing → Futures Data → Trading Optimization
+
+## Completed Milestones
+
+- ✅ **v1.0 MVP** — Phases 1-7 (shipped 2026-01-31) — [See full details →](milestones/v1.0-ROADMAP.md)
+- ✅ **v1.1 Futures Enhancement** — Phase 8 (shipped 2026-02-07)
+
+## Completed Milestones
+
+- ✅ **v1.0 MVP** — Phases 1-7 (shipped 2026-01-31) — [See full details →](milestones/v1.0-ROADMAP.md)
+- ✅ **v1.1 Futures Enhancement** — Phase 8 (shipped 2026-02-07)
+- ✅ **v1.2 Trading Optimization** — Phase 9 (shipped 2026-02-07)
+  - Regime-aware dynamic profit targets
+  - Centralized YAML configuration
+  - Portfolio-aware entry decisions
+  - IV skew-aware strike selection
+  - Prediction tracking with variance analysis
+
+## Phase Details
+
+### Phase 9: Trading Optimization & Analysis ✅ COMPLETE
+
+**Goal**: Enhance trading performance through dynamic profit targets, portfolio integration, configuration management, and analytics feedback loops
+**Status**: COMPLETE (2026-02-07)
+**Plans**: 5/5 complete
+
+**Focus Areas:**
+- Quick Wins (Tier 1): Dynamic profit targets + Configurable infrastructure ✅
+- High Value (Tier 2): Portfolio integration + Skew-aware selection + Variance analysis ✅
+
+**Delivered:**
+- ✅ 9-01: Dynamic Profit Targets (regime-based TP adjustment)
+  - DynamicTakeProfit class with regime-based thresholds (crash=40%, high_vol=50%, normal=80%, low_vol=90%)
+  - Integration with EnhancedMarketRegimeDetector
+  - YAML configuration for TP customization
+- ✅ 9-02: Configurable Infrastructure (centralize hardcoded values)
+  - TradingConfig dataclass following futures_config.py pattern
+  - trading_config.yaml with ib_connection, refresh_intervals, trading_limits
+  - IBConnectionManager.from_config() factory method
+- ✅ 9-03: Unified Portfolio Integration (connect risk calc to entry workflow)
+  - EntryWorkflow integrates PortfolioRiskCalculator
+  - Portfolio delta checking before entry
+  - PortfolioLimitsChecker validation in execute_entry()
+  - EntryWorkflow.from_config() factory method
+- ✅ 9-04: Skew-Aware Strike Selection (IV skew in strike selection)
+  - SmartStrikeSelector.calculate_skew_ratio() for put/call IV ratio
+  - Skew-adjusted target delta (higher delta on expensive side)
+  - StrategySelector uses skew for strike selection
+  - Skew metadata stored in strategy for analysis
+- ✅ 9-05: Historical/Live Variance Analysis (prediction vs actual feedback loop)
+  - StrategyPredictionsTable for storing predictions
+  - Variance analysis by strategy type and regime
+  - Dynamic weight adjustment based on prediction error
+  - Prediction tracking at entry, actuals at exit
+
+### Phase 8: Futures Data Collection ✅ COMPLETE
+
+**Goal**: Add futures data collection (ES, NQ, RTY) for enhanced entry signal prediction
+**Status**: COMPLETE (2026-02-07)
+**Plans**: 2/2 complete
+
+**Purpose:**
+- Collect futures data as leading indicators for market direction
+- Enable analysis of futures vs spot relationships
+- Provide early signals for entry decisions (futures trade 23h/day vs 6.5h for equities)
+- Test predictive value after 2-4 weeks of data accumulation
+
+**Futures to Track:**
+- **ES** (E-mini S&P 500) - Leading indicator for SPY
+- **NQ** (E-mini Nasdaq 100) - Leading indicator for QQQ
+- **RTY** (E-mini Russell 2000) - Leading indicator for IWM
+
+**Delivered:**
+- FuturesFetcher using unified IBConnectionManager
+- Delta Lake futures_snapshots table with partitioning
+- Change metrics calculation (1h, 4h, overnight, daily)
+- Contract rollover detection (7 days before expiry)
+- Maintenance window handling (5-6pm ET)
+- Dashboard integration for real-time display
+- Correlation analysis tools (lead-lag, predictive value)
+- 26 integration tests (all passing)
+
+## Progress
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Architecture & Infrastructure | 4/4 | ✅ Complete | 2026-01-26 |
+| 2. Position Synchronization | 3/3 | ✅ Complete | 2026-01-26 |
+| 2.1. Hybrid Slot Conservation | 4/4 | ✅ Complete | 2026-01-26 |
+| 3. Decision Rules Engine | 4/4 | ✅ Complete | 2026-01-26 |
+| 4. Strategy Execution | 3/3 | ✅ Complete | 2026-01-26 |
+| 5. Risk Management | 3/3 | ✅ Complete | 2026-01-26 |
+| 6. Monitoring Dashboard | 3/3 | ✅ Complete | 2026-01-27 |
+| 7. Testing & Deployment | 3/3 | ✅ Complete | 2026-01-27 |
+| 8. Futures Data Collection | 2/2 | ✅ Complete | 2026-02-07 |
+| 9. Trading Optimization | 5/5 | ✅ Complete | 2026-02-07 |
+
+**Total:** 34 plans completed across 9 phases
+
+## V5 vs V6 Key Differences
+
+| Aspect | V5 | V6 |
+|--------|----|----|
+| Architecture | Proven but complex | Clean slate, simpler design |
+| Automation | Semi-automated | Fully autonomous |
+| Risk Management | Basic exit rules | Comprehensive (exit + portfolio + real-time) |
+| Monitoring | Basic dashboard | Enhanced with real-time alerts |
+| ML Integration | Included | v1 rule-based, ML added later |
+| Focus | Data collection + trading | Automation + risk management + visibility |
+| Futures Data | No | Yes (ES, NQ, RTY for leading indicators) |
 
 ## Domain Expertise
 
@@ -33,133 +142,3 @@ Build a next-generation automated options trading system with advanced automatio
 - **Delta Lake**: ACID transactions, time-travel for analytics
 - **Clean Slate Architecture**: Avoid v5 complexity, incorporate lessons learned
 - **Rule-based v1**: Proven approach from v5, ML added later
-
-## Phases
-
-**Phase Numbering:**
-- Integer phases (1, 2, 3): Planned milestone work
-- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
-
-Decimal phases appear between their surrounding integers in numeric order.
-
-- [ ] **Phase 1: Architecture & Infrastructure** - Delta Lake setup, IB connection layer, base models
-- [ ] **Phase 2: Position Synchronization** - Real-time IB streaming, Delta Lake persistence, reconciliation
-- [ ] **Phase 3: Decision Rules Engine** - 12 priority-based decision rules, risk calculations, alerts
-- [ ] **Phase 4: Strategy Execution** - Automated strategy builders, order execution, entry/exit workflows
-- [ ] **Phase 5: Risk Management** - Portfolio controls, circuit breakers, trailing stops, volatility adjustments
-- [ ] **Phase 6: Monitoring Dashboard** - Real-time display, Greeks visualization, alert management
-- [ ] **Phase 7: Testing & Deployment** - Integration testing, paper trading, production deployment
-
-## Phase Details
-
-### Phase 1: Architecture & Infrastructure
-**Goal**: Set up Delta Lake, IB connection layer, base models, and configuration management
-**Depends on**: Nothing (first phase)
-**Research**: Likely (Delta Lake setup, ib_async patterns, project structure)
-**Research topics**: Delta Lake Python API, ib_async best practices, project organization patterns
-**Plans**: 4 plans
-
-Plans:
-- [ ] 01-01: Setup project structure and development environment (Python 3.11+, dependencies, testing framework)
-- [ ] 01-02: Design and implement Delta Lake schema (positions, legs, Greeks, transactions, time-travel)
-- [ ] 01-03: Implement IB connection manager (ib_async, auto-reconnect, circuit breaker, heartbeat)
-- [ ] 01-04: Create base models and data structures (OptionLeg, Position, Strategy, Greeks, Portfolio)
-
-### Phase 2: Position Synchronization
-**Goal**: Real-time IB position streaming, Delta Lake persistence, and reconciliation
-**Depends on**: Phase 1
-**Research**: Likely (real-time streaming patterns, data synchronization, reconciliation strategies)
-**Research topics**: Real-time data sync patterns, IB position streaming, idempotent Delta Lake writes
-**Plans**: 3 plans
-
-Plans:
-- [ ] 02-01: Implement real-time IB position streaming (IB callbacks, position updates, Greeks updates)
-- [ ] 02-02: Delta Lake persistence layer (idempotent writes, ACID transactions, time-travel queries)
-- [ ] 02-03: Reconciliation logic (IB ↔ local state, conflict resolution, data validation)
-
-### Phase 3: Decision Rules Engine
-**Goal**: Implement 12 priority-based decision rules, risk calculations, and alert generation
-**Depends on**: Phase 2
-**Research**: Likely (rule engine patterns, options risk calculations, decision prioritization)
-**Research topics**: Options risk management best practices, rule engine design, alert patterns
-**Plans**: 4 plans
-
-Plans:
-- [ ] 03-01: Implement rule evaluation framework (priority queue, rule execution, state management)
-- [ ] 03-02: Portfolio-level risk calculations (delta, gamma, theta, vega, portfolio exposure)
-- [ ] 03-03: Implement 12 priority-based decision rules (catastrophe, trailing stop, time exit, take profit, stop loss, delta/gamma risk, IV crush, DTE roll, VIX exit, portfolio limits)
-- [ ] 03-04: Alert generation and management (alert types, severity, notifications, history)
-
-### Phase 4: Strategy Execution
-**Goal**: Automated strategy builders, order execution, and entry/exit workflows
-**Depends on**: Phase 3
-**Research**: Likely (IB order execution patterns, multi-leg orders, automation patterns)
-**Research topics**: IB OCA/bracket orders, multi-leg order coordination, automation best practices
-**Plans**: 3 plans
-
-Plans:
-- [ ] 04-01: Implement strategy builders (Iron Condor, vertical spreads, custom strategies)
-- [ ] 04-02: IB order execution engine (order placement, OCA groups, bracket orders, error handling)
-- [ ] 04-03: Entry and exit workflows (signal generation, position entry, monitoring, position exit)
-
-### Phase 5: Risk Management
-**Goal**: Portfolio-level controls, circuit breakers, trailing stops, and volatility adjustments
-**Depends on**: Phase 4
-**Research**: Likely (portfolio risk management, circuit breaker patterns, trailing stop algorithms)
-**Research topics**: Options portfolio risk management, circuit breaker implementations, trailing stop strategies
-**Plans**: 3 plans
-
-Plans:
-- [ ] 05-01: Portfolio-level controls (position limits, correlation checks, concentration limits)
-- [ ] 05-02: Circuit breakers and auto-hedge (risk thresholds, automatic position reduction, hedging strategies)
-- [ ] 05-03: Advanced exit rules (trailing stops, volatility-based adjustments, time-based exits)
-
-### Phase 6: Monitoring Dashboard
-**Goal**: Real-time position display, Greeks visualization, alert management, and system health
-**Depends on**: Phase 5
-**Research**: Likely (dashboard frameworks, real-time data visualization, monitoring patterns)
-**Research topics**: Python dashboard frameworks (Streamlit, Dash), real-time visualization patterns, monitoring best practices
-**Plans**: 3 plans
-
-Plans:
-- [ ] 06-01: Build real-time monitoring dashboard (position display, Greeks, P/L, portfolio health)
-- [ ] 06-02: Alert management UI (alert history, active alerts, alert configuration)
-- [ ] 06-03: System health monitoring (IB connection status, data freshness, system metrics)
-
-### Phase 7: Testing & Deployment
-**Goal**: Integration testing, paper trading validation, and production deployment
-**Depends on**: Phase 6
-**Research**: Likely (testing strategies for trading systems, deployment patterns, runbook creation)
-**Research topics**: Trading system testing patterns, paper trading best practices, production deployment strategies
-**Plans**: 3 plans
-
-Plans:
-- [ ] 07-01: Integration testing framework (IB test accounts, test scenarios, automated tests)
-- [ ] 07-02: Paper trading validation (simulated trading, performance tracking, strategy validation)
-- [ ] 07-03: Production deployment (deployment automation, monitoring setup, runbooks, documentation)
-
-## Progress
-
-**Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7
-
-| Phase | Plans Complete | Status | Completed |
-|-------|----------------|--------|-----------|
-| 1. Architecture & Infrastructure | 0/4 | Not started | - |
-| 2. Position Synchronization | 0/3 | Not started | - |
-| 3. Decision Rules Engine | 0/4 | Not started | - |
-| 4. Strategy Execution | 0/3 | Not started | - |
-| 5. Risk Management | 0/3 | Not started | - |
-| 6. Monitoring Dashboard | 0/3 | Not started | - |
-| 7. Testing & Deployment | 0/3 | Not started | - |
-
-## V5 vs V6 Key Differences
-
-| Aspect | V5 | V6 |
-|--------|----|----|
-| Architecture | Proven but complex | Clean slate, simpler design |
-| Automation | Semi-automated | Fully autonomous |
-| Risk Management | Basic exit rules | Comprehensive (exit + portfolio + real-time) |
-| Monitoring | Basic dashboard | Enhanced with real-time alerts |
-| ML Integration | Included | v1 rule-based, ML added later |
-| Focus | Data collection + trading | Automation + risk management + visibility |

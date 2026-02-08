@@ -207,6 +207,64 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 ---
 
+### Phase 12: Entry Manager - Strategy Builder Streamlining 🆕
+
+**Goal**: Streamline Entry Manager by replacing "First-Wins" logic with Scoring & Ranking Engine, adding Greeks Budget Pre-Filter, Market Stress Gatekeeper, and Backtesting Feedback Loop
+**Depends on**: Phase 11.5 (Spread Integrity) + uncommitted entry.py changes
+**Plans**: 4 plans (pending)
+**Duration Estimate**: 5-6 hours
+
+**Problem Solved:** Current system is architecturally sound but operationally fragile due to "Rule Explosion" and "First-Wins" semantics that stop evaluation at first valid rule.
+
+**Solution:** Shift from Priority Queue → Scoring & Ranking with safety-first architecture.
+
+**Plans:**
+
+- [ ] **12-01: Scoring & Ranking Engine** (1-2 hours) — pending
+  - Create `ScoringEngine` that evaluates ALL applicable rules
+  - Score by Expected Value (EV) + Portfolio Fit + Regime Alignment
+  - Return highest-scoring strategy (not first match)
+  - Add `calculate_score()` method to Rule protocol
+  - Query Delta Lake `backtest_results` for EV data
+
+- [ ] **12-02: Greeks Budget Pre-Filter** (1 hour) — pending
+  - Create `GreeksBudget` model with remaining capacity
+  - Extend `PortfolioRiskCalculator.get_remaining_budget()`
+  - Check budget BEFORE rule evaluation (fast-fail)
+  - Auto-adjust position size based on remaining budget
+  - Update `EntryWorkflow` to return budget tuple
+
+- [ ] **12-03: Market Stress Gatekeeper** (2 hours) — pending
+  - Create `MarketStressGatekeeper` with stress score (0-100)
+  - Monitor VIX, term structure, Put/Call ratio
+  - Block unsafe strategies during stress (4 market modes)
+  - Capital Preservation mode (SEVERE): only long vol, debit spreads
+  - Defensive mode (HIGH): only defined-risk strategies
+  - Dashboard component for stress monitoring
+
+- [ ] **12-04: Backtesting Feedback Loop** (1.5 hours) — pending
+  - Create `ParameterTuner` for auto-tuning from historical data
+  - Query `executions` table for fill rates and slippage
+  - Calculate optimal limit price tolerance per symbol
+  - Integrate into EntryWorkflow with dynamic parameters
+  - Weekly scheduler job for parameter updates
+
+**Architecture Shift:**
+
+| Current Path | Proposed Streamlined Path |
+|---|---|
+| Market Data → Rule Engine → Build Strategy → Risk Check → Execute | Market Data → **Budget Check** → **Gatekeeper** → Scoring Engine → Build → Execute |
+
+**Success Criteria:**
+- All applicable rules evaluated (not first-wins)
+- Budget checked before construction (no wasted computation)
+- Gatekeeper blocks unsafe strategies during stress
+- Parameters auto-tuned from historical performance
+
+**Details:** `.planning/phases/v6/12-entry-manager-streamlining/`
+
+---
+
 ### Phase 11: Backtesting & Validation ⭐
 
 **Goal**: Prove system works with rigorous historical validation and live paper trading
@@ -256,3 +314,4 @@ Additional enhancements based on validation results and backtesting analysis.
 | 10.5. Production Readiness | v1.1 | 4/4 | Complete | 2026-02-07 |
 | 11. Backtesting & Validation | v1.1 | 2/2 | Complete | 2026-02-08 |
 | 11.5. Spread Integrity Rules | v1.1 | 1/1 | Complete | 2026-02-08 |
+| 12. Entry Manager Streamlining | v1.2 | 0/4 | Pending | — |

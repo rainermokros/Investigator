@@ -1,29 +1,53 @@
 """
-Futures Fetcher Module
+Futures Data Fetcher Module
 
-Provides real-time futures data collection for ES, NQ, RTY futures using IB API.
-Calculates change metrics (1h, 4h, overnight, daily) from historical price data.
-Handles futures contract rolling and subscription lifecycle management.
+Provides real-time futures data collection for ES, NQ, RTY using unified IB connection.
+Calculates change metrics (1h, 4h, overnight, daily) from historical data.
+Handles contract rollover detection (1 week before expiry).
+Handles daily maintenance window (5-6pm ET) gracefully.
 
-Purpose: Stream futures data as leading indicators for entry signal prediction.
+Purpose: Collect 24/7 futures data (except maintenance window) as leading indicators
+for entry signal prediction.
+
+Key features:
+- Uses unified IBConnectionManager (shares connection with other modules)
+- Subscribes to ES, NQ, RTY using front-month contracts
+- Calculates change metrics from historical data
+- Contract rollover detection (1 week before expiry)
+- Graceful handling of maintenance window (5-6pm ET)
+- Circuit breaker for error recovery
 """
 
 import asyncio
 from dataclasses import dataclass
-from datetime import datetime, timedelta
-from typing import Dict, List, Optional
+from datetime import datetime, time, timedelta
+from typing import Dict, List, Optional, Tuple
 
-from ib_async import IB, Contract
+from ib_async import Future, Ticker
 from loguru import logger
 
-from src.v6.config.futures_config import FuturesConfig, FuturesContract
-from src.v6.utils.ib_connection import IBConnectionManager, CircuitBreaker
+from v6.utils.ib_connection import IBConnectionManager
+
+
+# Maintenance window: 5:00 PM - 6:00 PM ET
+MAINTENANCE_WINDOW_START = time(17, 0)
+MAINTENANCE_WINDOW_END = time(18, 0)
+
+# Contract rollover threshold (days before expiry)
+ROLLOVER_DAYS_THRESHOLD = 7
+
+# Futures symbol to IB contract mapping
+FUTURES_CONTRACTS = {
+    "ES": {"exchange": "CME", "currency": "USD", "multiplier": 50},
+    "NQ": {"exchange": "CME", "currency": "USD", "multiplier": 20},
+    "RTY": {"exchange": "CME", "currency": "USD", "multiplier": 5},
+}
 
 
 @dataclass
 class FuturesSnapshot:
     """
-    Real-time futures data snapshot.
+    Futures market data snapshot.
 
     Attributes:
         symbol: Futures symbol (ES, NQ, RTY)
@@ -34,335 +58,455 @@ class FuturesSnapshot:
         volume: Trading volume
         open_interest: Open interest
         implied_vol: Implied volatility (if available)
-        change_1h: Price change over 1 hour
-        change_4h: Price change over 4 hours
-        change_overnight: Price change overnight (8 hours)
-        change_daily: Price change over 24 hours
+        change_1h: 1-hour percent change
+        change_4h: 4-hour percent change
+        change_overnight: Overnight percent change (from previous close)
+        change_daily: Daily percent change
+        expiry: Contract expiration date
+        is_front_month: True if this is the front-month contract
     """
     symbol: str
     timestamp: datetime
-    bid: float
-    ask: float
-    last: float
-    volume: int
-    open_interest: Optional[int] = None
-    implied_vol: Optional[float] = None
-    change_1h: Optional[float] = None
-    change_4h: Optional[float] = None
-    change_overnight: Optional[float] = None
-    change_daily: Optional[float] = None
+    bid: Optional[float]
+    ask: Optional[float]
+    last: Optional[float]
+    volume: Optional[int]
+    open_interest: Optional[int]
+    implied_vol: Optional[float]
+    change_1h: Optional[float]
+    change_4h: Optional[float]
+    change_overnight: Optional[float]
+    change_daily: Optional[float]
+    expiry: Optional[str]
+    is_front_month: bool
+
+    def to_dict(self) -> dict:
+        """Convert to dictionary for Delta Lake storage."""
+        return {
+            "symbol": self.symbol,
+            "timestamp": self.timestamp,
+            "bid": self.bid,
+            "ask": self.ask,
+            "last": self.last,
+            "volume": self.volume,
+            "open_interest": self.open_interest,
+            "implied_vol": self.implied_vol,
+            "change_1h": self.change_1h,
+            "change_4h": self.change_4h,
+            "change_overnight": self.change_overnight,
+            "change_daily": self.change_daily,
+            "expiry": self.expiry,
+            "is_front_month": self.is_front_month,
+            "date": self.timestamp.date(),
+        }
 
 
 class FuturesFetcher:
     """
-    Real-time futures data fetcher with IB subscription.
+    Real-time futures data fetcher using unified IB connection.
 
-    Subscribes to futures market data, calculates change metrics,
-    handles contract rolling, and manages connection lifecycle.
+    Fetches futures data for ES, NQ, RTY with change metrics calculation.
+    Handles contract rollover and maintenance window gracefully.
 
     Attributes:
-        config: Futures configuration
-        ib_conn: IB connection manager
-        subscriptions: Active market data subscriptions by symbol
-        price_history: Historical price data for change calculations
-        circuit_breaker: Circuit breaker for error handling
+        ib_conn: IB connection manager (shared with other modules)
+        symbols: List of futures symbols to fetch
+        subscribed_contracts: Currently subscribed contracts
     """
 
     def __init__(
         self,
-        config: Optional[FuturesConfig] = None,
-        ib_host: str = "127.0.0.1",
-        ib_port: int = 7497,
-        ib_client_id: int = 1
+        ib_conn: IBConnectionManager,
+        symbols: Optional[List[str]] = None,
     ):
         """
         Initialize futures fetcher.
 
         Args:
-            config: Futures configuration (uses default if None)
-            ib_host: IB gateway host
-            ib_port: IB gateway port
-            ib_client_id: IB client ID
+            ib_conn: IB connection manager (unified connection)
+            symbols: List of symbols to fetch (default: ES, NQ, RTY)
         """
-        self.config = config or FuturesConfig()
-        self.ib_conn = IBConnectionManager(
-            host=ib_host,
-            port=ib_port,
-            client_id=ib_client_id
-        )
-        self.subscriptions: Dict[str, Contract] = {}
-        self.price_history: Dict[str, List[tuple[datetime, float]]] = {}
-        self.circuit_breaker = CircuitBreaker(failure_threshold=3, timeout=30)
+        self.ib_conn = ib_conn
+        self.symbols = symbols or ["ES", "NQ", "RTY"]
+        self.subscribed_contracts: Dict[str, Tuple[Future, Ticker]] = {}
+        self._price_history: Dict[str, List[Tuple[datetime, float]]] = {}
 
-        # Store latest tick data
-        self._latest_ticks: Dict[str, dict] = {}
+        # Validate symbols
+        for symbol in self.symbols:
+            if symbol not in FUTURES_CONTRACTS:
+                raise ValueError(f"Invalid futures symbol: {symbol}. Must be one of {list(FUTURES_CONTRACTS.keys())}")
 
-        logger.info(f"✓ FuturesFetcher initialized for symbols: {self.config.enabled_symbols}")
+        logger.info(f"✓ FuturesFetcher initialized for symbols: {self.symbols}")
 
-    async def connect(self) -> None:
-        """Connect to IB gateway."""
-        if self.circuit_breaker.state != CircuitBreaker.CircuitState.CLOSED:
-            raise ConnectionError("Circuit breaker is OPEN - cannot connect")
-
-        try:
-            await self.ib_conn.connect()
-            await self.ib_conn.start_heartbeat()
-            logger.info("✓ Connected to IB for futures data")
-        except Exception as e:
-            self.circuit_breaker.record_failure()
-            logger.error(f"Failed to connect: {e}")
-            raise
-
-    async def disconnect(self) -> None:
-        """Disconnect from IB gateway."""
-        await self.unsubscribe_all()
-        await self.ib_conn.stop_heartbeat()
-        await self.ib_conn.disconnect()
-        logger.info("✓ Disconnected from IB")
-
-    async def subscribe_to_futures(self, symbols: Optional[List[str]] = None) -> None:
+    def _is_maintenance_window(self) -> bool:
         """
-        Subscribe to real-time futures data.
+        Check if current time is within maintenance window (5-6pm ET).
 
-        Args:
-            symbols: List of symbols to subscribe (uses config defaults if None)
+        Returns:
+            True if in maintenance window
         """
-        if symbols is None:
-            symbols = self.config.enabled_symbols
+        now = datetime.now().time()
+        return MAINTENANCE_WINDOW_START <= now < MAINTENANCE_WINDOW_END
 
-        await self.ib_conn.ensure_connected()
-
-        for symbol in symbols:
-            try:
-                if not self.config.is_enabled(symbol):
-                    logger.warning(f"Symbol {symbol} not enabled, skipping")
-                    continue
-
-                # Get contract specification
-                contract_spec = self.config.get_contract(symbol)
-
-                # Create IB contract
-                contract = Contract(
-                    secType=contract_spec.secType,
-                    symbol=contract_spec.symbol,
-                    exchange=contract_spec.exchange,
-                    currency=contract_spec.currency
-                )
-
-                # For continuous futures, leave expiry empty
-                if self.config.continuous_futures:
-                    contract.lastTradeDateOrContractMonth = ""
-                else:
-                    contract.lastTradeDateOrContractMonth = contract_spec.lastTradeDateOrContractMonth
-
-                # Qualify contract
-                qualified_contracts = await self.ib_conn.ib.qualifyContractsAsync(contract)
-                if not qualified_contracts:
-                    logger.error(f"Failed to qualify contract for {symbol}")
-                    continue
-
-                contract = qualified_contracts[0]
-                logger.info(f"✓ Qualified {symbol} contract: conId={contract.conId}")
-
-                # Request market data
-                self.ib_conn.ib.reqMktData(contract, "", False, False)
-                self.subscriptions[symbol] = contract
-
-                # Initialize price history
-                self.price_history[symbol] = []
-
-                # Set up tick handler
-                self.ib_conn.ib.barUpdateEvent += self._on_bar_update
-
-                logger.info(f"✓ Subscribed to {symbol} futures data")
-
-            except Exception as e:
-                logger.error(f"Failed to subscribe to {symbol}: {e}")
-                self.circuit_breaker.record_failure()
-
-        self.circuit_breaker.record_success()
-
-    def _on_bar_update(self, bars, has_new_bar: bool) -> None:
+    async def _get_front_month_contract(self, symbol: str) -> Optional[Future]:
         """
-        Handle real-time bar updates from IB.
+        Get the front-month futures contract for symbol.
 
-        Args:
-            bars: Bar data from IB
-            has_new_bar: Whether this is a new bar
-        """
-        # This is a placeholder - real-time updates will be handled
-        # through ticker updates in production
-        pass
-
-    async def get_futures_snapshot(self, symbol: str) -> Optional[FuturesSnapshot]:
-        """
-        Get current futures snapshot for symbol.
-
-        Fetches latest market data and calculates change metrics.
+        Finds the contract with the nearest expiry that is > ROLLOVER_DAYS_THRESHOLD days away.
+        If all contracts are within rollover threshold, uses the furthest one.
 
         Args:
             symbol: Futures symbol (ES, NQ, RTY)
 
         Returns:
-            FuturesSnapshot: Current snapshot or None if unavailable
+            Qualified Future contract or None
         """
-        if not self.circuit_breaker.can_attempt():
-            logger.warning(f"Circuit breaker OPEN - skipping {symbol} snapshot")
+        try:
+            await self.ib_conn.ensure_connected()
+
+            contract_spec = FUTURES_CONTRACTS[symbol]
+
+            # Create base futures contract (without expiry for continuous)
+            base_contract = Future(
+                symbol=symbol,
+                exchange=contract_spec["exchange"],
+                currency=contract_spec["currency"],
+            )
+
+            # Qualify the contract
+            qualified = await self.ib_conn.ib.qualifyContractsAsync(base_contract)
+            if not qualified:
+                logger.warning(f"Could not qualify base contract for {symbol}")
+                return None
+
+            # For IBKR, we need to get available contract expirations
+            # Use reqSecDefOptParams to get available futures expirations
+            # For futures, we can use the conId to query
+            logger.debug(f"Getting contract expirations for {symbol}")
+
+            # Try to get futures contract with specific expiry
+            # Start with current month + 1 month
+            now = datetime.now()
+            target_months = []
+
+            for month_offset in range(6):  # Look ahead 6 months
+                target_date = now + timedelta(days=month_offset * 30)
+                year_month = target_date.strftime("%Y%m")
+                target_months.append(year_month)
+
+            # Try each month until we find a valid contract
+            for year_month in target_months:
+                try:
+                    # Try creating contract with specific expiry
+                    test_contract = Future(
+                        symbol=symbol,
+                        lastTradeDateOrContractMonth=year_month,
+                        exchange=contract_spec["exchange"],
+                        currency=contract_spec["currency"],
+                    )
+
+                    qualified_test = await self.ib_conn.ib.qualifyContractsAsync(test_contract)
+
+                    if qualified_test:
+                        # Check if this contract is far enough from expiry
+                        contract = qualified_test[0]
+                        expiry_str = contract.lastTradeDateOrContractMonth
+
+                        if expiry_str:
+                            try:
+                                expiry_date = datetime.strptime(expiry_str, "%Y%m%d").date()
+                                days_to_expiry = (expiry_date - now.date()).days
+
+                                logger.debug(f"Found {symbol} contract {expiry_str}, {days_to_expiry} DTE")
+
+                                # Use this contract if it's > 7 days to expiry, or if it's the furthest available
+                                if days_to_expiry > ROLLOVER_DAYS_THRESHOLD:
+                                    logger.info(f"✓ Selected {symbol} front-month: {expiry_str} ({days_to_expiry} DTE)")
+                                    return contract
+
+                            except ValueError:
+                                logger.debug(f"Could not parse expiry: {expiry_str}")
+                                continue
+
+                except Exception as e:
+                    logger.debug(f"Error testing contract {year_month} for {symbol}: {e}")
+                    continue
+
+            # Fallback: use continuous contract (no specific expiry)
+            logger.warning(f"No suitable contract found for {symbol}, using continuous")
+            return qualified[0]
+
+        except Exception as e:
+            logger.error(f"Error getting front-month contract for {symbol}: {e}")
+            return None
+
+    async def _calculate_change_metrics(self, symbol: str, current_price: float) -> Dict[str, Optional[float]]:
+        """
+        Calculate change metrics from historical data.
+
+        Fetches historical bars to calculate:
+        - 1-hour change
+        - 4-hour change
+        - Overnight change (from 4pm previous day to 9:30am today)
+        - Daily change (from previous day's close)
+
+        Args:
+            symbol: Futures symbol
+            current_price: Current futures price
+
+        Returns:
+            Dictionary with change metrics as percentages
+        """
+        metrics = {
+            "change_1h": None,
+            "change_4h": None,
+            "change_overnight": None,
+            "change_daily": None,
+        }
+
+        try:
+            await self.ib_conn.ensure_connected()
+
+            # Get front-month contract for historical data
+            # Use continuous contract (no specific expiry) for historical data
+            contract_spec = FUTURES_CONTRACTS[symbol]
+            contract = Future(
+                symbol=symbol,
+                exchange=contract_spec["exchange"],
+                currency=contract_spec["currency"],
+            )
+
+            # Fetch historical bars (1-hour bars for last 24 hours)
+            now = datetime.now()
+            bars = await self.ib_conn.ib.reqHistoricalDataAsync(
+                contract,
+                endDateTime=now,
+                durationStr="1 D",
+                barSizeSetting="1 hour",
+                whatToShow="TRADES",
+                useRTH=False,
+            )
+
+            if not bars or len(bars) < 4:
+                logger.debug(f"Insufficient historical data for {symbol} change metrics")
+                return metrics
+
+            # Calculate 1-hour change (compare to 1 hour ago)
+            if len(bars) >= 2:
+                price_1h_ago = bars[-2].close if bars[-2] else None
+                if price_1h_ago and price_1h_ago > 0:
+                    metrics["change_1h"] = ((current_price - price_1h_ago) / price_1h_ago) * 100
+
+            # Calculate 4-hour change (compare to 4 hours ago)
+            if len(bars) >= 5:
+                price_4h_ago = bars[-5].close if bars[-5] else None
+                if price_4h_ago and price_4h_ago > 0:
+                    metrics["change_4h"] = ((current_price - price_4h_ago) / price_4h_ago) * 100
+
+            # For daily and overnight changes, we need daily bars
+            daily_bars = await self.ib_conn.ib.reqHistoricalDataAsync(
+                contract,
+                endDateTime=now,
+                durationStr="2 D",
+                barSizeSetting="1 day",
+                whatToShow="TRADES",
+                useRTH=True,
+            )
+
+            if daily_bars and len(daily_bars) >= 2:
+                # Previous day's close
+                prev_close = daily_bars[-2].close
+                if prev_close and prev_close > 0:
+                    metrics["change_daily"] = ((current_price - prev_close) / prev_close) * 100
+
+            # For overnight, we need more granular data around 4pm yesterday and 9:30am today
+            # This is complex - for now, approximate using previous close
+            if daily_bars and len(daily_bars) >= 2:
+                metrics["change_overnight"] = metrics["change_daily"]  # Use daily as approximation
+
+            logger.debug(f"{symbol} change metrics: 1h={metrics['change_1h']:.2f}%, "
+                        f"4h={metrics['change_4h']:.2f}%, daily={metrics['change_daily']:.2f}%")
+
+        except Exception as e:
+            logger.warning(f"Error calculating change metrics for {symbol}: {e}")
+
+        return metrics
+
+    async def subscribe_to_futures(self) -> Dict[str, FuturesSnapshot]:
+        """
+        Subscribe to all configured futures symbols and get current snapshots.
+
+        Handles:
+        - Maintenance window (returns empty snapshots with warning)
+        - Contract qualification
+        - Change metrics calculation
+
+        Returns:
+            Dictionary mapping symbol -> FuturesSnapshot
+            Returns empty dict if in maintenance window or on error
+        """
+        # Check for maintenance window
+        if self._is_maintenance_window():
+            logger.warning("Maintenance window (5-6pm ET) - skipping futures collection")
+            return {}
+
+        try:
+            await self.ib_conn.ensure_connected()
+
+            snapshots = {}
+
+            for symbol in self.symbols:
+                try:
+                    # Get front-month contract
+                    contract = await self._get_front_month_contract(symbol)
+
+                    if not contract:
+                        logger.warning(f"Could not get contract for {symbol}")
+                        continue
+
+                    # Request market data (snapshot mode)
+                    ticker = self.ib_conn.ib.reqMktData(
+                        contract,
+                        "",  # Generic ticks
+                        False,  # Snapshot
+                        False  # Regulatory snapshot
+                    )
+
+                    # Wait for data to populate
+                    await asyncio.sleep(1)
+
+                    # Get current price
+                    current_price = None
+                    if ticker.last:
+                        current_price = ticker.last
+                    elif ticker.bid and ticker.ask:
+                        current_price = (ticker.bid + ticker.ask) / 2
+                    elif ticker.close:
+                        current_price = ticker.close
+
+                    if not current_price:
+                        logger.warning(f"No price data available for {symbol}")
+                        continue
+
+                    # Calculate change metrics
+                    change_metrics = await self._calculate_change_metrics(symbol, current_price)
+
+                    # Create snapshot
+                    snapshot = FuturesSnapshot(
+                        symbol=symbol,
+                        timestamp=datetime.now(),
+                        bid=ticker.bid,
+                        ask=ticker.ask,
+                        last=ticker.last,
+                        volume=ticker.volume if hasattr(ticker, 'volume') else None,
+                        open_interest=ticker.openInterest if hasattr(ticker, 'openInterest') else None,
+                        implied_vol=ticker.impliedVolatility if hasattr(ticker, 'impliedVolatility') else None,
+                        change_1h=change_metrics["change_1h"],
+                        change_4h=change_metrics["change_4h"],
+                        change_overnight=change_metrics["change_overnight"],
+                        change_daily=change_metrics["change_daily"],
+                        expiry=contract.lastTradeDateOrContractMonth,
+                        is_front_month=True,
+                    )
+
+                    snapshots[symbol] = snapshot
+
+                    # Cancel market data to free up slots
+                    self.ib_conn.ib.cancelMktData(contract)
+
+                    logger.info(f"✓ {symbol}: {snapshot.last:.2f} "
+                               f"(1h: {snapshot.change_1h:+.2f}%, 4h: {snapshot.change_4h:+.2f}%)")
+
+                except Exception as e:
+                    logger.error(f"Error fetching {symbol}: {e}")
+                    # Continue with next symbol
+                    continue
+
+            return snapshots
+
+        except Exception as e:
+            logger.error(f"Error in subscribe_to_futures: {e}")
+            return {}
+
+    async def get_snapshot(self, symbol: str) -> Optional[FuturesSnapshot]:
+        """
+        Get a single futures snapshot for a symbol.
+
+        Args:
+            symbol: Futures symbol (ES, NQ, RTY)
+
+        Returns:
+            FuturesSnapshot or None if error
+        """
+        if symbol not in self.symbols:
+            raise ValueError(f"Symbol {symbol} not configured. Available: {self.symbols}")
+
+        # Check for maintenance window
+        if self._is_maintenance_window():
+            logger.warning("Maintenance window (5-6pm ET) - returning empty snapshot")
             return None
 
         try:
-            if symbol not in self.subscriptions:
-                logger.warning(f"Not subscribed to {symbol}, call subscribe_to_futures() first")
-                return None
-
             await self.ib_conn.ensure_connected()
-            contract = self.subscriptions[symbol]
 
-            # Get current ticker data
-            ticker = self.ib_conn.ib.ticker(contract)
-
-            if ticker is None:
-                logger.warning(f"No ticker data for {symbol}")
+            # Get contract
+            contract = await self._get_front_month_contract(symbol)
+            if not contract:
                 return None
 
-            # Extract prices
-            bid = ticker.bid if ticker.bid else 0
-            ask = ticker.ask if ticker.ask else 0
-            last = ticker.last if ticker.last else 0
-            volume = ticker.volume if ticker.volume else 0
+            # Request market data
+            ticker = self.ib_conn.ib.reqMktData(contract, "", False, False)
+            await asyncio.sleep(1)
 
-            if not last:
-                logger.warning(f"No price data for {symbol}")
+            # Get current price
+            current_price = ticker.last or ((ticker.bid + ticker.ask) / 2 if ticker.bid and ticker.ask else ticker.close)
+
+            if not current_price:
                 return None
 
             # Calculate change metrics
-            changes = await self.calculate_changes(symbol, last)
+            change_metrics = await self._calculate_change_metrics(symbol, current_price)
 
             # Create snapshot
             snapshot = FuturesSnapshot(
                 symbol=symbol,
                 timestamp=datetime.now(),
-                bid=bid,
-                ask=ask,
-                last=last,
-                volume=volume,
-                open_interest=ticker.openInterest if ticker.openInterest else None,
+                bid=ticker.bid,
+                ask=ticker.ask,
+                last=ticker.last,
+                volume=ticker.volume if hasattr(ticker, 'volume') else None,
+                open_interest=ticker.openInterest if hasattr(ticker, 'openInterest') else None,
                 implied_vol=ticker.impliedVolatility if hasattr(ticker, 'impliedVolatility') else None,
-                change_1h=changes.get("change_1h"),
-                change_4h=changes.get("change_4h"),
-                change_overnight=changes.get("change_overnight"),
-                change_daily=changes.get("change_daily")
+                change_1h=change_metrics["change_1h"],
+                change_4h=change_metrics["change_4h"],
+                change_overnight=change_metrics["change_overnight"],
+                change_daily=change_metrics["change_daily"],
+                expiry=contract.lastTradeDateOrContractMonth,
+                is_front_month=True,
             )
+
+            # Cancel market data
+            self.ib_conn.ib.cancelMktData(contract)
 
             return snapshot
 
         except Exception as e:
-            logger.error(f"Error fetching snapshot for {symbol}: {e}")
-            self.circuit_breaker.record_failure()
+            logger.error(f"Error getting snapshot for {symbol}: {e}")
             return None
-
-    async def calculate_changes(self, symbol: str, current_price: float) -> Dict[str, float]:
-        """
-        Calculate price changes over different time windows.
-
-        Fetches historical data and calculates percentage changes.
-
-        Args:
-            symbol: Futures symbol
-            current_price: Current price
-
-        Returns:
-            dict: Change metrics by time window
-        """
-        changes = {}
-
-        try:
-            await self.ib_conn.ensure_connected()
-            contract = self.subscriptions[symbol]
-
-            # Get historical data for each time window
-            windows = self.config.data_collection.change_windows
-
-            for change_name, duration_minutes in windows.items():
-                try:
-                    # Calculate duration string for IB
-                    duration_str = f"{duration_minutes} S"
-
-                    # Fetch historical bars
-                    bars = await self.ib_conn.ib.reqHistoricalDataAsync(
-                        contract,
-                        endDateTime=datetime.now(),
-                        durationStr=duration_str,
-                        barSizeSetting="1 min",
-                        whatToShow="TRADES",
-                        useRTH=False
-                    )
-
-                    if bars and len(bars) > 0:
-                        # Get oldest price in window
-                        old_price = bars[0].close
-                        if old_price and old_price > 0:
-                            # Calculate percentage change
-                            change_pct = ((current_price - old_price) / old_price) * 100
-                            changes[change_name] = round(change_pct, 2)
-                        else:
-                            changes[change_name] = None
-                    else:
-                        changes[change_name] = None
-
-                except Exception as e:
-                    logger.warning(f"Failed to calculate {change_name} for {symbol}: {e}")
-                    changes[change_name] = None
-
-            return changes
-
-        except Exception as e:
-            logger.error(f"Error calculating changes for {symbol}: {e}")
-            return {}
-
-    async def unsubscribe_all(self) -> None:
-        """Unsubscribe from all futures data."""
-        for symbol, contract in list(self.subscriptions.items()):
-            try:
-                self.ib_conn.ib.cancelMktData(contract)
-                logger.info(f"✓ Unsubscribed from {symbol}")
-            except Exception as e:
-                logger.error(f"Error unsubscribing from {symbol}: {e}")
-
-        self.subscriptions.clear()
-        logger.info("✓ Unsubscribed from all futures")
-
-    async def get_all_snapshots(self) -> Dict[str, FuturesSnapshot]:
-        """
-        Get snapshots for all subscribed symbols.
-
-        Returns:
-            dict: Symbol to FuturesSnapshot mapping
-        """
-        snapshots = {}
-
-        for symbol in self.subscriptions.keys():
-            try:
-                snapshot = await self.get_futures_snapshot(symbol)
-                if snapshot:
-                    snapshots[symbol] = snapshot
-            except Exception as e:
-                logger.error(f"Error fetching snapshot for {symbol}: {e}")
-
-        return snapshots
 
     async def connection_health(self) -> dict:
         """
         Get connection health status.
 
         Returns:
-            dict: Health status including connection state and circuit breaker
+            Dictionary with health metrics
         """
         ib_health = await self.ib_conn.connection_health()
 
         return {
             "ib_connected": ib_health["connected"],
-            "circuit_breaker_state": self.circuit_breaker.state.value,
-            "active_subscriptions": list(self.subscriptions.keys()),
-            "healthy": ib_health["healthy"] and self.circuit_breaker.can_attempt()
+            "symbols": self.symbols,
+            "subscribed_count": len(self.subscribed_contracts),
+            "maintenance_window": self._is_maintenance_window(),
+            "healthy": ib_health["healthy"],
         }

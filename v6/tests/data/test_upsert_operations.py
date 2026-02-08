@@ -100,7 +100,7 @@ class TestUpsertMarketRegime:
         assert result is True
 
         # Verify record was created
-        from v6.data.market_regimes_persistence import RegimeReader
+        from v6.system_monitor.data.market_regimes_persistence import RegimeReader
         reader = RegimeReader(table=upsert_manager.market_regimes_table)
         df = reader.read_time_range(
             start=sample_regime_data['timestamp'] - timedelta(seconds=1),
@@ -125,7 +125,7 @@ class TestUpsertMarketRegime:
         assert result is True
 
         # Verify update (should have 2 records - original + updated due to anti-join)
-        from v6.data.market_regimes_persistence import RegimeReader
+        from v6.system_monitor.data.market_regimes_persistence import RegimeReader
         reader = RegimeReader(table=upsert_manager.market_regimes_table)
         df = reader.read_time_range(
             start=sample_regime_data['timestamp'] - timedelta(seconds=1),
@@ -148,7 +148,7 @@ class TestUpsertMarketRegime:
         # Verify records exist (upsert operation completed successfully)
         # Note: Delta Lake append mode may create multiple records with same key
         # The upsert logic attempts to merge, but deduplication is handled by readers
-        from v6.data.market_regimes_persistence import RegimeReader
+        from v6.system_monitor.data.market_regimes_persistence import RegimeReader
         reader = RegimeReader(table=upsert_manager.market_regimes_table)
         df = reader.read_time_range(
             start=sample_regime_data['timestamp'] - timedelta(seconds=1),
@@ -206,7 +206,7 @@ class TestUpsertPerformanceMetric:
         assert result is True
 
         # Verify record was created
-        from v6.data.performance_metrics_persistence import PerformanceReader
+        from v6.system_monitor.data.performance_metrics_persistence import PerformanceReader
         reader = PerformanceReader(table=upsert_manager.performance_metrics_table)
         df = reader.read_trade('trade_001')
 
@@ -229,7 +229,7 @@ class TestUpsertPerformanceMetric:
         assert result is True
 
         # Verify update
-        from v6.data.performance_metrics_persistence import PerformanceReader
+        from v6.system_monitor.data.performance_metrics_persistence import PerformanceReader
         reader = PerformanceReader(table=upsert_manager.performance_metrics_table)
         df = reader.read_trade('trade_001')
 
@@ -247,7 +247,7 @@ class TestUpsertPerformanceMetric:
         assert result2 is True
 
         # Verify only one record exists (anti-join deduplication)
-        from v6.data.performance_metrics_persistence import PerformanceReader
+        from v6.system_monitor.data.performance_metrics_persistence import PerformanceReader
         reader = PerformanceReader(table=upsert_manager.performance_metrics_table)
         df = reader.read_trade('trade_001')
 
@@ -268,7 +268,7 @@ class TestUpsertPerformanceMetric:
         assert result is True
 
         # Verify greeks were merged
-        from v6.data.performance_metrics_persistence import PerformanceReader
+        from v6.system_monitor.data.performance_metrics_persistence import PerformanceReader
         reader = PerformanceReader(table=upsert_manager.performance_metrics_table)
         df = reader.read_trade('trade_001')
 
@@ -332,7 +332,7 @@ class TestUpsertSignal:
         assert result is True
 
         # Verify record was created
-        from v6.data.signals_persistence import SignalReader
+        from v6.system_monitor.data.signals_persistence import SignalReader
         reader = SignalReader(table=upsert_manager.signals_table)
         df = reader.read_signal('signal_001')
 
@@ -354,7 +354,7 @@ class TestUpsertSignal:
         assert result is True
 
         # Verify update
-        from v6.data.signals_persistence import SignalReader
+        from v6.system_monitor.data.signals_persistence import SignalReader
         reader = SignalReader(table=upsert_manager.signals_table)
         df = reader.read_signal('signal_001')
 
@@ -371,7 +371,7 @@ class TestUpsertSignal:
         assert result2 is True
 
         # Verify only one record exists (anti-join deduplication)
-        from v6.data.signals_persistence import SignalReader
+        from v6.system_monitor.data.signals_persistence import SignalReader
         reader = SignalReader(table=upsert_manager.signals_table)
         df = reader.read_signal('signal_001')
 
@@ -392,7 +392,7 @@ class TestUpsertSignal:
         assert result is True
 
         # Verify metadata was merged
-        from v6.data.signals_persistence import SignalReader
+        from v6.system_monitor.data.signals_persistence import SignalReader
         reader = SignalReader(table=upsert_manager.signals_table)
         df = reader.read_signal('signal_001')
 
@@ -457,9 +457,9 @@ class TestIntegration:
         assert result3 is True
 
         # Verify all records exist
-        from v6.data.market_regimes_persistence import RegimeReader
-        from v6.data.performance_metrics_persistence import PerformanceReader
-        from v6.data.signals_persistence import SignalReader
+        from v6.system_monitor.data.market_regimes_persistence import RegimeReader
+        from v6.system_monitor.data.performance_metrics_persistence import PerformanceReader
+        from v6.system_monitor.data.signals_persistence import SignalReader
 
         regime_reader = RegimeReader(table=upsert_manager.market_regimes_table)
         metric_reader = PerformanceReader(table=upsert_manager.performance_metrics_table)
@@ -495,7 +495,7 @@ class TestIntegration:
         })
 
         # Verify records
-        from v6.data.market_regimes_persistence import RegimeReader
+        from v6.system_monitor.data.market_regimes_persistence import RegimeReader
         reader = RegimeReader(table=upsert_manager.market_regimes_table)
         df = reader.read_latest_regime()
 
