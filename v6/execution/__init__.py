@@ -10,11 +10,9 @@ Key components:
 """
 
 from v6.execution.execution_optimizer import ExecutionOptimizer
-
-# SlippageAnalyzer will be imported after Task 2
-# from v6.execution.slippage_analyzer import SlippageAnalyzer
+from v6.execution.slippage_analyzer import SlippageAnalyzer
 
 __all__ = [
     "ExecutionOptimizer",
-    # "SlippageAnalyzer",
+    "SlippageAnalyzer",
 ]
