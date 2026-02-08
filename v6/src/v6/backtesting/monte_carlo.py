@@ -230,11 +230,11 @@ class MonteCarloSimulator:
             else:  # PARAMETRIC
                 sim_pnls = self._parametric_sample(pnls)
 
-            # Calculate equity curve
-            equity_curve = initial_capital + np.cumsum(sim_pnls)
+            # Calculate equity curve (handle empty case)
+            equity_curve = initial_capital + np.cumsum(sim_pnls) if len(sim_pnls) > 0 else np.array([initial_capital])
 
             # Calculate metrics
-            final_equities[i] = equity_curve[-1]
+            final_equities[i] = equity_curve[-1] if len(equity_curve) > 0 else initial_capital
             total_returns[i] = (equity_curve[-1] - initial_capital) / initial_capital
             max_drawdowns[i] = self._calculate_max_drawdown(equity_curve)
             sharpe_ratios[i] = self._calculate_sharpe(sim_pnls, initial_capital)
@@ -282,7 +282,7 @@ class MonteCarloSimulator:
 
         return MonteCarloResult(
             total_returns=total_returns,
-            final_equity=final_equities,
+            final_equities=final_equities,
             max_drawdowns=max_drawdowns,
             sharpe_ratios=sharpe_ratios,
             win_rates=win_rates,
