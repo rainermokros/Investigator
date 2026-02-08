@@ -75,6 +75,10 @@ from v6.system_monitor.data.strategy_predictions import (
     StrategyPredictionsTable,
     StrategyPrediction,
 )
+from v6.strategy_builder.decision_engine.market_stress_gatekeeper import (
+    MarketStressGatekeeper,
+    MarketStressState,
+)
 
 # Alias for backward compatibility
 PortfolioLimitExceeded = PortfolioLimitExceededError
@@ -121,6 +125,8 @@ class EntryWorkflow:
         portfolio_risk_calc: PortfolioRiskCalculator = None,  # NEW - portfolio risk integration
         regime_sizer: RegimeAwarePositionSizer = None,  # Optional - regime-based sizing
         track_predictions: bool = True,  # NEW - prediction tracking for variance analysis
+        gatekeeper: MarketStressGatekeeper = None,  # NEW - market stress gatekeeper
+        parameter_tuner=None,  # NEW - auto-tune execution parameters from historical data
     ):
         """
         Initialize entry workflow.
@@ -136,6 +142,8 @@ class EntryWorkflow:
             portfolio_risk_calc: Optional PortfolioRiskCalculator for portfolio state at entry
             regime_sizer: Optional RegimeAwarePositionSizer for regime-based sizing
             track_predictions: Enable prediction storage for variance analysis
+            gatekeeper: Optional MarketStressGatekeeper for market stress checks
+            parameter_tuner: Optional ParameterTuner for auto-tuning execution parameters
         """
         self.decision_engine = decision_engine
         self.execution_engine = execution_engine
@@ -147,6 +155,8 @@ class EntryWorkflow:
         self.portfolio_risk_calc = portfolio_risk_calc
         self.regime_sizer = regime_sizer
         self.track_predictions = track_predictions
+        self.gatekeeper = gatekeeper
+        self.parameter_tuner = parameter_tuner
         self.predictions_table = StrategyPredictionsTable() if track_predictions else None
         self.logger = logger
 
@@ -154,14 +164,18 @@ class EntryWorkflow:
         self,
         symbol: str,
         market_data: dict,
-    ) -> bool:
+    ) -> tuple[bool, Optional[GreeksBudget]]:
         """
-        Evaluate if entry signal is valid.
+        Evaluate if entry signal is valid and return remaining budget.
 
         **Portfolio Constraints Only:**
         - Portfolio has delta capacity
         - Position count not exceeded
         - Underlying price is valid
+
+        **NEW:** Returns remaining Greeks budget for downstream use.
+        Budget is calculated BEFORE any rule evaluation to enable
+        pre-filtering of strategies that cannot be afforded.
 
         **NOTE:** IV Rank and VIX filtering REMOVED - let StrategySelector
         scoring decide which strategy is appropriate for current conditions.
@@ -176,9 +190,42 @@ class EntryWorkflow:
                 - position_count: Current open positions for symbol (optional)
 
         Returns:
-            True if entry conditions are met, False otherwise
+            Tuple of (should_enter, remaining_budget):
+            - should_enter: True if entry conditions are met, False otherwise
+            - remaining_budget: GreeksBudget with remaining capacity (None if no calculator)
         """
         self.logger.info(f"Evaluating entry signal for {symbol}")
+
+        # Step 1: Get remaining budget BEFORE any rule evaluation
+        # This enables fast-fail if no capacity and passes budget to rules
+        budget: Optional[GreeksBudget] = None
+        if self.portfolio_risk_calc:
+            try:
+                budget = await self.portfolio_risk_calc.get_remaining_budget()
+                market_data["remaining_budget"] = budget  # Pass to rules for filtering
+
+                # Fast-fail if no delta capacity
+                if budget.remaining_delta <= 0:
+                    self.logger.info(
+                        f"✗ Entry rejected: No delta capacity "
+                        f"(utilization={budget.utilization_delta:.1%})"
+                    )
+                    return False, budget
+
+                # Log capacity
+                self.logger.info(
+                    f"  Portfolio budget: Δ={budget.remaining_delta:.2f} remaining, "
+                    f"Γ={budget.remaining_gamma:.2f} remaining "
+                    f"({budget.utilization_delta:.1%} delta utilized)"
+                )
+
+                # Update market_data with portfolio state for rules
+                market_data["portfolio_delta"] = budget.max_delta * budget.utilization_delta
+                market_data["portfolio_gamma"] = budget.max_gamma * budget.utilization_gamma
+
+            except Exception as e:
+                self.logger.warning(f"Failed to get portfolio budget: {e}")
+                budget = None
 
         # Extract market data
         iv_rank = market_data.get("iv_rank", 0)
@@ -190,44 +237,14 @@ class EntryWorkflow:
         # Log IV Rank and VIX for context (not filtered)
         self.logger.info(f"  Market context: IV Rank={iv_rank:.1f}, VIX={vix:.1f}")
 
-        # NEW: Get portfolio risk if calculator available
-        if self.portfolio_risk_calc:
-            try:
-                portfolio_risk: PortfolioRisk = await self.portfolio_risk_calc.calculate_portfolio_risk()
-                portfolio_delta = portfolio_risk.greeks.delta
-                market_data["portfolio_delta"] = portfolio_delta
-
-                # Update position count from portfolio risk if available
-                if position_count == 0 and portfolio_risk.position_count > 0:
-                    # Get count for this specific symbol if available
-                    symbol_delta = portfolio_risk.greeks.delta_per_symbol.get(symbol, 0.0)
-                    # If symbol has delta, it has at least one position
-                    if symbol_delta != 0.0:
-                        position_count = 1  # Conservative estimate
-                        market_data["position_count"] = position_count
-
-                self.logger.info(
-                    f"  Portfolio state: delta={portfolio_delta:.2f}, "
-                    f"gamma={portfolio_risk.greeks.gamma:.2f}, "
-                    f"positions={portfolio_risk.position_count}, "
-                    f"symbols={portfolio_risk.symbol_count}"
-                )
-            except Exception as e:
-                self.logger.warning(f"Failed to calculate portfolio risk: {e}, using provided portfolio_delta")
-        else:
-            self.logger.debug("No PortfolioRiskCalculator - using provided portfolio_delta")
-
-        # Check 1: Portfolio has delta capacity
-        if abs(portfolio_delta) < self.max_portfolio_delta:
-            self.logger.debug(f"✓ Portfolio delta check passed: {portfolio_delta}")
-        else:
+        # Log portfolio state if available
+        if budget:
             self.logger.info(
-                f"✗ Portfolio delta check failed: {portfolio_delta} "
-                f"(exceeds limit {self.max_portfolio_delta})"
+                f"  Portfolio state: delta={portfolio_delta:.2f}, "
+                f"gamma={market_data.get('portfolio_gamma', 0):.2f}"
             )
-            return False
 
-        # Check 2: Position count per symbol
+        # Check 1: Position count per symbol
         if position_count < self.max_positions_per_symbol:
             self.logger.debug(f"✓ Position count check passed: {position_count}")
         else:
@@ -235,18 +252,18 @@ class EntryWorkflow:
                 f"✗ Position count check failed: {position_count} "
                 f"(exceeds limit {self.max_positions_per_symbol})"
             )
-            return False
+            return False, budget
 
-        # Check 3: Underlying price is valid
+        # Check 2: Underlying price is valid
         if underlying_price > 0:
             self.logger.debug(f"✓ Underlying price check passed: ${underlying_price}")
         else:
             self.logger.warning(f"✗ Underlying price invalid: ${underlying_price}")
-            return False
+            return False, budget
 
         # All checks passed
         self.logger.info(f"✓ Entry signal validated for {symbol}")
-        return True
+        return True, budget
 
     async def verify_strike_freshness(
         self,
@@ -299,6 +316,58 @@ class EntryWorkflow:
         )
         return True
 
+    async def check_gatekeeper(
+        self,
+        symbol: str,
+        strategy_type: StrategyType,
+    ) -> tuple[bool, Optional[str], Optional[MarketStressState]]:
+        """
+        Check if market stress gatekeeper allows this strategy entry.
+
+        This is called BEFORE building and executing the strategy.
+        The gatekeeper is a hard block - no strategy can bypass it.
+
+        Args:
+            symbol: Underlying symbol
+            strategy_type: Type of strategy to enter
+
+        Returns:
+            (allowed, rejection_reason, stress_state) tuple
+            - allowed: True if strategy is allowed, False if blocked
+            - rejection_reason: String explaining why blocked (None if allowed)
+            - stress_state: MarketStressState with current conditions (None if gatekeeper not configured)
+        """
+        if not self.gatekeeper:
+            # No gatekeeper configured - allow all
+            return True, None, None
+
+        try:
+            stress_state = await self.gatekeeper.calculate_stress(symbol)
+            allowed, reason = stress_state.is_strategy_allowed(strategy_type)
+
+            if allowed:
+                self.logger.info(
+                    f"✓ Gatekeeper passed: {stress_state.market_mode.value} mode "
+                    f"(stress={stress_state.stress_score:.1f})"
+                )
+                return True, None, stress_state
+            else:
+                self.logger.warning(
+                    f"✗ Entry BLOCKED by gatekeeper: {reason}\n"
+                    f"  Stress: {stress_state.stress_score:.1f} "
+                    f"({stress_state.stress_level.value})\n"
+                    f"  Mode: {stress_state.market_mode.value}\n"
+                    f"  VIX: {stress_state.vix:.1f} ({stress_state.vix_percentile:.0f}th %ile)\n"
+                    f"  Term Slope: {stress_state.term_structure_slope:.2f}\n"
+                    f"  P/C Ratio: {stress_state.put_call_ratio:.2f} ({stress_state.put_call_percentile:.0f}th %ile)"
+                )
+                return False, reason, stress_state
+
+        except Exception as e:
+            self.logger.error(f"Gatekeeper check failed: {e}. Allowing entry (fail-open for safety).")
+            # Fail-open for safety - don't block on gatekeeper errors
+            return True, None, None
+
     async def execute_entry(
         self,
         symbol: str,
@@ -326,6 +395,32 @@ class EntryWorkflow:
         self.logger.info(
             f"Executing entry: {symbol} {strategy_type.value} with params={params}"
         )
+
+        # Step 0: Get auto-tuned parameters if parameter_tuner is configured
+        if self.parameter_tuner:
+            try:
+                tuned_params = await self.parameter_tuner.get_tolerance_for_symbol(symbol)
+
+                self.logger.info(
+                    f"Auto-tuned parameters for {symbol}: "
+                    f"tolerance={tuned_params['limit_tolerance']:.2%}, "
+                    f"min_fill_rate={tuned_params['min_fill_rate']:.1%}, "
+                    f"timeout={tuned_params['order_timeout']:.0f}s"
+                )
+
+                # Update params with tuned values (don't override if explicitly set)
+                params.setdefault('limit_tolerance', tuned_params['limit_tolerance'])
+                params.setdefault('min_fill_rate', tuned_params['min_fill_rate'])
+                params.setdefault('order_timeout', tuned_params['order_timeout'])
+
+                # Store tuned params in metadata for tracking
+                if 'execution_metadata' not in params:
+                    params['execution_metadata'] = {}
+                params['execution_metadata']['tuned_tolerance'] = tuned_params['limit_tolerance']
+                params['execution_metadata']['tuned_min_fill_rate'] = tuned_params['min_fill_rate']
+
+            except Exception as e:
+                self.logger.warning(f"Failed to get tuned parameters for {symbol}: {e}. Using defaults.")
 
         # Step 1: Build strategy
         underlying_price = params.get("underlying_price", 0.0)
@@ -375,7 +470,58 @@ class EntryWorkflow:
                 if not builder.validate(strategy):
                     raise ValueError(f"Strategy validation failed after regime adjustment: {strategy}")
 
-        # Step 1.5: Check portfolio limits (if checker provided)
+        # Step 1.5: Auto-adjust position size based on remaining budget
+        if self.portfolio_risk_calc:
+            budget = await self.portfolio_risk_calc.get_remaining_budget()
+
+            # Estimate position Greeks from strategy
+            # For multi-leg strategies, estimate total delta/gamma impact
+            estimated_delta = 0.0
+            estimated_gamma = 0.0
+
+            if hasattr(strategy, 'metadata') and strategy.metadata:
+                # Try to get estimated Greeks from metadata
+                estimated_delta = strategy.metadata.get("net_delta", 0.0)
+                estimated_gamma = strategy.metadata.get("net_gamma", 0.0)
+
+            # Fallback: estimate based on strategy type
+            if estimated_delta == 0.0:
+                # Conservative estimates per contract
+                if strategy_type == StrategyType.IRON_CONDOR:
+                    estimated_delta = 0.5  # ICs have small delta
+                    estimated_gamma = 0.1
+                elif strategy_type == StrategyType.VERTICAL_SPREAD:
+                    estimated_delta = 0.3  # Vertical spreads have moderate delta
+                    estimated_gamma = 0.05
+                else:
+                    estimated_delta = 0.5  # Default conservative
+                    estimated_gamma = 0.1
+
+            # Calculate affordable quantity based on budget
+            current_quantity = params.get("quantity", 1)
+            affordable_qty = budget.get_affordable_quantity(
+                position_delta=estimated_delta,
+                position_gamma=estimated_gamma,
+                max_quantity=current_quantity
+            )
+
+            if affordable_qty < current_quantity:
+                self.logger.info(
+                    f"Position size adjusted based on budget: {symbol} "
+                    f"{current_quantity} -> {affordable_qty} "
+                    f"(budget constrained: Δ_rem={budget.remaining_delta:.2f}, "
+                    f"Γ_rem={budget.remaining_gamma:.2f})"
+                )
+
+                # Rebuild strategy with adjusted quantity
+                params["quantity"] = affordable_qty
+                strategy = await builder.build(symbol, underlying_price, params)
+
+                # Validate again with new quantity
+                if not builder.validate(strategy):
+                    raise ValueError(f"Strategy validation failed after budget adjustment: {strategy}")
+
+        # Step 1.75: Check portfolio limits (if checker provided)
         if self.portfolio_limits:
             # Calculate position delta using Greeks if available
             position_delta = 0.0
@@ -451,7 +597,7 @@ class EntryWorkflow:
                 f"delta={position_delta:.2f}, value=${position_value:,.0f}"
             )
 
-        # Step 1.75: Store prediction for variance analysis (if enabled)
+        # Step 2: Store prediction for variance analysis (if enabled)
         prediction_id = None
         if self.predictions_table and hasattr(strategy, 'metadata'):
             # Get prediction score from strategy metadata if available
@@ -486,7 +632,7 @@ class EntryWorkflow:
                     f"(score={predicted_score:.1f}, regime={regime})"
                 )
 
-        # Step 2: Create StrategyExecution
+        # Step 3: Create StrategyExecution
         execution_id = str(uuid4())
         legs_execution = []
 
@@ -529,7 +675,7 @@ class EntryWorkflow:
                 execution.entry_params = {}
             execution.entry_params["prediction_id"] = prediction_id
 
-        # Step 3: Place orders for each leg
+        # Step 4: Place orders for each leg
         order_ids = []
 
         for i, (leg_spec, leg_exec) in enumerate(zip(strategy.legs, execution.legs, strict=True)):
@@ -607,7 +753,7 @@ class EntryWorkflow:
                 leg_exec.status = LegStatus.PENDING  # Keep as pending, will need manual intervention
                 # Continue with other legs
 
-        # Step 4: Update execution status
+        # Step 5: Update execution status
         all_filled = all(leg.status == LegStatus.FILLED for leg in execution.legs)
         any_filled = any(leg.status == LegStatus.FILLED for leg in execution.legs)
 
@@ -619,7 +765,7 @@ class EntryWorkflow:
         else:
             execution.status = ExecutionStatus.PENDING
 
-        # Step 5: Save execution to repository
+        # Step 6: Save execution to repository
         await self.strategy_repo.save_execution(execution)
 
         self.logger.info(
