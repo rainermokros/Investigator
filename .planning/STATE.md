@@ -12,11 +12,11 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 
 Milestone: v1.2 Entry Manager Streamlining
 Phase: 12-entry-manager-streamlining
-Plan: 0 of 4 complete (planning complete)
-Status: Phase 12 planned, ready for implementation
-Last activity: 2026-02-08 — Phase 12 planning complete (4 plans created)
+Plan: 3 of 4 complete (Market Stress Gatekeeper complete)
+Status: Phase 12 in progress, 1 plan remaining
+Last activity: 2026-02-08 — Plan 12-03 Market Stress Gatekeeper complete
 
-Progress: ██████████░░ 99% (v1.0 complete, v1.1 complete, v1.2 planned)
+Progress: ██████████░░ 99% (v1.0 complete, v1.1 complete, v1.2 in progress)
 
 ## Performance Metrics
 
@@ -43,12 +43,13 @@ Progress: ██████████░░ 99% (v1.0 complete, v1.1 complete
 | 10.5. Production Readiness | 4/4 | 4 | ~6 min | Complete |
 | 11. Backtesting & Validation | 2/2 | 2 | ~10 min/plan | Complete |
 | 11.5. Spread Integrity Rules | 1/1 | 1 | ~60 min | Complete |
-| 12. Entry Manager Streamlining | 0/4 | 0 | — | Pending |
+| 12. Entry Manager Streamlining | 3/4 | 3 | ~15 min/plan | In Progress |
 
 **Recent Trend:**
 - Last 26 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10.5-01, 10.5-02, 10.5-03, 10.5-04, 11-01, 11-02, 11.5-01 (all complete)
 - Trend: Production-ready code with comprehensive test coverage
 - Next: Phase 12 Entry Manager Streamlining (4 plans: Scoring Engine, Budget Pre-Filter, Gatekeeper, Feedback Loop)
+| Phase 12-entry-manager-streamlining P12-03 | 416 | 4 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -188,6 +189,14 @@ Recent decisions affecting current work:
 - Fill rate >95% and slippage within 50% of assumed as quality gates
 - Dashboard validation page numbered 7 (not 6) due to existing page numbering convention
 
+**Phase 12 Decisions (12-03):**
+- Stress scoring weighted: 40% VIX percentile (60-day lookback), 30% term structure slope, 30% Put/Call ratio percentile (30-day lookback)
+- Market mode thresholds: NORMAL (<30), CAUTIOUS (30-60), DEFENSIVE (60-80), CAPITAL_PRESERVATION (>80)
+- Strategy blocking rules: Capital Preservation blocks short vol, Defensive blocks naked, Cautious blocks naked, Normal allows all
+- Fail-open behavior: Gatekeeper errors don't block entry (safety first - don't prevent trading on data issues)
+- Term structure scoring: Positive slope (contango) = low stress, negative slope (backwardation) = high stress
+- Dashboard page 8 for Market Stress monitoring with real-time indicators and strategy availability table
+
 ### Deferred Issues
 
 None yet.
@@ -227,7 +236,7 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-08
-Last action: Phase 12 Entry Manager Streamlining planning complete (4 plans created)
-Next action: Execute Plan 12-01 (Scoring & Ranking Engine)
-Uncommitted changes: entry.py with portfolio risk integration and prediction tracking
+Last action: Plan 12-03 Market Stress Gatekeeper complete (dashboard page, tests, SUMMARY.md created)
+Next action: Execute Plan 12-04 (Backtesting Feedback Loop)
+Uncommitted changes: None
 Resume file: `.planning/phases/v6/12-entry-manager-streamlining/`
