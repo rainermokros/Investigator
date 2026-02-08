@@ -11,5 +11,13 @@
     "max_concurrent_agents": 6,
     "skip_checkpoints": false,
     "min_plans_for_parallel": 2
+  },
+  "workflow": {
+    "research": false,
+    "plan_check": true,
+    "verifier": true
+  },
+  "git": {
+    "branching_strategy": "milestone"
   }
 }
