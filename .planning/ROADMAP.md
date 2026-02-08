@@ -148,34 +148,36 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 ---
 
-### Phase 11: Backtesting & Validation ⭐ NEW
+### Phase 11: Backtesting & Validation ⭐
 
 **Goal**: Prove system works with rigorous historical validation and live paper trading
 **Depends on**: Phase 10.5 (Production Readiness)
-**Plans**: 0/2 (not started)
+**Plans**: 0/2 (ready to execute)
 **Estimated Duration**: 2-3 days
 
 **Why Separate?** Dedicated phase for thorough validation before live deployment
 
 **Plans:**
 
-- [ ] **11-01: Backtesting Engine**
-  - Historical simulation framework (walk-forward validation)
-  - Monte Carlo simulations (1000+ scenarios)
-  - Edge quantification vs buy-and-hold baseline
-  - Performance attribution analysis
-  - Slippage modeling (realistic execution costs)
-  - Regime-specific performance analysis
+- [ ] **11-01: Backtesting Engine** (Wave 1)
+  - Custom backtesting engine using Polars/NumPy for historical replay
+  - Slippage modeling: half-spread with IV and liquidity adjustments
+  - Performance metrics: Sharpe, Sortino, max drawdown, win rate, profit factor
+  - Walk-forward validation with 5+ folds (21-day test, 252-day train)
+  - Monte Carlo simulation: 1000+ bootstrap resamples with 95% CI
+  - Regime-specific performance analysis (bull/bear/volatile/neutral)
+  - Delta Lake persistence: data/lake/backtest_results
+  - CLI script: v6/scripts/run_backtest.py
 
-- [ ] **11-02: Live Paper Trading**
-  - Small capital deployment ($2-5k)
-  - Real-world validation of assumptions
-  - Psychological factor testing (no manual override!)
-  - Fill rate and slippage tracking
-  - Comparison to backtesting results
-  - Go/no-go decision for Phase 12 (live scaling)
+- [ ] **11-02: Live Paper Trading** (Wave 2, depends on 11-01)
+  - PaperTradingOrchestrator: IBKR paper trading execution (port 7497)
+  - PsychologyTracker: log manual overrides and emotional decisions
+  - BacktestComparator: paper vs backtest delta analysis
+  - GoNoGoEvaluator: objective decision (Sharpe >0.5, win rate >55%, max DD <15%, 30+ trades)
+  - Validation dashboard: page 6 with comparison charts and recommendations
+  - Minimum 30 trades before go/no-go evaluation
 
-**Details:** Run `/gsd:plan-phase 11` to break down into detailed plans.
+**Details:** See `.planning/phases/11-backtesting-validation/`
 
 ## Future Work
 
@@ -193,4 +195,4 @@ Additional enhancements based on validation results and backtesting analysis.
 | 9. Trading System Infrastructure | v1.1 | 5/5 | Complete | 2026-01-31 |
 | 10. System Robustness & Competitive Edge | v1.1 | 7/7 | Complete | 2026-02-08 |
 | 10.5. Production Readiness | v1.1 | 4/4 | Complete | 2026-02-07 |
-| 11. Backtesting & Validation | v1.1 | 0/2 | Not started | - |
+| 11. Backtesting & Validation | v1.1 | 0/2 | Ready to execute | - |
