@@ -197,6 +197,14 @@ Recent decisions affecting current work:
 - Term structure scoring: Positive slope (contango) = low stress, negative slope (backwardation) = high stress
 - Dashboard page 8 for Market Stress monitoring with real-time indicators and strategy availability table
 
+**Phase 12 Decisions (12-01):**
+- ScoringEngine evaluates ALL rules (not stopped at first match) - replaces first-wins for entry strategy selection
+- Composite scoring: EV (40%) + Portfolio Fit (25%) + Regime Alignment (20%) + Risk-Adjusted (15%)
+- StrategyPerformanceTable aggregates backtest_results by strategy/regime/DTE/IV rank for EV lookup
+- Backward compatible with DecisionEngine - both engines can use same Rule protocol
+- Fallback to heuristic scoring when backtest data unavailable
+- Min score threshold to reject weak candidates (default: 20.0)
+
 ### Deferred Issues
 
 None yet.
