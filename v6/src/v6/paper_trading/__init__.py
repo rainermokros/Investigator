@@ -37,6 +37,16 @@ from v6.paper_trading.psychology_tracker import (
     record_override,
     get_override_summary,
 )
+from v6.paper_trading.comparison import (
+    BacktestComparator,
+    compare_performance,
+    calculate_deltas,
+)
+from v6.paper_trading.go_no_go import (
+    GoNoGoEvaluator,
+    evaluate_readiness,
+    GoNoGoDecision,
+)
 
 __all__ = [
     # Orchestrator
@@ -46,4 +56,12 @@ __all__ = [
     "PsychologyTracker",
     "record_override",
     "get_override_summary",
+    # Comparison
+    "BacktestComparator",
+    "compare_performance",
+    "calculate_deltas",
+    # Go/No-Go
+    "GoNoGoEvaluator",
+    "evaluate_readiness",
+    "GoNoGoDecision",
 ]
