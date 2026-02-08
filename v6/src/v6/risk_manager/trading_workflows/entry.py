@@ -69,6 +69,7 @@ from v6.strategy_builder.repository import StrategyRepository
 from v6.risk_manager.trading_workflows.regime_sizing import RegimeAwarePositionSizer
 from v6.strategy_builder.decision_engine.enhanced_market_regime import EnhancedMarketRegimeDetector
 from v6.strategy_builder.decision_engine.portfolio_risk import PortfolioRiskCalculator, PortfolioRisk
+from v6.strategy_builder.decision_engine.models import GreeksBudget
 from v6.risk_manager.portfolio_limits import PortfolioLimitsChecker
 from v6.system_monitor.data.strategy_predictions import (
     StrategyPredictionsTable,
@@ -653,9 +654,11 @@ class EntryWorkflow:
                 - max_single_position_pct: Max position as % (default: 0.02)
                 - max_correlated_pct: Max correlated exposure % (default: 0.05)
                 - max_positions_per_symbol: Max positions per symbol (default: 5)
+                - enable_parameter_tuning: Enable auto-tuning (default: False)
+                - parameter_tuner_lookback: Days to look back (default: 30)
 
         Returns:
-            EntryWorkflow with portfolio risk calculator and limits checker wired
+            EntryWorkflow with portfolio risk calculator, limits checker, and parameter tuner wired
 
         Example:
             >>> workflow = EntryWorkflow.from_config(
@@ -694,6 +697,13 @@ class EntryWorkflow:
             limits=limits,
         )
 
+        # Create parameter tuner if enabled
+        parameter_tuner = None
+        if trading_config.get("enable_parameter_tuning", False):
+            from v6.strategy_builder.decision_engine.parameter_tuner import ParameterTuner
+            lookback_days = trading_config.get("parameter_tuner_lookback", 30)
+            parameter_tuner = ParameterTuner(lookback_days=lookback_days)
+
         return cls(
             decision_engine=decision_engine,
             execution_engine=execution_engine,
@@ -702,4 +712,5 @@ class EntryWorkflow:
             portfolio_limits=portfolio_limits,
             max_portfolio_delta=max_portfolio_delta,
             max_positions_per_symbol=max_positions_per_symbol,
+            parameter_tuner=parameter_tuner,
         )
