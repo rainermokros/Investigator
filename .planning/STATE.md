@@ -152,6 +152,14 @@ Recent decisions affecting current work:
 - Git mv for file renaming (preserves history)
 - Naming violations: 97 function naming violations (mostly false positives - private functions with underscores)
 
+**Phase 10 Decisions (10-04):**
+- Soft voting (probability averaging) instead of hard voting (majority) for ensemble
+- Regime-specific weights: bull=[0.6,0.2,0.2], bear=[0.2,0.6,0.2], neutral=uniform
+- Start with 2-3 diverse models: bull_market, bear_market, all_features
+- Complex stacking deferred until simple voting validated on real data
+- Performance logged to Delta Lake (ensemble_performance, ensemble_feature_importance)
+- Delta Lake timestamps converted to strings for type compatibility
+
 ### Deferred Issues
 
 None yet.
