@@ -12,9 +12,9 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 
 Milestone: v1.1 Trading System Enhancements
 Phase: 10-system-robustness-competitive-edge
-Plan: 07 of 07 complete
+Plan: 05 of 07 complete
 Status: Phase 10 complete, ready for Phase 11 (Backtesting & Validation)
-Last activity: 2026-02-08 — Completed Phase 10-07 (Technical Debt Cleanup)
+Last activity: 2026-02-08 — Completed Phase 10-05 (Execution Optimization)
 
 Progress: ██████████░░ 98% (v1.0 complete, v1.1 in progress)
 
@@ -43,7 +43,7 @@ Progress: ██████████░░ 98% (v1.0 complete, v1.1 in progr
 | 11. Backtesting & Validation | 0/2 | 2 | ~30 min (est) | Not started |
 
 **Recent Trend:**
-- Last 18 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03, 10-04, 10-05, 10-06, 10-07 (all complete)
+- Last 19 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03, 10-04, 10-05, 10-06, 10-07 (all complete)
 - Trend: Production-ready code with comprehensive test coverage
 - Next: Phase 11 (2 plans remaining)
 
@@ -143,6 +143,14 @@ Recent decisions affecting current work:
 - Dashboard auto-refresh every 5 minutes (st.cache_data ttl=300)
 - Informational only (crowding signals inform position sizing, don't modify V1 strategies)
 
+**Phase 10 Decisions (10-05):**
+- Random range: 0-60 seconds for entry timing jitter (balances unpredictability with timely execution)
+- Limit order timeout: 30 seconds before market order fallback
+- Round number avoidance: secondary to delta target (don't hurt strategy)
+- Color thresholds: green <0.5%, yellow 0.5-1%, red >=1% slippage for dashboard
+- Don't modify V1 execution flow (wrap with optimization layer)
+- Strategy-seeded randomization for reproducibility (logging/debugging)
+
 **Phase 10 Decisions (10-07):**
 - Dry-run mode by default for all cleanup scripts (consolidation, renaming, quality checks)
 - AST-based parsing for accurate Python code analysis (not regex)
@@ -192,6 +200,6 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-08
-Last action: Completed 10-07 (Technical Debt Cleanup)
+Last action: Completed 10-05 (Execution Optimization)
 Next action: Phase 11 plans (Backtesting & Validation) - 2 plans remaining
 Resume file: None
