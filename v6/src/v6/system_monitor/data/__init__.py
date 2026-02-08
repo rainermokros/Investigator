@@ -8,6 +8,7 @@ This package provides data access components for the v6 trading system.
 from .option_snapshots import OptionSnapshotsTable
 from .scheduler_config import SchedulerConfigTable
 from .strategy_predictions import StrategyPredictionsTable, StrategyPrediction, create_prediction
+from .executions import ExecutionsTable, ExecutionRecord
 
 __all__ = [
     "OptionSnapshotsTable",
@@ -15,4 +16,6 @@ __all__ = [
     "StrategyPredictionsTable",
     "StrategyPrediction",
     "create_prediction",
+    "ExecutionsTable",
+    "ExecutionRecord",
 ]
