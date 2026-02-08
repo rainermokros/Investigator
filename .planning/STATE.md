@@ -11,12 +11,12 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 ## Current Position
 
 Milestone: v1.1 Trading System Enhancements
-Phase: 10-system-robustness-competitive-edge
-Plan: 05 of 07 complete
-Status: Phase 10 complete, ready for Phase 11 (Backtesting & Validation)
-Last activity: 2026-02-08 — Completed Phase 10-05 (Execution Optimization)
+Phase: 11-backtesting-validation
+Plan: 1 of 2 complete (backtesting module complete)
+Status: Phase 11 in progress, 1 plan complete, 1 remaining (live paper trading)
+Last activity: 2026-02-08 — Phase 11-01 backtesting module complete
 
-Progress: ██████████░░ 98% (v1.0 complete, v1.1 in progress)
+Progress: ██████████░░ 99% (v1.0 complete, v1.1 in progress)
 
 ## Performance Metrics
 
@@ -40,12 +40,13 @@ Progress: ██████████░░ 98% (v1.0 complete, v1.1 in progr
 | 8. Futures Data Collection | 3/3 | 3 | ~6 min | Complete |
 | 9. Trading System Infrastructure | 5/5 | 5 | ~14 min | Complete |
 | 10. System Robustness & Competitive Edge | 7/7 | 7 | ~8 min | Complete |
-| 11. Backtesting & Validation | 0/2 | 2 | ~30 min (est) | Not started |
+| 10.5. Production Readiness | 4/4 | 4 | ~6 min | Complete |
+| 11. Backtesting & Validation | 1/2 | 2 | ~12 min/plan | In progress (11-01 complete) |
 
 **Recent Trend:**
-- Last 19 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03, 10-04, 10-05, 10-06, 10-07 (all complete)
+- Last 24 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10.5-01, 10.5-02, 10.5-03, 10.5-04, 11-01 (all complete)
 - Trend: Production-ready code with comprehensive test coverage
-- Next: Phase 11 (2 plans remaining)
+- Next: Phase 11-02 live paper trading
 
 ## Accumulated Context
 
@@ -168,6 +169,14 @@ Recent decisions affecting current work:
 - Performance logged to Delta Lake (ensemble_performance, ensemble_feature_importance)
 - Delta Lake timestamps converted to strings for type compatibility
 
+**Phase 11 Decisions (11-01):**
+- Bootstrap Monte Carlo over parametric: Preserves trade dependencies without distribution assumptions
+- Half-spread slippage as default: Conservative (pay half bid-ask spread) prevents overoptimistic results
+- IV-adjusted slippage: Multiplier = 1 + max(0, iv - 0.20) for high IV periods
+- Walk-forward defaults: 252d train, 21d test, 21d step (balance statistical significance with regime relevance)
+- NumPy vectorization for metrics: All use np.mean/std instead of Python loops (10-100x faster)
+- Delta Lake for backtest results: ACID transactions, time-travel, partitioned by strategy/symbol
+
 ### Deferred Issues
 
 None yet.
@@ -200,6 +209,6 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-08
-Last action: Completed 10-05 (Execution Optimization)
-Next action: Phase 11 plans (Backtesting & Validation) - 2 plans remaining
+Last action: Phase 11-01 backtesting module complete (3 commits: engine/slippage, validation/CLI, tests)
+Next action: Execute Phase 11-02 live paper trading
 Resume file: None
