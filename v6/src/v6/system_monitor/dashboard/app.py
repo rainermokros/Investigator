@@ -44,6 +44,7 @@ def main():
     st.sidebar.page_link("pages/5_paper_trading.py", label="Paper Trading", icon="📝")
     st.sidebar.page_link("pages/6_futures.py", label="Futures", icon="📊")
     st.sidebar.page_link("pages/7_validation.py", label="Validation", icon="✅")
+    st.sidebar.page_link("pages/8_market_stress.py", label="Market Stress", icon="📉")
 
     # Sidebar info
     st.sidebar.markdown("---")
@@ -93,6 +94,7 @@ def main():
     - **📝 Paper Trading**: Track paper trading performance and validate strategies
     - **📊 Futures**: Monitor futures data (ES, NQ, RTY) with correlation analysis
     - **✅ Validation**: Paper trading vs backtest comparison with go/no-go decision
+    - **📉 Market Stress**: Market stress monitoring and strategy gatekeeper status
     """)
 
     # Data freshness indicator

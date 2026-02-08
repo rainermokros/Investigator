@@ -9,6 +9,10 @@ from .option_snapshots import OptionSnapshotsTable
 from .scheduler_config import SchedulerConfigTable
 from .strategy_predictions import StrategyPredictionsTable, StrategyPrediction, create_prediction
 from .executions import ExecutionsTable, ExecutionRecord
+from .parameter_recommendations import (
+    ParameterRecommendationsTable,
+    ParameterRecommendation,
+)
 
 __all__ = [
     "OptionSnapshotsTable",
@@ -18,4 +22,6 @@ __all__ = [
     "create_prediction",
     "ExecutionsTable",
     "ExecutionRecord",
+    "ParameterRecommendationsTable",
+    "ParameterRecommendation",
 ]

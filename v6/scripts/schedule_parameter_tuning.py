@@ -35,6 +35,7 @@ from v6.strategy_builder.decision_engine.parameter_tuner import (
     ExecutionStats,
 )
 from v6.system_monitor.data.executions import ExecutionsTable
+from v6.system_monitor.data.parameter_recommendations import ParameterRecommendationsTable
 
 # Configure logger
 logger.remove()
@@ -103,7 +104,7 @@ async def run_parameter_tuning(
         logger.info(f"  Recommended Tolerance: {stats.recommended_limit_tolerance:.2%}")
         logger.info(f"  Min Fill Rate: {stats.recommended_min_fill_rate:.1%}")
 
-    # Check for significant changes (would compare to previous run in production)
+    # Check for significant changes vs previous run
     await check_for_significant_changes(results)
 
     return results
@@ -115,10 +116,8 @@ async def check_for_significant_changes(
     """
     Check for significant parameter changes vs previous run.
 
-    In production, this would:
-    1. Load previous tuning results from Delta Lake
-    2. Compare current vs previous tolerances
-    3. Alert if changes exceed threshold
+    Loads previous tuning results from Delta Lake and compares
+    current vs previous tolerances. Alerts if changes exceed threshold.
 
     Args:
         results: Current tuning results
@@ -127,19 +126,55 @@ async def check_for_significant_changes(
     logger.info("CHANGE DETECTION")
     logger.info("=" * 60)
 
-    # TODO: Load previous results from Delta Lake
-    # For now, just log that this feature is pending
-    logger.info("Change detection: Not implemented (no historical baseline)")
+    rec_table = ParameterRecommendationsTable()
+    changes_found = False
 
-    # Example alert logic (when historical data available):
-    # for symbol, stats in results.items():
-    #     prev_tolerance = get_previous_tolerance(symbol)
-    #     change_pct = abs(stats.recommended_limit_tolerance - prev_tolerance) / prev_tolerance
-    #     if change_pct > SIGNIFICANT_CHANGE_THRESHOLD:
-    #         await send_alert(
-    #             f"Significant parameter change for {symbol}: "
-    #             f"{prev_tolerance:.2%} -> {stats.recommended_limit_tolerance:.2%}"
-    #         )
+    for symbol, stats in results.items():
+        is_significant, previous, change_pct = rec_table.detect_significant_change(
+            symbol=symbol,
+            current_tolerance=stats.recommended_limit_tolerance,
+            threshold=SIGNIFICANT_CHANGE_THRESHOLD,
+        )
+
+        if is_significant and previous:
+            changes_found = True
+            logger.warning(
+                f"SIGNIFICANT CHANGE for {symbol}: "
+                f"{previous['limit_tolerance']:.2%} -> "
+                f"{stats.recommended_limit_tolerance:.2%} "
+                f"({change_pct:+.1%})"
+            )
+            logger.warning(
+                f"  Previous: {previous['sample_count']} samples, "
+                f"fill_rate={previous['fill_rate']:.1%}, "
+                f"slippage={previous['avg_slippage_pct']:.2f}%"
+            )
+            logger.warning(
+                f"  Current:  {stats.sample_count} samples, "
+                f"fill_rate={stats.fill_rate:.1%}, "
+                f"slippage={stats.avg_slippage_pct:.2f}%"
+            )
+
+            # Send alert
+            await send_alert(
+                f"Significant parameter change for {symbol}: "
+                f"tolerance {previous['limit_tolerance']:.2%} -> "
+                f"{stats.recommended_limit_tolerance:.2%} "
+                f"({change_pct:+.1%})\n"
+                f"Previous: {previous['sample_count']} samples, "
+                f"fill_rate={previous['fill_rate']:.1%}\n"
+                f"Current: {stats.sample_count} samples, "
+                f"fill_rate={stats.fill_rate:.1%}"
+            )
+        elif previous:
+            logger.info(
+                f"{symbol}: No significant change "
+                f"({previous['limit_tolerance']:.2%} -> "
+                f"{stats.recommended_limit_tolerance:.2%}, "
+                f"change={change_pct:+.1%})"
+            )
+        else:
+            logger.info(f"{symbol}: No previous recommendation found (baseline)")
 
 
 async def store_recommendations(
@@ -151,12 +186,27 @@ async def store_recommendations(
     Args:
         results: Tuning results to store
     """
-    # TODO: Create parameter_recommendations table
-    # For now, just log
     logger.info("\n" + "=" * 60)
     logger.info("STORING RECOMMENDATIONS")
     logger.info("=" * 60)
-    logger.info("Recommendations storage: Not implemented")
+
+    rec_table = ParameterRecommendationsTable()
+
+    for symbol, stats in results.items():
+        rec_id = rec_table.store_recommendation(
+            symbol=symbol,
+            limit_tolerance=stats.recommended_limit_tolerance,
+            min_fill_rate=stats.recommended_min_fill_rate,
+            order_timeout=min(30, stats.avg_fill_time_sec * 3),
+            sample_count=stats.sample_count,
+            fill_rate=stats.fill_rate,
+            avg_slippage_pct=stats.avg_slippage_pct,
+            p90_slippage_pct=stats.p90_slippage_pct,
+            strategy_type=stats.strategy_type,
+            lookback_days=30,
+            generated_by="ParameterTuner",
+        )
+        logger.info(f"  Stored: {rec_id[:8]}... for {symbol}")
 
 
 async def send_alert(message: str) -> None:
@@ -166,7 +216,7 @@ async def send_alert(message: str) -> None:
     Args:
         message: Alert message
     """
-    # TODO: Integrate with alerting system
+    # TODO: Integrate with alerting system (email, Slack, etc.)
     logger.warning(f"ALERT: {message}")
 
 
