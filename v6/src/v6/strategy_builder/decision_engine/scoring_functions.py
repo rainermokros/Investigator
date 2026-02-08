@@ -57,12 +57,40 @@ async def calculate_expected_value(
         EV score from 0-100
 
     Note:
-        Currently returns simplified scores based on strategy-regime fit.
-        Full Delta Lake integration will be added in Phase 12.4.
+        Falls back to heuristic scoring if no backtest data available.
     """
-    # TODO: Query Delta Lake `strategy_performance` table
-    # For now, use heuristic scoring based on strategy-regime alignment
+    # Try to get backtest data first
+    perf_data = await get_backtest_performance(
+        strategy_type=strategy_type,
+        regime=regime,
+        dte=dte,
+        iv_rank=iv_rank,
+    )
 
+    if perf_data:
+        # Use backtest data for scoring
+        avg_return = perf_data.get("avg_return_pct", 0.0)
+        win_rate = perf_data.get("win_rate", 0.5)
+
+        # Base score from return
+        # avg_return_pct > 5% -> score 100
+        # avg_return_pct < -2% -> score 0
+        # Linear interpolation between -2% and 5%
+        if avg_return >= 5.0:
+            return_score = 100.0
+        elif avg_return <= -2.0:
+            return_score = 0.0
+        else:
+            # Linear interpolation: score = (return - (-2)) / (5 - (-2)) * 100
+            return_score = ((avg_return + 2.0) / 7.0) * 100
+
+        # Win rate bonus for high win rates
+        if win_rate > 0.60:
+            return_score += 10.0
+
+        return max(0.0, min(100.0, return_score))
+
+    # Fallback: Use heuristic scoring based on strategy-regime alignment
     # Base scores by strategy-regime fit (this will be replaced with backtest data)
     ev_lookup = {
         ("iron_condor", "neutral"): 75.0,
@@ -106,8 +134,8 @@ async def get_backtest_performance(
     """
     Query Delta Lake for historical backtest performance.
 
-    This is a placeholder for the full implementation that will query
-    the `strategy_performance` table created in Phase 11.
+    This function queries the `strategy_performance` table for
+    historical performance data and returns performance metrics.
 
     Args:
         strategy_type: Strategy type
@@ -119,17 +147,30 @@ async def get_backtest_performance(
         Dict with avg_return_pct, win_rate, sharpe_ratio, sample_count
         or None if no data available
     """
-    # TODO: Implement Delta Lake query
-    # Example query:
-    # df = pl.read_delta(
-    #     "data/lake/strategy_performance",
-    #     filters={
-    #         "strategy_type": strategy_type,
-    #         "regime": regime,
-    #         "dte": dte,
-    #     }
-    # )
-    return None
+    try:
+        from v6.data.strategy_performance import StrategyPerformanceTable
+
+        perf_table = StrategyPerformanceTable()
+        record = await perf_table.get_performance(
+            strategy_type=strategy_type,
+            regime=regime,
+            dte=dte,
+            iv_rank=iv_rank,
+        )
+
+        if record is None:
+            return None
+
+        return {
+            "avg_return_pct": record.avg_return_pct,
+            "win_rate": record.win_rate,
+            "sharpe_ratio": record.sharpe_ratio,
+            "sample_count": record.sample_count,
+        }
+
+    except Exception as e:
+        logger.warning(f"Failed to query backtest performance: {e}")
+        return None
 
 
 # =============================================================================
