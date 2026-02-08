@@ -1,0 +1,751 @@
+{
+  "files": [
+    {
+      "path": "v6/src/v6/system_monitor/dashboard/pages/2_portfolio.py",
+      "name": "2_portfolio.py",
+      "issue": "File name not snake_case",
+      "suggested": "2_portfolio.py"
+    },
+    {
+      "path": "v6/src/v6/system_monitor/dashboard/pages/3_alerts.py",
+      "name": "3_alerts.py",
+      "issue": "File name not snake_case",
+      "suggested": "3_alerts.py"
+    },
+    {
+      "path": "v6/src/v6/system_monitor/dashboard/pages/5_paper_trading.py",
+      "name": "5_paper_trading.py",
+      "issue": "File name not snake_case",
+      "suggested": "5_paper_trading.py"
+    },
+    {
+      "path": "v6/src/v6/system_monitor/dashboard/pages/6_futures.py",
+      "name": "6_futures.py",
+      "issue": "File name not snake_case",
+      "suggested": "6_futures.py"
+    },
+    {
+      "path": "v6/src/v6/system_monitor/dashboard/pages/1_positions.py",
+      "name": "1_positions.py",
+      "issue": "File name not snake_case",
+      "suggested": "1_positions.py"
+    },
+    {
+      "path": "v6/src/v6/system_monitor/dashboard/pages/4_data_quality.py",
+      "name": "4_data_quality.py",
+      "issue": "File name not snake_case",
+      "suggested": "4_data_quality.py"
+    },
+    {
+      "path": "v6/src/v6/system_monitor/dashboard/pages/3_unrealized_pnl.py",
+      "name": "3_unrealized_pnl.py",
+      "issue": "File name not snake_case",
+      "suggested": "3_unrealized_pnl.py"
+    },
+    {
+      "path": "v6/src/v6/system_monitor/dashboard/pages/4_health.py",
+      "name": "4_health.py",
+      "issue": "File name not snake_case",
+      "suggested": "4_health.py"
+    }
+  ],
+  "classes": [],
+  "functions": [
+    {
+      "line": 142,
+      "name": "_analyze_symbol_crowding",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/analysis/crowding_detector.py"
+    },
+    {
+      "line": 199,
+      "name": "_load_option_data",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/analysis/crowding_detector.py"
+    },
+    {
+      "line": 379,
+      "name": "_calculate_crowding_score",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/analysis/crowding_detector.py"
+    },
+    {
+      "line": 115,
+      "name": "_ensure_correlation_history_table",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/data/correlation_matrix.py"
+    },
+    {
+      "line": 534,
+      "name": "_load_price_data",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/data/correlation_matrix.py"
+    },
+    {
+      "line": 618,
+      "name": "_calculate_returns",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/data/correlation_matrix.py"
+    },
+    {
+      "line": 204,
+      "name": "_get_greek",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/scripts/refresh_option_data.py"
+    },
+    {
+      "line": 368,
+      "name": "_is_within_market_hours",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/execution/execution_optimizer.py"
+    },
+    {
+      "line": 467,
+      "name": "_load_slippage_data",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/execution/slippage_analyzer.py"
+    },
+    {
+      "line": 524,
+      "name": "_empty_metrics",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/execution/slippage_analyzer.py"
+    },
+    {
+      "line": 371,
+      "name": "_get_greek",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/core/market_data_fetcher.py"
+    },
+    {
+      "line": 141,
+      "name": "_is_maintenance_window",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/core/futures_fetcher.py"
+    },
+    {
+      "line": 141,
+      "name": "_validate_iron_condor",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/risk_manager/strategy_greeks_validator.py"
+    },
+    {
+      "line": 195,
+      "name": "_validate_vertical_spread",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/risk_manager/strategy_greeks_validator.py"
+    },
+    {
+      "line": 172,
+      "name": "_ensure_table_exists",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/risk_manager/risk_events.py"
+    },
+    {
+      "line": 84,
+      "name": "_ensure_table_exists",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/risk_manager/performance_tracker/paper_metrics.py"
+    },
+    {
+      "line": 346,
+      "name": "_execution_to_strategy",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/risk_manager/trading_workflows/exit.py"
+    },
+    {
+      "line": 405,
+      "name": "_create_snapshot",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/risk_manager/trading_workflows/monitoring.py"
+    },
+    {
+      "line": 159,
+      "name": "_round_to_interval",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/smart_strike_selector.py"
+    },
+    {
+      "line": 307,
+      "name": "_analyze_strategy",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/strategy_selector.py"
+    },
+    {
+      "line": 413,
+      "name": "_calculate_score",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/strategy_selector.py"
+    },
+    {
+      "line": 475,
+      "name": "_score_and_rank",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/strategy_selector.py"
+    },
+    {
+      "line": 482,
+      "name": "_print_analysis",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/strategy_selector.py"
+    },
+    {
+      "line": 494,
+      "name": "_print_ranking",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/strategy_selector.py"
+    },
+    {
+      "line": 580,
+      "name": "_interpret_skew",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/strategy_selector.py"
+    },
+    {
+      "line": 396,
+      "name": "_black_scholes_price",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/performance_tracker.py"
+    },
+    {
+      "line": 758,
+      "name": "_log",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/performance_tracker.py"
+    },
+    {
+      "line": 763,
+      "name": "_exp",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/performance_tracker.py"
+    },
+    {
+      "line": 359,
+      "name": "_select_put_strikes",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/builders.py"
+    },
+    {
+      "line": 407,
+      "name": "_select_call_strikes",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/builders.py"
+    },
+    {
+      "line": 224,
+      "name": "_detect_outlook",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/market_regime.py"
+    },
+    {
+      "line": 285,
+      "name": "_classify_iv_level",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/market_regime.py"
+    },
+    {
+      "line": 302,
+      "name": "_detect_vol_trend",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/market_regime.py"
+    },
+    {
+      "line": 361,
+      "name": "_calculate_confidence",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/market_regime.py"
+    },
+    {
+      "line": 264,
+      "name": "_get_latest_derived_stats",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/enhanced_market_regime.py"
+    },
+    {
+      "line": 281,
+      "name": "_get_default_stats",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/enhanced_market_regime.py"
+    },
+    {
+      "line": 295,
+      "name": "_detect_enhanced_outlook",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/enhanced_market_regime.py"
+    },
+    {
+      "line": 337,
+      "name": "_classify_enhanced_iv_level",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/enhanced_market_regime.py"
+    },
+    {
+      "line": 375,
+      "name": "_detect_enhanced_vol_trend",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/enhanced_market_regime.py"
+    },
+    {
+      "line": 411,
+      "name": "_calculate_enhanced_confidence",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/enhanced_market_regime.py"
+    },
+    {
+      "line": 250,
+      "name": "_read_futures_data",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/futures_integration.py"
+    },
+    {
+      "line": 265,
+      "name": "_calculate_sentiment",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/futures_integration.py"
+    },
+    {
+      "line": 286,
+      "name": "_calculate_signal",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/futures_integration.py"
+    },
+    {
+      "line": 332,
+      "name": "_calculate_confidence",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/futures_integration.py"
+    },
+    {
+      "line": 358,
+      "name": "_calculate_momentum",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/futures_integration.py"
+    },
+    {
+      "line": 371,
+      "name": "_estimate_predictive_value",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/futures_integration.py"
+    },
+    {
+      "line": 382,
+      "name": "_generate_reasoning",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/futures_integration.py"
+    },
+    {
+      "line": 513,
+      "name": "_load_config",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/strategy_builder/decision_engine/protection_rules.py"
+    },
+    {
+      "line": 273,
+      "name": "_load_futures_data",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/correlation_tracker.py"
+    },
+    {
+      "line": 329,
+      "name": "_load_etf_data",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/correlation_tracker.py"
+    },
+    {
+      "line": 105,
+      "name": "_should_send_alert",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/alerts.py"
+    },
+    {
+      "line": 136,
+      "name": "_update_last_alert_time",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/alerts.py"
+    },
+    {
+      "line": 145,
+      "name": "_send_slack",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/alerts.py"
+    },
+    {
+      "line": 204,
+      "name": "_send_email",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/alerts.py"
+    },
+    {
+      "line": 269,
+      "name": "_log_alert",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/alerts.py"
+    },
+    {
+      "line": 469,
+      "name": "_ensure_divergence_table",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/alerts.py"
+    },
+    {
+      "line": 515,
+      "name": "_should_alert_pair",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/alerts.py"
+    },
+    {
+      "line": 541,
+      "name": "_update_last_alert_time",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/alerts.py"
+    },
+    {
+      "line": 550,
+      "name": "_log_divergence",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/alerts.py"
+    },
+    {
+      "line": 82,
+      "name": "_load_training_data",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/data_quality.py"
+    },
+    {
+      "line": 132,
+      "name": "_prepare_features",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/data_quality.py"
+    },
+    {
+      "line": 404,
+      "name": "_calculate_time_to_expiry",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/dashboard/components/pnl_display.py"
+    },
+    {
+      "line": 137,
+      "name": "_get_freshness_status",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/dashboard/data/health.py"
+    },
+    {
+      "line": 491,
+      "name": "_create_ib_order",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/execution_engine/engine.py"
+    },
+    {
+      "line": 412,
+      "name": "_validate_entry",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/execution_engine/entry_executor.py"
+    },
+    {
+      "line": 105,
+      "name": "_create_option_contract",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/execution_engine/strategy_executor.py"
+    },
+    {
+      "line": 129,
+      "name": "_create_market_order",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/execution_engine/strategy_executor.py"
+    },
+    {
+      "line": 157,
+      "name": "_register_ib_callbacks",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/execution_engine/assignment_monitor.py"
+    },
+    {
+      "line": 59,
+      "name": "_check_tables_exist",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/futures_analyzer/futures_analyzer.py"
+    },
+    {
+      "line": 333,
+      "name": "_load_futures_data",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/futures_analyzer/futures_analyzer.py"
+    },
+    {
+      "line": 365,
+      "name": "_load_spot_data",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/futures_analyzer/futures_analyzer.py"
+    },
+    {
+      "line": 405,
+      "name": "_merge_on_timestamp",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/futures_analyzer/futures_analyzer.py"
+    },
+    {
+      "line": 435,
+      "name": "_calculate_directional_accuracy",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/futures_analyzer/futures_analyzer.py"
+    },
+    {
+      "line": 504,
+      "name": "_calculate_signal_to_noise",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/futures_analyzer/futures_analyzer.py"
+    },
+    {
+      "line": 78,
+      "name": "_ensure_table_exists",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/data/scheduler_config.py"
+    },
+    {
+      "line": 111,
+      "name": "_load_default_tasks",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/data/scheduler_config.py"
+    },
+    {
+      "line": 64,
+      "name": "_ensure_table_exists",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/data/option_snapshots.py"
+    },
+    {
+      "line": 73,
+      "name": "_ensure_table_exists",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/data/performance_metrics_persistence.py"
+    },
+    {
+      "line": 191,
+      "name": "_serialize_greeks",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/data/performance_metrics_persistence.py"
+    },
+    {
+      "line": 63,
+      "name": "_ensure_table_exists",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/data/strategy_predictions.py"
+    },
+    {
+      "line": 192,
+      "name": "_map_decision_to_alert",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/alert_system/manager.py"
+    },
+    {
+      "line": 229,
+      "name": "_generate_title",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/alert_system/manager.py"
+    },
+    {
+      "line": 72,
+      "name": "_load_last_run",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/scheduler/scheduler.py"
+    },
+    {
+      "line": 89,
+      "name": "_load_last_attempt",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/scheduler/scheduler.py"
+    },
+    {
+      "line": 106,
+      "name": "_save_last_run",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/scheduler/scheduler.py"
+    },
+    {
+      "line": 124,
+      "name": "_setup_logging",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/scheduler/scheduler.py"
+    },
+    {
+      "line": 236,
+      "name": "_get_interval_minutes",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/system_monitor/scheduler/scheduler.py"
+    },
+    {
+      "line": 156,
+      "name": "_load_model",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/ensemble/voting_ensemble.py"
+    },
+    {
+      "line": 64,
+      "name": "_ensure_table_exists",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/data/option_snapshots.py"
+    },
+    {
+      "line": 90,
+      "name": "_ensure_table_exists",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/data/collection_queue.py"
+    },
+    {
+      "line": 61,
+      "name": "_ensure_table_exists",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/data/futures_persistence.py"
+    },
+    {
+      "line": 75,
+      "name": "_load_registry",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/config/client_id_registry.py"
+    },
+    {
+      "line": 252,
+      "name": "_save_registry",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/config/client_id_registry.py"
+    },
+    {
+      "line": 81,
+      "name": "_ensure_divergence_table",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/monitoring/correlation_monitor.py"
+    },
+    {
+      "line": 125,
+      "name": "_should_alert_pair",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/monitoring/correlation_monitor.py"
+    },
+    {
+      "line": 151,
+      "name": "_update_last_alert_time",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/monitoring/correlation_monitor.py"
+    },
+    {
+      "line": 160,
+      "name": "_log_divergence",
+      "issue": "Function name not snake_case",
+      "type": "function",
+      "file": "v6/src/v6/monitoring/correlation_monitor.py"
+    }
+  ],
+  "variables": [
+    {
+      "line": 53,
+      "name": "TrailingStopManager",
+      "issue": "Variable name not snake_case",
+      "type": "variable",
+      "file": "v6/src/v6/risk_manager/trading_workflows/exit.py"
+    },
+    {
+      "line": 79,
+      "name": "PortfolioLimitExceeded",
+      "issue": "Variable name not snake_case",
+      "type": "variable",
+      "file": "v6/src/v6/risk_manager/trading_workflows/entry.py"
+    }
+  ],
+  "constants": []
+}
