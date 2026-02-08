@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+import asyncio
 
 import polars as pl
 from deltalake import DeltaTable
@@ -262,6 +263,7 @@ class PortfolioRiskCalculator:
         positions_path: Path to Delta Lake positions table
         max_delta: Maximum portfolio delta limit (default: 50.0)
         max_gamma: Maximum portfolio gamma limit (default: 2.0)
+        cache_ttl: Cache time-to-live in seconds (default: 5)
 
     Example:
         >>> calc = PortfolioRiskCalculator()
@@ -278,6 +280,7 @@ class PortfolioRiskCalculator:
         positions_path: str | None = None,
         max_delta: float = 50.0,
         max_gamma: float = 2.0,
+        cache_ttl: float = 5.0,
     ):
         """
         Initialize the portfolio risk calculator.
@@ -287,6 +290,7 @@ class PortfolioRiskCalculator:
                            (default: data/lake/positions)
             max_delta: Maximum portfolio delta limit (default: 50.0)
             max_gamma: Maximum portfolio gamma limit (default: 2.0)
+            cache_ttl: Cache time-to-live in seconds (default: 5.0)
         """
         if positions_path is None:
             # Default path to positions table
@@ -296,7 +300,13 @@ class PortfolioRiskCalculator:
         self.positions_path = Path(positions_path)
         self.max_delta = max_delta
         self.max_gamma = max_gamma
+        self.cache_ttl = cache_ttl
         self.logger = logger.bind(component="PortfolioRiskCalculator")
+
+        # Cache for budget queries
+        self._budget_cache: Optional[GreeksBudget] = None
+        self._cache_time: Optional[datetime] = None
+        self._cache_lock = asyncio.Lock()
 
     async def calculate_portfolio_risk(self, account_id: Optional[int] = None) -> PortfolioRisk:
         """
@@ -624,13 +634,19 @@ class PortfolioRiskCalculator:
 
         return over_limit
 
-    async def get_remaining_budget(self) -> GreeksBudget:
+    async def get_remaining_budget(self, use_cache: bool = True) -> GreeksBudget:
         """
         Get remaining Greeks budget for new positions.
 
         Calculates remaining capacity for delta and gamma before hitting
         portfolio limits. This enables pre-filtering of strategies before
         expensive construction.
+
+        Results are cached for cache_ttl seconds (default: 5) to avoid
+        excessive Delta Lake queries.
+
+        Args:
+            use_cache: Whether to use cached value if available (default: True)
 
         Returns:
             GreeksBudget with remaining capacity and utilization percentages:
@@ -649,37 +665,67 @@ class PortfolioRiskCalculator:
             ...     max_quantity=5
             ... )
         """
-        current_risk = await self.calculate_portfolio_risk()
+        async with self._cache_lock:
+            # Check cache if enabled
+            if use_cache and self._budget_cache is not None:
+                cache_age = (datetime.now() - self._cache_time).total_seconds()
+                if cache_age < self.cache_ttl:
+                    self.logger.debug(
+                        f"Using cached budget (age={cache_age:.1f}s, ttl={self.cache_ttl}s)"
+                    )
+                    return self._budget_cache
 
-        remaining_delta = self.max_delta - abs(current_risk.greeks.delta)
-        remaining_gamma = self.max_gamma - abs(current_risk.greeks.gamma)
+            # Calculate fresh budget
+            current_risk = await self.calculate_portfolio_risk()
 
-        # Calculate utilization (bounded at 1.0 for display)
-        utilization_delta = min(
-            abs(current_risk.greeks.delta) / self.max_delta if self.max_delta > 0 else 0,
-            1.0
-        )
-        utilization_gamma = min(
-            abs(current_risk.greeks.gamma) / self.max_gamma if self.max_gamma > 0 else 0,
-            1.0
-        )
+            remaining_delta = self.max_delta - abs(current_risk.greeks.delta)
+            remaining_gamma = self.max_gamma - abs(current_risk.greeks.gamma)
 
-        budget = GreeksBudget(
-            remaining_delta=max(0.0, remaining_delta),
-            remaining_gamma=max(0.0, remaining_gamma),
-            utilization_delta=utilization_delta,
-            utilization_gamma=utilization_gamma,
-            max_delta=self.max_delta,
-            max_gamma=self.max_gamma,
-        )
+            # Calculate utilization (bounded at 1.0 for display)
+            utilization_delta = min(
+                abs(current_risk.greeks.delta) / self.max_delta if self.max_delta > 0 else 0,
+                1.0
+            )
+            utilization_gamma = min(
+                abs(current_risk.greeks.gamma) / self.max_gamma if self.max_gamma > 0 else 0,
+                1.0
+            )
 
-        # Log alert if high utilization
-        alert = budget.get_utilization_alert()
-        if alert:
-            self.logger.warning(f"Portfolio budget: {alert}")
+            budget = GreeksBudget(
+                remaining_delta=max(0.0, remaining_delta),
+                remaining_gamma=max(0.0, remaining_gamma),
+                utilization_delta=utilization_delta,
+                utilization_gamma=utilization_gamma,
+                max_delta=self.max_delta,
+                max_gamma=self.max_gamma,
+            )
 
-        self.logger.debug(
-            f"Portfolio budget: {budget}"
-        )
+            # Update cache
+            self._budget_cache = budget
+            self._cache_time = datetime.now()
 
-        return budget
+            # Log alert if high utilization
+            alert = budget.get_utilization_alert()
+            if alert:
+                self.logger.warning(f"Portfolio budget: {alert}")
+
+            self.logger.debug(
+                f"Portfolio budget: {budget}"
+            )
+
+            return budget
+
+    def invalidate_cache(self) -> None:
+        """
+        Invalidate the budget cache.
+
+        Call this after portfolio changes (entry/exit) to force
+        a fresh budget calculation on the next query.
+
+        Example:
+            >>> calc.invalidate_cache()
+            >>> budget = await calc.get_remaining_budget()  # Fresh calculation
+        """
+        self._budget_cache = None
+        self._cache_time = None
+        self.logger.debug("Budget cache invalidated")

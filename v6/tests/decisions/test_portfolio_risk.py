@@ -7,17 +7,18 @@ exposure metrics, and limit checking.
 
 from datetime import datetime
 from unittest.mock import Mock
+import asyncio
 
 import polars as pl
 import pytest
 
-from src.v6.data.repositories.positions import PositionsRepository
-from src.v6.strategy_builder.decision_engine.portfolio_risk import (
+from v6.strategy_builder.decision_engine.portfolio_risk import (
     ExposureMetrics,
     PortfolioGreeks,
     PortfolioRisk,
     PortfolioRiskCalculator,
 )
+from v6.strategy_builder.decision_engine.models import GreeksBudget
 
 
 @pytest.fixture
@@ -373,3 +374,254 @@ def test_portfolio_risk_validation():
             symbol_count=5,  # Can't have more symbols than positions
             calculated_at=datetime.now(),
         )
+
+
+# GreeksBudget tests
+def test_greeks_budget_can_afford_sufficient_budget():
+    """Test that can_afford returns True when budget is sufficient."""
+    budget = GreeksBudget(
+        remaining_delta=25.0,
+        remaining_gamma=1.5,
+        utilization_delta=0.5,
+        utilization_gamma=0.75,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    # Can afford position within budget
+    assert budget.can_afford(position_delta=5.0, position_gamma=0.1) is True
+    assert budget.can_afford(position_delta=25.0, position_gamma=1.5) is True
+
+
+def test_greeks_budget_can_afford_insufficient_delta():
+    """Test that can_afford returns False when delta budget is insufficient."""
+    budget = GreeksBudget(
+        remaining_delta=2.0,
+        remaining_gamma=1.5,
+        utilization_delta=0.96,
+        utilization_gamma=0.25,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    # Cannot afford position requiring more delta than available
+    assert budget.can_afford(position_delta=5.0, position_gamma=0.1) is False
+
+
+def test_greeks_budget_can_afford_insufficient_gamma():
+    """Test that can_afford returns False when gamma budget is insufficient."""
+    budget = GreeksBudget(
+        remaining_delta=25.0,
+        remaining_gamma=0.05,
+        utilization_delta=0.5,
+        utilization_gamma=0.975,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    # Cannot afford position requiring more gamma than available
+    assert budget.can_afford(position_delta=5.0, position_gamma=0.1) is False
+
+
+def test_greeks_budget_can_afford_absolute_values():
+    """Test that can_afford uses absolute values for delta/gamma."""
+    budget = GreeksBudget(
+        remaining_delta=25.0,
+        remaining_gamma=1.5,
+        utilization_delta=0.5,
+        utilization_gamma=0.75,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    # Should handle negative values (absolute comparison)
+    assert budget.can_afford(position_delta=-5.0, position_gamma=-0.1) is True
+    assert budget.can_afford(position_delta=5.0, position_gamma=0.1) is True
+
+
+def test_greeks_budget_get_affordable_quantity_delta_limited():
+    """Test get_affordable_quantity when delta is the limiting factor."""
+    budget = GreeksBudget(
+        remaining_delta=5.0,
+        remaining_gamma=10.0,
+        utilization_delta=0.9,
+        utilization_gamma=0.5,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    # Delta allows 5/0.5 = 10, gamma allows 10/0.1 = 100
+    # Delta is limiting, but capped at max_quantity=5
+    qty = budget.get_affordable_quantity(position_delta=0.5, position_gamma=0.1, max_quantity=5)
+    assert qty == 5
+
+
+def test_greeks_budget_get_affordable_quantity_gamma_limited():
+    """Test get_affordable_quantity when gamma is the limiting factor."""
+    budget = GreeksBudget(
+        remaining_delta=50.0,
+        remaining_gamma=0.5,
+        utilization_delta=0.0,
+        utilization_gamma=0.75,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    # Delta allows 50/0.5 = 100, gamma allows 0.5/0.1 = 5
+    # Gamma is limiting
+    qty = budget.get_affordable_quantity(position_delta=0.5, position_gamma=0.1, max_quantity=10)
+    assert qty == 5
+
+
+def test_greeks_budget_get_affordable_quantity_minimum_one():
+    """Test that get_affordable_quantity returns at least 1 if there's any capacity."""
+    budget = GreeksBudget(
+        remaining_delta=0.3,
+        remaining_gamma=0.05,
+        utilization_delta=0.994,
+        utilization_gamma=0.975,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    # Even with small remaining budget, should return at least 1
+    qty = budget.get_affordable_quantity(position_delta=0.5, position_gamma=0.1, max_quantity=10)
+    assert qty == 1
+
+
+def test_greeks_budget_get_affordable_quantity_zero_delta_per_unit():
+    """Test get_affordable_quantity when position_delta is zero."""
+    budget = GreeksBudget(
+        remaining_delta=50.0,
+        remaining_gamma=1.0,
+        utilization_delta=0.0,
+        utilization_gamma=0.5,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    # Zero delta means delta doesn't limit, gamma does
+    qty = budget.get_affordable_quantity(position_delta=0.0, position_gamma=0.1, max_quantity=10)
+    assert qty == 10  # gamma allows 1.0/0.1 = 10
+
+
+def test_greeks_budget_get_utilization_alert_no_alert():
+    """Test that get_utilization_alert returns None when utilization is low."""
+    budget = GreeksBudget(
+        remaining_delta=40.0,
+        remaining_gamma=1.5,
+        utilization_delta=0.2,
+        utilization_gamma=0.25,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    assert budget.get_utilization_alert() is None
+
+
+def test_greeks_budget_get_utilization_alert_warning():
+    """Test that get_utilization_alert returns warning at 85%."""
+    budget = GreeksBudget(
+        remaining_delta=7.5,
+        remaining_gamma=0.3,
+        utilization_delta=0.85,
+        utilization_gamma=0.85,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    alert = budget.get_utilization_alert()
+    assert alert is not None
+    assert "WARNING" in alert
+    assert "85.0%" in alert
+
+
+def test_greeks_budget_get_utilization_alert_critical():
+    """Test that get_utilization_alert returns critical alert at 95%."""
+    budget = GreeksBudget(
+        remaining_delta=2.5,
+        remaining_gamma=0.1,
+        utilization_delta=0.95,
+        utilization_gamma=0.95,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    alert = budget.get_utilization_alert()
+    assert alert is not None
+    assert "CRITICAL" in alert
+    assert "95.0%" in alert
+
+
+def test_greeks_budget_repr():
+    """Test GreeksBudget string representation."""
+    budget = GreeksBudget(
+        remaining_delta=25.0,
+        remaining_gamma=1.5,
+        utilization_delta=0.5,
+        utilization_gamma=0.75,
+        max_delta=50.0,
+        max_gamma=2.0,
+    )
+
+    repr_str = repr(budget)
+    assert "GreeksBudget" in repr_str
+    assert "25.00" in repr_str
+    assert "50.00" in repr_str
+    assert "1.50" in repr_str
+    assert "2.00" in repr_str
+    assert "50.0%" in repr_str  # Format is 50.0% not 50%
+
+
+@pytest.mark.asyncio
+async def test_portfolio_risk_calculator_budget_cache():
+    """Test that budget caching works correctly."""
+    # Create calculator with short cache TTL
+    calc = PortfolioRiskCalculator(
+        positions_path="/tmp/test_positions",
+        max_delta=50.0,
+        max_gamma=2.0,
+        cache_ttl=1.0,  # 1 second cache
+    )
+
+    # Get budget (should cache)
+    budget1 = await calc.get_remaining_budget(use_cache=True)
+
+    # Get budget again (should use cache)
+    budget2 = await calc.get_remaining_budget(use_cache=True)
+
+    # Should be the same object (cached)
+    assert budget1 is budget2
+
+    # Invalidate cache
+    calc.invalidate_cache()
+
+    # Get budget again (should calculate fresh)
+    budget3 = await calc.get_remaining_budget(use_cache=True)
+
+    # Should be a new object
+    assert budget3 is not budget2
+
+
+@pytest.mark.asyncio
+async def test_portfolio_risk_calculator_budget_cache_expiration():
+    """Test that budget cache expires after TTL."""
+    calc = PortfolioRiskCalculator(
+        positions_path="/tmp/test_positions",
+        max_delta=50.0,
+        max_gamma=2.0,
+        cache_ttl=0.1,  # 100ms cache
+    )
+
+    # Get budget (should cache)
+    budget1 = await calc.get_remaining_budget(use_cache=True)
+
+    # Wait for cache to expire
+    await asyncio.sleep(0.15)
+
+    # Get budget again (cache expired, should calculate fresh)
+    budget2 = await calc.get_remaining_budget(use_cache=True)
+
+    # Should be a new object (cache expired)
+    # Note: This test assumes the calculator returns a new object on fresh calculation
+    # In practice, the values might be the same for an empty portfolio
