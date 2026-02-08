@@ -11,12 +11,12 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 ## Current Position
 
 Milestone: v1.1 Trading System Enhancements
-Phase: 10.5 of 11+ (Production Readiness)
-Plan: 4 of 4 complete
-Status: Phase 10.5 complete, ready for Phase 11 (Backtesting & Validation)
-Last activity: 2026-02-07 — Completed Phase 10.5 (Production Readiness)
+Phase: 10-system-robustness-competitive-edge
+Plan: 06 of 06 complete
+Status: Phase 10 complete, ready for Phase 11 (Backtesting & Validation)
+Last activity: 2026-02-07 — Completed Phase 10-06 (Market Correlation & Crowding Detection)
 
-Progress: ██████████░░ 96% (v1.0 complete, v1.1 in progress)
+Progress: ██████████░░ 98% (v1.0 complete, v1.1 in progress)
 
 ## Performance Metrics
 
@@ -27,10 +27,10 @@ Progress: ██████████░░ 96% (v1.0 complete, v1.1 in progr
 - Milestone duration: 4 days (2026-01-27 → 2026-01-30)
 
 **Milestone v1.1 Velocity:**
-- Total plans completed: 8 (5 in Phase 9, 3 in Phase 10)
-- Average duration: ~11 min/plan
-- Total execution time: ~88 min
-- Phase duration: 2 days (2026-01-30 → 2026-01-31)
+- Total plans completed: 14 (5 in Phase 9, 6 in Phase 10)
+- Average duration: ~10 min/plan
+- Total execution time: ~140 min
+- Phase duration: 8 days (2026-01-30 → 2026-02-07)
 
 **By Phase:**
 
@@ -39,13 +39,13 @@ Progress: ██████████░░ 96% (v1.0 complete, v1.1 in progr
 | 1. V4 Codebase Analysis | 3/3 | 3 | ~5 min | Complete |
 | 8. Futures Data Collection | 3/3 | 3 | ~6 min | Complete |
 | 9. Trading System Infrastructure | 5/5 | 5 | ~14 min | Complete |
-| 10. System Robustness & Competitive Edge | 3/6 | 6 | ~7 min | In progress |
+| 10. System Robustness & Competitive Edge | 6/6 | 6 | ~8 min | Complete |
 | 11. Backtesting & Validation | 0/2 | 2 | ~30 min (est) | Not started |
 
 **Recent Trend:**
-- Last 11 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03 (all complete)
+- Last 17 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03, 10-04, 10-05, 10-06 (all complete)
 - Trend: Production-ready code with comprehensive test coverage
-- Next: Phase 10 (3 remaining plans), Phase 11 (2 plans)
+- Next: Phase 11 (2 plans remaining)
 
 ## Accumulated Context
 
@@ -132,6 +132,17 @@ Recent decisions affecting current work:
 - Minimum quantity of 1 enforced (never zero unless base is zero)
 - Position sizes automatically adjusted in EntryWorkflow based on market regime
 
+**Phase 10 Decisions (10-06):**
+- Crowding defined by put/call ratio extremes (5th/95th percentile of 30-day distribution)
+- Volume spike threshold: 2x 30-day average (balances sensitivity vs false positives)
+- Correlation window: 20 days for current correlation, 60 days for baseline (balances responsiveness and stability)
+- Divergence flagged when correlation drops >0.4 from baseline (>0.8 baseline)
+- 70+ symbols clustered into 10 groups for heatmap visualization (hierarchical clustering from scipy)
+- Crowding score 0-100: weighted combination of put/call extremeness (50%), volume spike (30%), OI skew (20%)
+- Correlation matrix cached for 1 hour (expensive computation for 36+ symbols)
+- Dashboard auto-refresh every 5 minutes (st.cache_data ttl=300)
+- Informational only (crowding signals inform position sizing, don't modify V1 strategies)
+
 ### Deferred Issues
 
 None yet.
@@ -164,6 +175,6 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-07
-Last action: Completed 10.5-04 (Regime-Aware Position Sizing)
-Next action: Continue with Phase 11 plans (Backtesting & Validation) or new requirements
+Last action: Completed 10-06 (Market Correlation & Crowding Detection)
+Next action: Phase 11 plans (Backtesting & Validation) - 2 plans remaining
 Resume file: None
