@@ -1,0 +1,79 @@
+"""
+Decision Rules Package
+
+This package contains all decision rules for the trading bot.
+Rules are organized by category and follow the Rule protocol.
+
+Per the "Spread Integrity" plan:
+- TP/SL rules removed (handled by Bracket Orders at entry time)
+- 13 rules → 6 rules (-54% reduction)
+
+Key patterns:
+- Protocol-based rules (duck-typing, no inheritance required)
+- Priority 1-6 (lower = higher priority)
+- async evaluate() method
+- Return Decision or None
+
+Usage:
+    from v6.strategy_builder.decision_engine import register_all_rules
+    from v6.strategy_builder.decision_engine.engine import DecisionEngine
+
+    engine = DecisionEngine()
+    register_all_rules(engine)
+"""
+
+# Export all rule classes and DecisionEngine
+from v6.strategy_builder.decision_engine.engine import DecisionEngine
+from v6.strategy_builder.decision_engine.catastrophe import CatastropheProtection
+from v6.strategy_builder.decision_engine.protection_rules import IVCrushDelta
+from v6.strategy_builder.decision_engine.roll_rules import DTERoll, TimeExit
+
+__all__ = [
+    "DecisionEngine",
+    "register_all_rules",
+    "CatastropheProtection",
+    "IVCrushDelta",
+    "DTERoll",
+    "TimeExit",
+]
+
+
+def register_all_rules(engine) -> None:
+    """
+    Register all 4 Risk Manager rules with DecisionEngine.
+
+    Per the "Spread Integrity" plan:
+    - Bracket Orders handle TP/SL (entry-time)
+    - Risk Manager handles 4 runtime rules
+    - Total: 6 rules (4 Risk Manager + 2 Bracket)
+
+    This function registers all decision rules in priority order.
+    Rules are automatically sorted by the engine, so order here doesn't matter.
+
+    Args:
+        engine: DecisionEngine instance to register rules with
+
+    Example:
+        >>> from v6.strategy_builder.decision_engine.engine import DecisionEngine
+        >>> from v6.strategy_builder.decision_engine import register_all_rules
+        >>>
+        >>> engine = DecisionEngine()
+        >>> register_all_rules(engine)
+        >>> print(f"Registered {engine.rule_count} rules")
+    """
+    # Import here to avoid circular imports
+    from v6.strategy_builder.decision_engine.catastrophe import CatastropheProtection
+    from v6.strategy_builder.decision_engine.protection_rules import IVCrushDelta
+    from v6.strategy_builder.decision_engine.roll_rules import DTERoll, TimeExit
+
+    # Register all 4 Risk Manager rules (priority 1, 4, 5, 6)
+    # Bracket Orders handle priority 2-3 (SL/TP)
+    rules = [
+        CatastropheProtection(),  # Priority 1
+        IVCrushDelta(),            # Priority 4
+        DTERoll(),                 # Priority 5
+        TimeExit(),                # Priority 6
+    ]
+
+    for rule in rules:
+        engine.register_rule(rule)

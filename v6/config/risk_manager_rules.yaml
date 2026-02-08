@@ -1,0 +1,56 @@
+# Risk Manager Rules Configuration
+# Per "Spread Integrity" plan: TP/SL handled by Bracket Orders at entry time
+# These are runtime rules managed by the Risk Manager
+
+rules:
+  # Catastrophe Exit (Priority 1)
+  catastrophe:
+    priority: 1
+    market_drop_threshold: -0.03  # -3% (market crash)
+    iv_spike_threshold: 0.50      # +50% (IV explosion)
+    action: CLOSE_ALL
+    urgency: IMMEDIATE
+    order_type: MARKET  # Speed over price - must exit immediately
+
+  # IV Crush / Delta (Priority 4)
+  iv_crush_delta:
+    priority: 4
+    iv_drop_threshold: -0.30      # -30% IV change
+    profit_threshold: 0.20        # 20% profit required
+    action: CLOSE_ALL
+    urgency: NORMAL
+    order_type: LIMIT  # Use limit for better fills
+
+  # DTE Roll (Priority 5)
+  dte_roll:
+    priority: 5
+    roll_start_dte: 25            # Start considering roll at 25 DTE
+    roll_force_dte: 21            # Force roll at 21 DTE
+    roll_to_dte: 45               # Target DTE for roll
+    action: ROLL_SPREAD
+    urgency: NORMAL
+    order_type: COMBO  # Atomic roll - maintain spread integrity
+
+  # Time Exit / Assignment Safety (Priority 6)
+  time_exit:
+    priority: 6
+    dte_threshold: 20             # Exit at 20 DTE (well before pin-risk zone)
+    action: CLOSE_ALL
+    urgency: HIGH
+    order_type: MARKET  # Ensure exit, prevent assignment
+
+# Bracket Order Configuration (Entry-Time)
+# These are set once when entering a position via BracketOrderManager
+bracket_orders:
+  stop_loss_ratio: 1.5           # 1.5× net premium (user requirement)
+  take_profit_ratio: 0.8         # 80% of net premium
+  oca_linkage: true              # SL/TP auto-cancel each other
+  pricing: midprice              # (bid + ask) / 2
+  time_in_force: GTD             # Good till date
+  gtd_hours: 1                   # 1 hour timeout
+
+# Notes:
+# - Priority 2-3 (SL/TP) are handled by Bracket Orders at entry time
+# - OCA linkage ensures only one of SL/TP triggers
+# - All exits are atomic (no partial peeling of legs)
+# - Short-first priority ensures margin stability
