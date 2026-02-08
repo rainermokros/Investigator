@@ -12,9 +12,9 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 
 Milestone: v1.2 Entry Manager Streamlining
 Phase: 12-entry-manager-streamlining
-Plan: 4 of 4 complete (All plans verified complete)
-Status: Phase 12 complete
-Last activity: 2026-02-08 — Plan 12-02 Greeks Budget Pre-Filter verified complete
+Plan: 4 of 4 complete (All plans complete)
+Status: Phase 12 complete - All 4 plans executed
+Last activity: 2026-02-08 — Plan 12-04 Backtesting Feedback Loop complete
 
 Progress: ██████████░░ 99% (v1.0 complete, v1.1 complete, v1.2 complete)
 
@@ -43,13 +43,12 @@ Progress: ██████████░░ 99% (v1.0 complete, v1.1 complete
 | 10.5. Production Readiness | 4/4 | 4 | ~6 min | Complete |
 | 11. Backtesting & Validation | 2/2 | 2 | ~10 min/plan | Complete |
 | 11.5. Spread Integrity Rules | 1/1 | 1 | ~60 min | Complete |
-| 12. Entry Manager Streamlining | 3/4 | 3 | ~15 min/plan | In Progress |
+| 12. Entry Manager Streamlining | 4/4 | 4 | ~20 min/plan | Complete |
 
 **Recent Trend:**
-- Last 26 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10.5-01, 10.5-02, 10.5-03, 10.5-04, 11-01, 11-02, 11.5-01 (all complete)
+- Last 30 plans: 8-01, 8-02, 8-03, 09-01, 09-02, 09-03, 09-04, 09-05, 10-01, 10-02, 10-03, 10-04, 10-05, 10-06, 10-07, 10.5-01, 10.5-02, 10.5-03, 10.5-04, 11-01, 11-02, 11.5-01, 12-01, 12-02, 12-03, 12-04 (all complete)
 - Trend: Production-ready code with comprehensive test coverage
-- Next: Phase 12 Entry Manager Streamlining (4 plans: Scoring Engine, Budget Pre-Filter, Gatekeeper, Feedback Loop)
-| Phase 12-entry-manager-streamlining P12-03 | 416 | 4 tasks | 6 files |
+- Phase 12 Entry Manager Streamlining complete: Scoring Engine, Budget Pre-Filter, Gatekeeper, Feedback Loop
 
 ## Accumulated Context
 
@@ -188,6 +187,15 @@ Recent decisions affecting current work:
 - 20% deviation threshold for flagging paper vs backtest differences
 - Fill rate >95% and slippage within 50% of assumed as quality gates
 - Dashboard validation page numbered 7 (not 6) due to existing page numbering convention
+
+**Phase 12 Decisions (12-04):**
+- 30-day lookback with 10-sample minimum for parameter tuning statistical significance
+- P90 slippage as baseline tolerance with fill quality adjustments (0.8x for poor, 1.2x for excellent)
+- Conservative defaults when insufficient data (15% tolerance, 80% fill rate)
+- Non-blocking execution tracking - errors logged but don't fail entries
+- 20% change threshold for parameter drift alerts
+- Weekly parameter tuning on Sundays at 6 AM ET via scheduler
+- Delta Lake tables: executions (tracking), parameter_recommendations (history)
 
 **Phase 12 Decisions (12-03):**
 - Stress scoring weighted: 40% VIX percentile (60-day lookback), 30% term structure slope, 30% Put/Call ratio percentile (30-day lookback)
