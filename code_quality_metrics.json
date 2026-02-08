@@ -1,0 +1,99 @@
+{
+  "timestamp": "2026-02-07T20:38:14.687434",
+  "codebase_path": "v6/cleanup",
+  "summary": {
+    "total_files": 4,
+    "total_loc": 1132,
+    "avg_complexity": 4,
+    "avg_docstring_pct": 94.3,
+    "avg_pylint_score": null,
+    "files_with_pylint_score": 0
+  },
+  "files": [
+    {
+      "path": "v6/cleanup/consolidate_phases.py",
+      "name": "consolidate_phases.py",
+      "loc": {
+        "total": 429,
+        "blank": 83,
+        "comment": 25,
+        "code": 321
+      },
+      "complexity": 6,
+      "docstring_pct": 92.3076923076923,
+      "pylint": {
+        "score": null,
+        "errors": 0,
+        "warnings": 15,
+        "conventions": 0,
+        "refactors": 4,
+        "total_issues": 19
+      },
+      "flake8": {}
+    },
+    {
+      "path": "v6/cleanup/standardize_naming.py",
+      "name": "standardize_naming.py",
+      "loc": {
+        "total": 466,
+        "blank": 95,
+        "comment": 35,
+        "code": 336
+      },
+      "complexity": 6,
+      "docstring_pct": 91.66666666666666,
+      "pylint": {
+        "score": null,
+        "errors": 0,
+        "warnings": 18,
+        "conventions": 2,
+        "refactors": 3,
+        "total_issues": 23
+      },
+      "flake8": {}
+    },
+    {
+      "path": "v6/cleanup/code_quality_report.py",
+      "name": "code_quality_report.py",
+      "loc": {
+        "total": 591,
+        "blank": 117,
+        "comment": 28,
+        "code": 446
+      },
+      "complexity": 6,
+      "docstring_pct": 93.33333333333333,
+      "pylint": {
+        "score": null,
+        "errors": 0,
+        "warnings": 28,
+        "conventions": 3,
+        "refactors": 1,
+        "total_issues": 32
+      },
+      "flake8": {}
+    },
+    {
+      "path": "v6/cleanup/__init__.py",
+      "name": "__init__.py",
+      "loc": {
+        "total": 38,
+        "blank": 8,
+        "comment": 1,
+        "code": 29
+      },
+      "complexity": 0,
+      "docstring_pct": 100.0,
+      "pylint": {
+        "score": null,
+        "errors": 0,
+        "warnings": 0,
+        "conventions": 6,
+        "refactors": 0,
+        "total_issues": 6
+      },
+      "flake8": {}
+    }
+  ],
+  "technical_debt": []
+}
