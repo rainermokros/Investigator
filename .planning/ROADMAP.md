@@ -148,6 +148,65 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 ---
 
+### Phase 11.5: Spread Integrity Rules Streamlining ⭐
+
+**Goal**: Eliminate naked short risk through atomic exit execution
+**Depends on**: Phase 11 (Backtesting & Validation)
+**Plans**: 1/1 complete (completed 2026-02-08)
+**Duration**: 1 hour
+
+**Problem Solved:** 13-rule setup had critical flaw - rules triggered independently on individual legs, potentially leaving the system with naked shorts when one leg closed while another was still evaluating.
+
+**Solution:** Shift from "leg-by-leg" logic to "Spread Integrity" logic - treat every trade as an atomic unit where all legs must close together.
+
+**Changes:**
+
+- [x] **11.5-01: Rules Streamlining** — completed 2026-02-08
+  - Reduce exit rules from 13 to 6 (-54%)
+  - catastrophe.py: Keep only CatastropheProtection (Priority 1)
+    - Remove: SingleLegExit, TrailingStopLoss, VIXExit
+  - protection_rules.py: Keep only IVCrushDelta (Priority 4)
+    - Remove: TakeProfit, StopLoss, DynamicTakeProfit, IVPercentileExit, DeltaRisk
+    - (TP/SL now handled by Bracket Orders at entry time)
+  - roll_rules.py: Keep DTERoll (Priority 5), TimeExit (Priority 6)
+    - Remove: GammaRisk (handled by DTE roll)
+    - Update: TimeExit DTE threshold 1→20 (assignment safety)
+  - Bracket Orders handle Priority 2-3 (SL/TP at entry time)
+
+**Core Principle:** All exits are atomic (no partial leg peeling)
+- Short-first priority ensures margin stability
+- OCA linkage on SL/TP ensures mutual cancellation
+- All trades treated as spread units, not individual legs
+
+**Final Rule Hierarchy:**
+| Priority | Rule | Trigger | Action | Managed By |
+|----------|------|---------|--------|------------|
+| 1 | Catastrophe Exit | Market drop >3% or IV spike >50% | CLOSE ALL | Risk Manager |
+| 2 | Hard Stop Loss | Total Spread UPL ≤−150% | CLOSE ALL | **Bracket Order** |
+| 3 | Hard Take Profit | Total Spread UPL ≥80% | CLOSE ALL | **Bracket Order** |
+| 4 | IV Crush / Delta | IV drops 30% + profit >20% | CLOSE ALL | Risk Manager |
+| 5 | Time-Based Roll | 21 ≤ DTE ≤ 25 | ROLL SPREAD | Risk Manager |
+| 6 | Assignment Safety | DTE ≤ 20 | CLOSE ALL | Risk Manager |
+
+**Risk Eliminated:**
+- Zero naked short risk (atomic execution)
+- Margin stability (short-first priority)
+- Legging risk eliminated (combo orders)
+- Overnight gaps protected (hard SL at entry)
+- Assignment safety (exit at DTE ≤20)
+
+**Files Modified:**
+- v6/src/v6/strategy_builder/decision_engine/catastrophe.py
+- v6/src/v6/strategy_builder/decision_engine/protection_rules.py
+- v6/src/v6/strategy_builder/decision_engine/roll_rules.py
+- v6/src/v6/strategy_builder/decision_engine/__init__.py
+- v6/docs/BRACKET_ORDER_TP_SL.md (new)
+- v6/config/risk_manager_rules.yaml (new)
+
+**Details:** `.planning/phases/v6/11.5-spread-integrity/`
+
+---
+
 ### Phase 11: Backtesting & Validation ⭐
 
 **Goal**: Prove system works with rigorous historical validation and live paper trading
@@ -186,7 +245,7 @@ Additional enhancements based on validation results and backtesting analysis.
 ## Progress
 
 **Milestone v1.0 (V6 Futures Enhancement):** COMPLETE — Shipped 2026-01-30
-**Milestone v1.1 (Trading System Enhancements):** COMPLETE — Phase 9, 10, 10.5, 11 complete
+**Milestone v1.1 (Trading System Enhancements):** COMPLETE — Phase 9, 10, 10.5, 11, 11.5 complete
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -196,3 +255,4 @@ Additional enhancements based on validation results and backtesting analysis.
 | 10. System Robustness & Competitive Edge | v1.1 | 7/7 | Complete | 2026-02-08 |
 | 10.5. Production Readiness | v1.1 | 4/4 | Complete | 2026-02-07 |
 | 11. Backtesting & Validation | v1.1 | 2/2 | Complete | 2026-02-08 |
+| 11.5. Spread Integrity Rules | v1.1 | 1/1 | Complete | 2026-02-08 |
