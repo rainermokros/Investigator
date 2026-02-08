@@ -152,14 +152,14 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
 
 **Goal**: Prove system works with rigorous historical validation and live paper trading
 **Depends on**: Phase 10.5 (Production Readiness)
-**Plans**: 0/2 (ready to execute)
-**Estimated Duration**: 2-3 days
+**Plans**: 2/2 complete (completed 2026-02-08)
+**Duration**: 1 day
 
 **Why Separate?** Dedicated phase for thorough validation before live deployment
 
 **Plans:**
 
-- [ ] **11-01: Backtesting Engine** (Wave 1)
+- [x] **11-01: Backtesting Engine** (Wave 1) — completed 2026-02-07
   - Custom backtesting engine using Polars/NumPy for historical replay
   - Slippage modeling: half-spread with IV and liquidity adjustments
   - Performance metrics: Sharpe, Sortino, max drawdown, win rate, profit factor
@@ -169,12 +169,12 @@ Build a next-generation automated options trading system for 70+ ETFs using ML p
   - Delta Lake persistence: data/lake/backtest_results
   - CLI script: v6/scripts/run_backtest.py
 
-- [ ] **11-02: Live Paper Trading** (Wave 2, depends on 11-01)
+- [x] **11-02: Live Paper Trading** (Wave 2) — completed 2026-02-07
   - PaperTradingOrchestrator: IBKR paper trading execution (port 7497)
   - PsychologyTracker: log manual overrides and emotional decisions
   - BacktestComparator: paper vs backtest delta analysis
   - GoNoGoEvaluator: objective decision (Sharpe >0.5, win rate >55%, max DD <15%, 30+ trades)
-  - Validation dashboard: page 6 with comparison charts and recommendations
+  - Validation dashboard: page 7 with comparison charts and recommendations
   - Minimum 30 trades before go/no-go evaluation
 
 **Details:** See `.planning/phases/11-backtesting-validation/`
@@ -186,7 +186,7 @@ Additional enhancements based on validation results and backtesting analysis.
 ## Progress
 
 **Milestone v1.0 (V6 Futures Enhancement):** COMPLETE — Shipped 2026-01-30
-**Milestone v1.1 (Trading System Enhancements):** IN PROGRESS — Phase 9, 10, 10.5 complete; Phase 11 remaining
+**Milestone v1.1 (Trading System Enhancements):** COMPLETE — Phase 9, 10, 10.5, 11 complete
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -195,4 +195,4 @@ Additional enhancements based on validation results and backtesting analysis.
 | 9. Trading System Infrastructure | v1.1 | 5/5 | Complete | 2026-01-31 |
 | 10. System Robustness & Competitive Edge | v1.1 | 7/7 | Complete | 2026-02-08 |
 | 10.5. Production Readiness | v1.1 | 4/4 | Complete | 2026-02-07 |
-| 11. Backtesting & Validation | v1.1 | 0/2 | Ready to execute | - |
+| 11. Backtesting & Validation | v1.1 | 2/2 | Complete | 2026-02-08 |
