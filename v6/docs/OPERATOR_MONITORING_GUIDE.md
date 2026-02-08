@@ -8,387 +8,651 @@
 
 ## Quick Reference
 
-| Dashboard | URL | Refresh Rate |
-|-----------|-----|--------------|
-| Main Dashboard | `http://localhost:8501` | 30s auto |
-| Logs | `v6/logs/` | Real-time |
-| Delta Lake Data | `v6/data/lake/` | Query as needed |
+| Dashboard | URL | Purpose |
+|-----------|-----|---------|
+| Main Dashboard | `http://localhost:8501` | Visual overview |
+| Logs Directory | `v6/logs/` | Raw log files |
+| Delta Lake | `v6/data/lake/` | Data tables |
 
-**Critical Contacts:**
-- System Admin: [Your contact]
-- IBKR Support: +1-312-542-6901
+**Critical Log Files:**
+- `v6/logs/scheduler_cron.log` - Main scheduler log
+- `v6/logs/production/*.log` - Production logs
+- `v6/logs/scheduler/*.log` - Scheduler job logs
+
+**Critical Delta Lake Tables:**
+- `futures_snapshots` - ES/NQ/RTY data
+- `option_snapshots` - 45 DTE option chains
+- `strategy_executions` - Trade executions
+- `position_updates` - Position changes
+- `alerts` - System alerts
 
 ---
 
 ## Pre-Market (7:00 AM - 9:30 AM ET)
 
-### System Health Checklist
+### Step 1: Verify IB Gateway Connection (7:00 AM)
 
-**1. IBKR Connection Status**
+**Log to watch:** `v6/logs/scheduler_cron.log`
 ```bash
-# Check if IB Gateway is running
-ps aux | grep ibgateway
+# Check for successful IB connection
+tail -50 v6/logs/scheduler_cron.log | grep -i "ib.*connect"
 
-# Check connection logs
-tail -100 v6/logs/ib_connection.log
+# Should see:
+# "IB connection established on port 7497"
+# "IB connection healthy"
 ```
-✅ **Expected:** IB Gateway process running, connection established
-❌ **Action if failed:** Restart IB Gateway, check port 7497
 
-**2. Scheduler Status**
+**Delta Lake table:** `v6/data/lake/ib_request_queue/`
 ```bash
-# Check if scheduler jobs are registered
-python -c "from v6.system_monitor.scheduler import get_scheduler_jobs; print(get_scheduler_jobs())"
+# Check IB request queue is processing
+ls -lt v6/data/lake/ib_request_queue/*.parquet | head -5
 
-# Check recent scheduler completions
-ls -lt v6/data/lake/scheduler_config/completions/ | head -10
+# Should see recent parquet files (last 5 minutes)
 ```
-✅ **Expected:** All jobs registered, recent completions visible
-❌ **Action if failed:** Check scheduler logs, restart scheduler service
 
-**3. Data Quality Status**
-- **Dashboard:** Page 4 (Data Quality)
-- **Health Score:** Should be 80+ (green)
-- **Last Update:** Within 5 minutes
+**Dashboard:** Page 4 (Health) - IB Connection Status
+- ✅ Expected: "Connected" (green)
+- ❌ Failed: "Disconnected" (red)
 
+**If failed:**
 ```bash
-# Check for anomalies
-python -c "from v6.system_monitor.data_quality import get_health_score; print(get_health_score())"
+# Restart IB Gateway
+systemctl restart ibgateway
+
+# Wait 30 seconds, then check log again
+tail -20 v6/logs/scheduler_cron.log
 ```
-✅ **Expected:** No active anomalies, all data sources healthy
-❌ **Action if failed:** Check `v6/logs/data_quality.log`, investigate anomalies
 
-**4. Futures Pre-Market Data**
-- **Dashboard:** Page 6 (Futures)
-- **Symbols:** ES, NQ, RTY
-- **Expected:** Fresh data from 7:00 AM collection
+---
 
+### Step 2: Verify Scheduler Jobs (7:05 AM)
+
+**Log to watch:** `v6/logs/scheduler_cron.log`
 ```bash
-# Check latest futures snapshots
-python -c "from v6.system_monitor.data.futures_persistence import get_latest_futures; print(get_latest_futures())"
+# Check scheduler initialization
+grep "Scheduler initialized" v6/logs/scheduler_cron.log | tail -5
+
+# Check for registered jobs
+grep "Job registered" v6/logs/scheduler_cron.log | tail -10
+
+# Should see jobs like:
+# - collect_futures_snapshots (priority 30)
+# - collect_option_snapshots (priority 35)
+# - execute_best_strategies (priority 25)
 ```
-✅ **Expected:** ES/NQ/RTY data from last 30 minutes
-❌ **Action if failed:** Check `v6/logs/futures_collection.log`
 
-### Pre-Market Data Collection
-
-**5. Option Snapshots (8:00 AM ET)**
+**Delta Lake table:** `v6/data/lake/scheduler_config/completions/`
 ```bash
-# Check option chain collection
-ls -lt v6/data/lake/option_snapshots/ | head -20
+# Check recent job completions
+ls -lt v6/data/lake/scheduler_config/completions/*.json | head -10
 
-# Verify 45 DTE filters applied
-python -c "from v6.system_monitor.data.option_snapshots import get_latest_option_count; print(get_latest_option_count())"
+# Each file shows: job_name, completed_at, status, duration
+cat $(ls -t v6/data/lake/scheduler_config/completions/*.json | head -1)
 ```
-✅ **Expected:** 70+ ETFs with option chains, filtered to 45 DTE
-❌ **Action if failed:** Check `v6/logs/option_collection.log`, re-run if needed
 
-**6. Underlying Prices**
+**If failed:**
 ```bash
-# Check latest underlying data
-ls -lt v6/data/lake/underlying_prices/ | head -10
+# Check scheduler logs
+tail -100 v6/logs/scheduler/*.log
+
+# Restart scheduler
+systemctl restart v6-scheduler
 ```
-✅ **Expected:** All 70+ ETFs with current prices
-❌ **Action if failed:** Check IBKR market data subscriptions
 
-### Risk Limits Verification
+---
 
-**7. Portfolio Limits Check**
+### Step 3: Verify Data Quality (7:15 AM)
+
+**Log to watch:** `v6/logs/scheduler_cron.log`
 ```bash
-# Check current portfolio state
-python -c "from v6.risk_manager.trading_workflows.monitoring import get_portfolio_state; print(get_portfolio_state())"
+# Check for data quality alerts
+grep -i "anomaly\|stale\|missing" v6/logs/scheduler_cron.log | tail -20
+
+# Should see: "Data quality check passed" or specific anomalies
 ```
-✅ **Expected:**
-- Portfolio Delta: <0.30
-- Open Positions: <10
-- No breached limits
 
-**8. Greeks Budget Status**
-- **Dashboard:** Page 2 (Portfolio)
-- **Remaining Delta:** Should show available capacity
-- **Remaining Gamma:** Should show available capacity
+**Delta Lake table:** `v6/data/lake/alerts/`
+```bash
+# Check for recent alerts
+python -c "
+import polars as pl
+alerts = pl.read_parquet('v6/data/lake/alerts/')
+alerts_latest = alerts.sort('timestamp', descending=True).head(10)
+print(alerts_latest[['timestamp', 'severity', 'source', 'message']])
+"
 
-✅ **Expected:** 80%+ budget available (not over-extended)
-❌ **Action if failed:** Review existing positions, consider reducing exposure
+# Expected: Empty or low-severity (INFO) alerts only
+```
+
+**Dashboard:** Page 4 (Data Quality)
+- Health Score: 80+ (green/yellow, not red)
+- Active Anomalies: 0 or low
+
+**If health score < 50:**
+```bash
+# Diagnose data source
+python v6/scripts/diagnose_data_quality.py
+
+# Check specific log
+tail -100 v6/logs/production/data_quality.log
+```
+
+---
+
+### Step 4: Verify Futures Data Collection (7:30 AM)
+
+**Log to watch:** `v6/logs/scheduler_cron.log`
+```bash
+# Check futures collection runs
+grep "collect_futures_snapshots" v6/logs/scheduler_cron.log | tail -5
+
+# Should see:
+# "Job collect_futures_snapshots completed successfully"
+# "Collected 3 futures snapshots (ES, NQ, RTY)"
+```
+
+**Delta Lake table:** `v6/data/lake/futures_snapshots/`
+```bash
+# Check latest futures data
+python -c "
+import polars as pl
+futures = pl.read_parquet('v6/data/lake/futures_snapshots/')
+latest = futures.sort('timestamp', descending=True).head(3)
+print(latest[['timestamp', 'symbol', 'last', 'change_pct']])
+"
+
+# Expected: ES, NQ, RTY data from last 10 minutes
+```
+
+**Dashboard:** Page 6 (Futures)
+- All 3 symbols showing data
+- % change from previous close
+- 5-day sparkline charts
+
+**If no recent data:**
+```bash
+# Check collection log
+tail -50 v6/logs/scheduler/collect_futures_snapshots.log
+
+# Manual collection if needed
+python v6/scripts/collect_futures_snapshots.py --dry-run false
+```
+
+---
+
+### Step 5: Verify Option Snapshots (8:00 AM - 8:30 AM)
+
+**Log to watch:** `v6/logs/scheduler_cron.log`
+```bash
+# Check option collection runs
+grep "collect_option_snapshots" v6/logs/scheduler_cron.log | tail -5
+
+# Should see:
+# "Job collect_option_snapshots completed successfully"
+# "Filtered to 45 DTE options"
+```
+
+**Delta Lake table:** `v6/data/lake/option_snapshots/`
+```bash
+# Check latest option data
+python -c "
+import polars as pl
+options = pl.read_parquet('v6/data/lake/option_snapshots/')
+latest = options.filter(pl.col('timestamp') > pl.datetime.now() - pl.duration(hours=1))
+print(f'Options collected: {latest.shape[0]} rows')
+print(latest.group_by('symbol').agg(pl.len()).sort('len', descending=True))
+"
+
+# Expected: 70+ ETFs with option chains
+```
+
+**If collection incomplete:**
+```bash
+# Check option collection log
+tail -100 v6/logs/scheduler/collect_option_snapshots.log
+
+# Look for: "Filtered to N options", "Skipped symbols: [...]"
+```
+
+---
+
+### Step 6: Verify Greeks Budget (8:45 AM)
+
+**Delta Lake table:** `v6/data/lake/position_updates/`
+```bash
+# Check latest position state
+python -c "
+import polars as pl
+positions = pl.read_parquet('v6/data/lake/position_updates/')
+latest = positions.sort('timestamp', descending=True).head(1)
+print('Portfolio Greeks:')
+print(latest.select([
+    'total_delta', 'total_gamma', 'total_theta', 'total_vega',
+    'remaining_delta_budget', 'remaining_gamma_budget'
+]))
+"
+
+# Expected:
+# - total_delta: -30 to +30
+# - remaining_delta_budget: >70% of max
+# - remaining_gamma_budget: >70% of max
+```
+
+**Dashboard:** Page 2 (Portfolio)
+- Greeks Budget section
+- Remaining capacity percentages
+
+**If budget exhausted:**
+```bash
+# Check position log
+tail -50 v6/logs/production/position_sync.log
+
+# Review existing positions
+python v6/scripts/check_positions.py
+```
 
 ---
 
 ## Market Hours (9:30 AM - 4:00 PM ET)
 
-### Real-Time Monitoring
+### Step 7: Monitor Entry Execution (10:00 AM - Critical)
 
-**9. Position Monitoring (Every 30 minutes)**
-- **Dashboard:** Page 1 (Positions)
-- **Check:**
-  - Unrealized P&L for each position
-  - Greeks (Delta, Gamma, Theta, Vega)
-  - DTE countdown
-  - Any breach alerts
-
+**Log to watch:** `v6/logs/scheduler/execute_best_strategies.log`
 ```bash
-# Quick position check
-python -c "from v6.risk_manager.trading_workflows.monitoring import get_all_positions; print(get_all_positions())"
+# Watch entry execution in real-time
+tail -f v6/logs/scheduler/execute_best_strategies.log
+
+# Should see:
+# "ScoringEngine evaluated N rules"
+# "Selected strategy: IronCondor(symbol=SPY, ...)"
+# "Bracket order created: BRACKET_XXX"
+# "Order submitted to IBKR"
 ```
 
-**10. Decision Engine Status**
+**Delta Lake table:** `v6/data/lake/strategy_executions/`
 ```bash
-# Check if monitoring workflow is running
-ps aux | grep monitoring_workflow
+# Check today's executions
+python -c "
+import polars as pl
+executions = pl.read_parquet('v6/data/lake/strategy_executions/')
+today = executions.filter(pl.col('timestamp').dt.date() == pl.date.today())
+print(f'Executions today: {today.shape[0]}')
+print(today[['timestamp', 'symbol', 'strategy', 'status', 'net_premium']])
+"
 
-# Check recent exit decisions
-tail -50 v6/logs/decision_engine.log
+# Expected: 0-5 executions, status='filled' or 'pending'
 ```
-✅ **Expected:** Monitoring workflow active, exit decisions logged
-❌ **Action if failed:** Restart monitoring workflow
 
-**11. Entry Execution (10:00 AM ET)**
+**Delta Lake table:** `v6/data/lake/executions/` (fill tracking)
 ```bash
-# Check if best strategies executed
-tail -100 v6/logs/entry_execution.log
+# Check fill rates
+python -c "
+import polars as pl
+fills = pl.read_parquet('v6/data/lake/executions/')
+today = fills.filter(pl.col('timestamp').dt.date() == pl.date.today())
+fill_rate = today.filter(pl.col('filled') == True).shape[0] / today.shape[0] * 100
+print(f'Fill rate today: {fill_rate:.1f}%')
+"
 
-# Verify bracket orders created
-grep "BRACKET" v6/logs/entry_execution.log | tail -10
+# Expected: >80% fill rate
 ```
-✅ **Expected:** Strategies executed, bracket orders confirmed
-❌ **Action if failed:** Check EntryWorkflow logs, verify gatekeeper status
 
-**12. Market Stress Monitoring**
-- **Dashboard:** Page 8 (Market Stress)
-- **Check:**
-  - VIX percentile
-  - Term structure slope
-  - Put/Call ratio
-  - Current market mode
+**Dashboard:** Page 1 (Positions) - Check new positions appear
 
-✅ **Expected:**
-- Stress score: <50 (NORMAL or CAUTIOUS)
-- No blocked strategies due to stress
-
-❌ **Action if elevated (>60):**
-- Review which strategies are blocked
-- Verify gatekeeper is working correctly
-- Consider manual intervention if needed
-
-### Data Quality Monitoring
-
-**13. Futures Collection (Every 5 minutes)**
+**If execution fails:**
 ```bash
-# Verify futures data freshness
-python -c "from v6.system_monitor.data.futures_persistence import get_futures_freshness; print(get_freshness())"
+# Check for errors
+grep -i "error\|failed" v6/logs/scheduler/execute_best_strategies.log | tail -20
+
+# Check gatekeeper status
+grep "Gatekeeper" v6/logs/scheduler/execute_best_strategies.log | tail -5
 ```
-✅ **Expected:** Data <5 minutes old
-❌ **Action if stale:** Check collection queue, retry failed collections
 
-**14. Correlation Divergence Alerts**
-- **Dashboard:** Page 3 (Alerts)
-- **Check:** Any correlation divergence alerts
+---
 
+### Step 8: Monitor Position Changes (Every 30 minutes)
+
+**Log to watch:** `v6/logs/scheduler/position_monitoring.log`
 ```bash
-# Check recent divergences
-tail -20 v6/logs/correlation_tracker.log
+# Check monitoring workflow
+tail -50 v6/logs/scheduler/position_monitoring.log
+
+# Should see:
+# "Position monitoring check completed"
+# "N positions active, 0 actions required"
+# OR: "Exit triggered: Position XXX (reason: ...)"
 ```
-⚠️ **If alerts:** Note which pairs diverged, impact on strategy selection
 
-### Risk Management
+**Delta Lake table:** `v6/data/lake/position_updates/`
+```bash
+# Check for recent position changes
+python -c "
+import polars as pl
+updates = pl.read_parquet('v6/data/lake/position_updates/')
+recent = updates.filter(pl.col('timestamp') > pl.datetime.now() - pl.duration(minutes=30))
+print(recent[['timestamp', 'symbol', 'position_id', 'event_type', 'delta']])
+"
 
-**15. Stop Loss / Take Profit Monitoring**
+# event_type: 'entry', 'exit', 'adjustment', 'roll'
+```
+
+**Dashboard:** Page 1 (Positions) - Verify positions match Delta Lake
+
+---
+
+### Step 9: Monitor Market Stress (Every hour)
+
+**Log to watch:** `v6/logs/scheduler/market_stress.log`
+```bash
+# Check stress calculations
+grep "Stress score" v6/logs/scheduler/market_stress.log | tail -5
+
+# Should see:
+# "Stress score: 25 (NORMAL)"
+# "Stress score: 45 (CAUTIOUS)"
+```
+
+**Delta Lake table:** `v6/data/lake/market_regimes/`
+```bash
+# Check current regime
+python -c "
+import polars as pl
+regimes = pl.read_parquet('v6/data/lake/market_regimes/')
+current = regimes.sort('timestamp', descending=True).head(1)
+print(current[['timestamp', 'regime', 'vix', 'market_mode']])
+"
+
+# market_mode: NORMAL, CAUTIOUS, DEFENSIVE, CAPITAL_PRESERVATION
+```
+
+**Dashboard:** Page 8 (Market Stress)
+- Stress score (0-100)
+- Current market mode
+- Strategy availability table
+
+**If stress > 60:**
+```bash
+# Check which strategies are blocked
+grep "blocked" v6/logs/scheduler/market_stress.log | tail -10
+
+# Verify gatekeeper is working correctly
+```
+
+---
+
+### Step 10: Monitor Alerts (Ongoing)
+
+**Log to watch:** `v6/logs/scheduler_cron.log` (grep ALERT)
+```bash
+# Watch for alerts
+tail -f v6/logs/scheduler_cron.log | grep -i "alert"
+
+# Alert types:
+# - DATA_STALE: Data not updated
+# - ANOMALY_DETECTED: IsolationForest found anomaly
+# - CORRELATION_DIVERGENCE: Futures-ETF divergence
+# - GREEKS_BUDGET_WARNING: 80% utilized
+# - GREEKS_BUDGET_CRITICAL: 90% utilized
+```
+
+**Delta Lake table:** `v6/data/lake/alerts/`
+```bash
+# Check recent alerts by severity
+python -c "
+import polars as pl
+alerts = pl.read_parquet('v6/data/lake/alerts/')
+recent = alerts.filter(pl.col('timestamp') > pl.datetime.now() - pl.duration(hours=1))
+critical = recent.filter(pl.col('severity') == 'CRITICAL')
+print(f'Critical alerts (last hour): {critical.shape[0]}')
+if critical.shape[0] > 0:
+    print(critical[['timestamp', 'source', 'message']])
+"
+
+# severity: CRITICAL, WARNING, INFO
+```
+
+**Dashboard:** Page 3 (Alerts)
+
+---
+
+### Step 11: Monitor Stop Loss / Take Profit (Ongoing)
+
+**Log to watch:** `v6/logs/scheduler/entry_execution.log`
 ```bash
 # Check bracket order status
-python -c "from v6.system_monitor.execution_engine.bracket_order_manager import get_active_brackets; print(get_active_brackets())"
-```
-✅ **Expected:**
-- SL orders active (1.5× net premium)
-- TP orders active (80% of max profit)
-- OCA linkage confirmed
+grep "BRACKET" v6/logs/scheduler/entry_execution.log | tail -10
 
-**16. Catastrophe Monitoring**
+# Should see:
+# "Bracket order created: BRACKET_XXX (SL=1.5x, TP=0.8x)"
+# "OCA group: BRACKET_XXX"
+```
+
+**Delta Lake table:** `v6/data/lake/strategy_executions/`
+```bash
+# Check SL/TP status
+python -c "
+import polars as pl
+executions = pl.read_parquet('v6/data/lake/strategy_executions/')
+active = executions.filter(pl.col('status') == 'active')
+print(active[['symbol', 'strategy', 'bracket_id', 'sl_price', 'tp_price', 'current_price']])
+"
+
+# Check if SL or TP triggered
+executions.filter(pl.col('status').is_in(['sl_hit', 'tp_hit']))
+```
+
+**Dashboard:** Page 1 (Positions) - SL/TP columns
+
+---
+
+### Step 12: Monitor Catastrophe Risk (Ongoing)
+
+**Log to watch:** `v6/logs/scheduler/position_monitoring.log`
 ```bash
 # Check for catastrophe triggers
-grep "CATASTROPHE" v6/logs/decision_engine.log | tail -5
-```
-⚠️ **If triggered:**
-- IMMEDIATE REVIEW REQUIRED
-- Market drop >3% or IV spike >50%
-- All positions should be closed
+grep -i "catastrophe" v6/logs/scheduler/position_monitoring.log | tail -10
 
-**17. Assignment Risk (DTE ≤ 20)**
-```bash
-# Check positions approaching assignment
-python -c "from v6.risk_manager.trading_workflows.monitoring import get_assignment_risk; print(get_assignment_risk())"
+# Should be: "No catastrophe conditions met"
+# OR: "CATASTROPHE TRIGGERED: Closing all positions"
 ```
-⚠️ **If DTE ≤ 20:**
-- Position should auto-close
-- Verify closure executed
-- Manual check if still open
+
+**Dashboard:** Page 8 (Market Stress) - VIX percentile
+
+**If VIX percentile > 90:**
+```bash
+# Immediate check needed
+python v6/scripts/emergency_check.py
+```
+
+---
+
+### Step 13: Monitor Assignment Risk (Every hour after noon)
+
+**Log to watch:** `v6/logs/scheduler/position_monitoring.log`
+```bash
+# Check for assignment risk
+grep "DTE" v6/logs/scheduler/position_monitoring.log | grep -E "([0-9]+)\s+DTE" | tail -10
+
+# Warning: "Position XXX has 21 DTE - roll imminent"
+# Critical: "Position XXX has 20 DTE - exiting"
+```
+
+**Delta Lake table:** `v6/data/lake/position_updates/`
+```bash
+# Check DTE for all positions
+python -c "
+import polars as pl
+updates = pl.read_parquet('v6/data/lake/position_updates/')
+latest = updates.sort('timestamp', descending=True).unique(subset=['position_id'])
+print(latest.filter(pl.col('dte') <= 25)[['symbol', 'position_id', 'dte', 'days_to_expiration']])
+"
+
+# If DTE <= 20: Should auto-exit
+```
 
 ---
 
 ## Post-Market (4:00 PM - 5:00 PM ET)
 
-### Daily Wrap-Up
+### Step 14: Final Position Sync (4:05 PM)
 
-**18. Final Position Sync**
+**Log to watch:** `v6/logs/scheduler/position_sync.log`
 ```bash
-# Run final position synchronization
-python v6/scripts/sync_positions.py
+# Check final sync
+tail -50 v6/logs/scheduler/position_sync.log
 
-# Verify all positions accounted for
-python -c "from v6.risk_manager.trading_workflows.monitoring import get_final_positions; print(get_final_positions())"
+# Should see:
+# "Position sync completed"
+# "N positions synced from IBKR"
 ```
-✅ **Expected:** All IB positions synced to Delta Lake
 
-**19. Performance Metrics**
-- **Dashboard:** Page 2 (Portfolio)
-- **Record:**
-  - Total unrealized P&L
-  - Realized P&L for closed positions
-  - Number of trades executed
-  - Win/Loss ratio
+**Delta Lake table:** `v6/data/lake/position_updates/`
+```bash
+# Verify final state
+python -c "
+import polars as pl
+positions = pl.read_parquet('v6/data/lake/position_updates/')
+final = positions.sort('timestamp', descending=True).head(1)
+print('Final positions:')
+print(final.select([
+    'timestamp', 'total_positions', 'total_delta', 'total_pnl_unrealized'
+]))
+"
+```
 
+---
+
+### Step 15: Daily Performance Summary (4:15 PM)
+
+**Delta Lake table:** `v6/data/lake/performance_metrics/`
 ```bash
 # Export daily performance
-python v6/scripts/export_daily_performance.py
+python -c "
+import polars as pl
+metrics = pl.read_parquet('v6/data/lake/performance_metrics/')
+today = metrics.filter(pl.col('date') == pl.date.today())
+print(today[['date', 'total_pnl', 'win_rate', 'num_trades', 'sharpe_ratio']])
+"
+
+# Also check: strategy_executions for today's trades
 ```
 
-**20. Data Collection Summary**
-```bash
-# Check data collection completeness
-python v6/scripts/check_data_completeness.py
+**Dashboard:** Page 2 (Portfolio) - Total P&L
 
-# Expected outputs:
-# - Futures snapshots: ~90 data points (every 5 min, 7 AM - 4 PM)
-# - Option snapshots: ~12 data points (hourly)
-# - Underlying prices: ~390 data points (every minute)
+---
+
+### Step 16: Data Completeness Check (4:30 PM)
+
+**Log to watch:** `v6/logs/scheduler_cron.log`
+```bash
+# Check for any collection failures
+grep -i "fail\|error" v6/logs/scheduler_cron.log | grep "$(date +%Y-%m-%d)" | wc -l
+
+# Should be: 0 or minimal
 ```
 
-**21. Alert Summary**
+**Delta Lake tables to verify:**
 ```bash
-# Review all alerts from today
-grep "ALERT" v6/logs/*.log | sort | uniq
+# Count futures snapshots (should be ~90 for 7 AM - 4 PM)
+python -c "import polars as pl; print(pl.read_parquet('v6/data/lake/futures_snapshots/').shape[0])"
 
-# Categorize by severity:
-# - CRITICAL: Immediate attention needed
-# - WARNING: Monitor tomorrow
-# - INFO: Informational
+# Count option snapshots (should be ~8 for hourly)
+python -c "import polars as pl; print(pl.read_parquet('v6/data/lake/option_snapshots/').shape[0])"
+
+# Count strategy executions
+python -c "import polars as pl; print(pl.read_parquet('v6/data/lake/strategy_executions/').shape[0])"
 ```
 
-### Log Archival
+---
 
-**22. Archive Today's Logs**
+### Step 17: Alert Summary (4:45 PM)
+
+**Delta Lake table:** `v6/data/lake/alerts/`
 ```bash
-# Create daily log archive
+# Today's alerts by severity
+python -c "
+import polars as pl
+alerts = pl.read_parquet('v6/data/lake/alerts/')
+today = alerts.filter(pl.col('timestamp').dt.date() == pl.date.today())
+summary = today.group_by('severity').agg(pl.len().alias('count'))
+print(summary)
+"
+
+# Export for review
+python v6/scripts/export_daily_alerts.py --date 2026-02-09
+```
+
+---
+
+### Step 18: Log Archive (4:55 PM)
+
+```bash
+# Create daily archive
 mkdir -p v6/logs/2026-02-09
-cp v6/logs/*.log v6/logs/2026-02-09/
+cp v6/logs/scheduler_cron.log v6/logs/2026-02-09/
+cp v6/logs/scheduler/*.log v6/logs/2026-02-09/
+cp v6/logs/production/*.log v6/logs/2026-02-09/
 
-# Compress old logs
+# Compress
 gzip v6/logs/2026-02-09/*.log
-```
 
-**23. Backup Delta Lake Changes**
-```bash
-# Backup new Delta Lake data
-python v6/scripts/backup_deltalake.py --date 2026-02-09
+# Verify
+ls -lh v6/logs/2026-02-09/
 ```
 
 ---
 
-## Emergency Procedures
+## Critical Log Files Reference
 
-### System Failure
+| Log File | Location | What to Watch |
+|----------|----------|---------------|
+| Main Scheduler | `v6/logs/scheduler_cron.log` | All job executions, errors |
+| Futures Collection | `v6/logs/scheduler/collect_futures_snapshots.log` | ES/NQ/RTY data collection |
+| Option Collection | `v6/logs/scheduler/collect_option_snapshots.log` | Option chain collection |
+| Entry Execution | `v6/logs/scheduler/execute_best_strategies.log` | Strategy execution, bracket orders |
+| Position Monitoring | `v6/logs/scheduler/position_monitoring.log` | Exit decisions, catastrophe checks |
+| Market Stress | `v6/logs/scheduler/market_stress.log` | Stress score, gatekeeper status |
+| Position Sync | `v6/logs/scheduler/position_sync.log` | IBKR position sync |
+| Data Quality | `v6/logs/production/data_quality.log` | Anomaly detection |
 
-**If entire system goes down:**
+---
+
+## Critical Delta Lake Tables Reference
+
+| Table | Location | Query Frequency | Key Columns |
+|-------|----------|-----------------|-------------|
+| futures_snapshots | `v6/data/lake/futures_snapshots/` | Every 5 min | timestamp, symbol, last, change_pct |
+| option_snapshots | `v6/data/lake/option_snapshots/` | Hourly | timestamp, symbol, strike, expiry, greeks |
+| strategy_executions | `v6/data/lake/strategy_executions/` | Real-time | timestamp, symbol, strategy, status, bracket_id |
+| position_updates | `v6/data/lake/position_updates/` | Every 30 min | timestamp, total_delta, total_gamma, dte |
+| alerts | `v6/data/lake/alerts/` | Real-time | timestamp, severity, source, message |
+| market_regimes | `v6/data/lake/market_regimes/` | Hourly | timestamp, regime, vix, market_mode |
+| executions | `v6/data/lake/executions/` | Daily | timestamp, symbol, filled, slippage_pct |
+| performance_metrics | `v6/data/lake/performance_metrics/` | Daily | date, total_pnl, win_rate, sharpe_ratio |
+
+---
+
+## Emergency Commands
+
 ```bash
-# 1. Check IB Gateway
-systemctl status ibgateway
+# Quick system health check
+python v6/scripts/emergency_check.py
 
-# 2. Check Python processes
-ps aux | grep python
+# View all critical alerts (last hour)
+python -c "import polars as pl; alerts=pl.read_parquet('v6/data/lake/alerts/'); print(alerts.filter(pl.col('timestamp')>pl.datetime.now()-pl.duration(hours=1)).filter(pl.col('severity')=='CRITICAL'))"
 
-# 3. Restart services
-systemctl restart v6-scheduler
-systemctl restart v6-monitoring
+# Force position sync
+python v6/scripts/sync_positions.py --force
 
-# 4. Verify recovery
-tail -50 v6/logs/recovery.log
-```
+# Stop all trading (emergency)
+echo "SUSPEND_TRADING=true" > v6/config/emergency_flags.yaml && systemctl restart v6-scheduler
 
-### Data Quality Crisis
-
-**If health score drops below 50:**
-```bash
-# 1. Identify bad data source
-python v6/scripts/diagnose_data_quality.py
-
-# 2. Stop trading if critical
-echo "SUSPEND_TRADING=true" >> v6/config/emergency_flags.yaml
-
-# 3. Fix data source (manual intervention may be required)
-
-# 4. Resume trading
-sed -i '/SUSPEND_TRADING/d' v6/config/emergency_flags.yaml
-```
-
-### Position Emergency
-
-**If position shows unexpected behavior:**
-```bash
-# 1. Get position details
-python v6/scripts/emergency_position_check.py
-
-# 2. Manual override if needed
-python v6/scripts/manual_close_position.py --symbol SPY --position_id XXX
-
-# 3. Log manual action
-echo "Manual close: $(date)" >> v6/logs/manual_interventions.log
+# Resume trading
+rm v6/data/lake/emergency_flags.yaml && systemctl restart v6-scheduler
 ```
 
 ---
 
-## Communication Log
-
-**Use this template for logging operator notes:**
-
-```markdown
-## Date: 2026-02-09
-
-### Pre-Market
-- [ ] IB Gateway connected
-- [ ] Scheduler jobs active
-- [ ] Data quality score: ___
-- [ ] Futures data collected
-- [ ] Option chains updated
-
-### Market Hours
-- [ ] Entry execution: ___ strategies
-- [ ] Active positions: ___
-- [ ] SL/TP orders active
-- [ ] Market stress level: ___
-- [ ] Alerts received: ___
-
-### Post-Market
-- [ ] Final P&L: $___
-- [ ] Trades executed: ___
-- [ ] Data backup complete
-- [ ] Logs archived
-
-### Issues/Notes:
--
--
-```
-
----
-
-## Contact Escalation
-
-| Severity | Response Time | Contact |
-|----------|---------------|---------|
-| Critical (system down) | 5 minutes | System Admin |
-| High (data issues) | 15 minutes | System Admin |
-| Medium (alerts) | 1 hour | Review in next check |
-| Low (informational) | End of day | Note in log |
-
----
-
-**Document Version:** 1.0
+**Document Version:** 2.0 (Updated with specific logs and tables)
 **Created:** 2026-02-08
 **For:** Live Paper Trading Operations
