@@ -11,6 +11,7 @@ Key features:
 - Order execution via OrderExecutionEngine
 - Strategy persistence via StrategyRepository
 - Prediction tracking for variance analysis
+- Execution tracking for parameter tuning
 
 Usage:
     from v6.workflows import EntryWorkflow
@@ -79,6 +80,7 @@ from v6.strategy_builder.decision_engine.market_stress_gatekeeper import (
     MarketStressGatekeeper,
     MarketStressState,
 )
+from v6.system_monitor.data.executions import ExecutionsTable
 
 # Alias for backward compatibility
 PortfolioLimitExceeded = PortfolioLimitExceededError
@@ -158,6 +160,7 @@ class EntryWorkflow:
         self.gatekeeper = gatekeeper
         self.parameter_tuner = parameter_tuner
         self.predictions_table = StrategyPredictionsTable() if track_predictions else None
+        self.executions_table = ExecutionsTable()  # For tracking execution data for parameter tuning
         self.logger = logger
 
     async def evaluate_entry_signal(
@@ -773,7 +776,92 @@ class EntryWorkflow:
             f"(status={execution.status.value}, {len(order_ids)} orders)"
         )
 
+        # Step 7: Track execution data for parameter tuning (non-blocking)
+        await self._track_execution_data(execution, strategy, params)
+
         return execution
+
+    async def _track_execution_data(
+        self,
+        execution: StrategyExecution,
+        strategy,
+        params: dict,
+    ) -> None:
+        """
+        Track execution data to Delta Lake for parameter tuning.
+
+        This stores execution metadata including fill prices, slippage,
+        and timing data that ParameterTuner uses to calculate optimal
+        execution parameters.
+
+        This is non-blocking - errors are logged but don't fail the entry.
+
+        Args:
+            execution: StrategyExecution with order results
+            strategy: Built strategy with legs
+            params: Original entry parameters
+        """
+        try:
+            # Get market context from params
+            iv_rank = params.get("iv_rank", None)
+            vix = params.get("vix", None)
+            regime = params.get("regime", None)
+
+            # Track each leg execution
+            for leg_spec, leg_exec in zip(strategy.legs, execution.legs, strict=False):
+                if leg_exec.order_id is None:
+                    continue  # Skip legs that weren't submitted
+
+                # Get price data from strategy metadata if available
+                bid_at_entry = 0.0
+                ask_at_entry = 0.0
+                mid_at_entry = 0.0
+
+                if hasattr(strategy, 'metadata') and strategy.metadata:
+                    # Look for leg-specific price data
+                    bid_key = f"leg_{leg_spec.right.value}_{leg_spec.strike}_bid"
+                    ask_key = f"leg_{leg_spec.right.value}_{leg_spec.strike}_ask"
+                    bid_at_entry = strategy.metadata.get(bid_key, 0.0)
+                    ask_at_entry = strategy.metadata.get(ask_key, 0.0)
+                    if bid_at_entry > 0 and ask_at_entry > 0:
+                        mid_at_entry = (bid_at_entry + ask_at_entry) / 2
+
+                # Determine fill status
+                status = "FILLED" if leg_exec.status == LegStatus.FILLED else "PENDING"
+                fill_price = leg_exec.fill_price if leg_exec.fill_price else None
+                filled_at = leg_exec.fill_time if leg_exec.fill_time else None
+
+                # Store execution record
+                self.executions_table.store_execution(
+                    execution_id=execution.execution_id,
+                    timestamp=execution.entry_time,
+                    symbol=execution.symbol,
+                    strategy_type=execution.strategy_type.value,
+                    order_id=leg_exec.order_id or "",
+                    action=leg_spec.action.value,
+                    right=leg_spec.right.value,
+                    strike=leg_spec.strike,
+                    expiration=leg_spec.expiration,
+                    quantity=leg_spec.quantity,
+                    limit_price=params.get("limit_price", 0.0),
+                    bid_at_entry=bid_at_entry,
+                    ask_at_entry=ask_at_entry,
+                    mid_at_entry=mid_at_entry,
+                    status=status,
+                    fill_price=fill_price,
+                    filled_at=filled_at,
+                    iv_rank=iv_rank,
+                    vix=vix,
+                    regime=regime,
+                )
+
+            self.logger.debug(
+                f"Tracked {len(execution.legs)} leg executions for parameter tuning"
+            )
+
+        except Exception as e:
+            # Non-blocking - don't fail entry if tracking fails
+            self.logger.warning(f"Failed to track execution data: {e}")
 
     @classmethod
     def from_config(
