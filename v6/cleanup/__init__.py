@@ -21,7 +21,7 @@ except ImportError:
     _has_naming = False
 
 try:
-    from v6.cleanup.code_quality_report import CodeQualityAnalyzer, generate_quality_report
+    from v6.cleanup.code_quality_report import CodeQualityAnalyzer, generate_quality_report, display_quality_metrics
     _has_quality = True
 except ImportError:
     _has_quality = False
@@ -35,4 +35,4 @@ if _has_naming:
     __all__.extend(['NamingAnalyzer', 'scan_codebase'])
 
 if _has_quality:
-    __all__.extend(['CodeQualityAnalyzer', 'generate_quality_report'])
+    __all__.extend(['CodeQualityAnalyzer', 'generate_quality_report', 'display_quality_metrics'])
