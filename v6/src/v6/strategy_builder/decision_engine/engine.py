@@ -36,6 +36,7 @@ class Rule(Protocol):
 
     Methods:
         evaluate: Evaluate rule and return decision or None
+        calculate_score: Optional method for scoring-based selection
     """
 
     priority: int  # 1-12
@@ -51,6 +52,38 @@ class Rule(Protocol):
 
         Returns:
             Decision if rule triggers, None otherwise
+        """
+        ...
+
+    async def calculate_score(
+        self,
+        snapshot,
+        market_data: Optional[dict] = None,
+        portfolio_risk=None,
+    ) -> float:
+        """
+        Calculate strategy score (0-100) for ranking-based selection.
+
+        This method is optional for rules that want to participate in
+        scoring-based evaluation via ScoringEngine.
+
+        Scoring Factors:
+        - 40%: Expected Value (from backtest or theoretical)
+        - 25%: Portfolio Fit (remaining capacity)
+        - 20%: Regime Alignment
+        - 15%: Risk-Adjusted Return
+
+        Args:
+            snapshot: Position snapshot with live data
+            market_data: Optional market data (VIX, IV, underlying, etc.)
+            portfolio_risk: Optional portfolio risk assessment
+
+        Returns:
+            Score from 0-100 (higher = better)
+
+        Note:
+            Rules can provide their own implementation or use the default
+            scoring functions from scoring_functions module.
         """
         ...
 

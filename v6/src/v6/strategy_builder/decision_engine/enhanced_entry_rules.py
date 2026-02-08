@@ -28,7 +28,7 @@ from typing import Optional
 from loguru import logger
 
 from v6.decisions.market_regime import MarketOutlook, IVLevel, VolTrend
-from v6.strategy_builder.decision_engine.models import Decision, DecisionAction, Urgency
+from v6.strategy_builder.decision_engine.models import Decision, DecisionAction, Urgency, GreeksBudget
 from v6.strategy_builder.models import StrategyType
 
 
@@ -41,6 +41,7 @@ class EnhancedBullishHighIVEntry:
     - Checks put/call ratio for contrarian signals
     - Uses term structure slope for market stress detection
     - Adjusts position sizing based on confidence
+    - Checks portfolio budget before recommending entry
 
     **Entry Conditions:**
     - Outlook: Bullish
@@ -48,6 +49,7 @@ class EnhancedBullishHighIVEntry:
     - Trend confirmation: 20d trend positive
     - Volatility trend: Rising or stable
     - Confidence: > 0.6
+    - Portfolio has sufficient budget for position
 
     **Strategy Selection:**
     - Extreme IV + rising vol: Call backspread (aggressive)
@@ -91,6 +93,18 @@ class EnhancedBullishHighIVEntry:
                 f"IV {iv_level} but vol is {vol_trend}"
             )
             return None
+
+        # Check portfolio budget (if available)
+        budget = market_data.get("remaining_budget")
+        if budget and isinstance(budget, GreeksBudget):
+            # Bull call spread or call backspread estimated Greeks
+            # Conservative estimate: 0.5 delta, 0.1 gamma per contract
+            if not budget.can_afford(position_delta=0.5, position_gamma=0.1):
+                logger.debug(
+                    f"[{symbol}] Skipping bullish entry: Insufficient budget "
+                    f"(Δ_rem={budget.remaining_delta:.2f}, Γ_rem={budget.remaining_gamma:.2f})"
+                )
+                return None
 
         # Enhanced checks using derived statistics
         trend_20d = market_data.get("trend_20d", 0.0)
@@ -190,6 +204,7 @@ class EnhancedBearishHighIVEntry:
     - Validates bearish trend across multiple timeframes
     - Checks put/call ratio for sentiment confirmation
     - Uses term structure slope for stress detection
+    - Checks portfolio budget before recommending entry
 
     **Priority:** 2
     """
@@ -220,6 +235,18 @@ class EnhancedBearishHighIVEntry:
 
         if vol_trend == VolTrend.FALLING.value:
             return None
+
+        # Check portfolio budget (if available)
+        budget = market_data.get("remaining_budget")
+        if budget and isinstance(budget, GreeksBudget):
+            # Bear put spread estimated Greeks
+            # Conservative estimate: 0.5 delta, 0.1 gamma per contract
+            if not budget.can_afford(position_delta=0.5, position_gamma=0.1):
+                logger.debug(
+                    f"[{symbol}] Skipping bearish entry: Insufficient budget "
+                    f"(Delta_rem={budget.remaining_delta:.2f}, Gamma_rem={budget.remaining_gamma:.2f})"
+                )
+                return None
 
         # Enhanced checks
         trend_20d = market_data.get("trend_20d", 0.0)
@@ -271,6 +298,7 @@ class EnhancedNeutralHighIVEntry:
     - Confirms range-bound regime
     - Checks realized volatility vs IV for IV overpricing
     - Uses put/call ratio for balanced sentiment
+    - Checks portfolio budget before recommending entry
 
     **Priority:** 3
     """
@@ -298,6 +326,18 @@ class EnhancedNeutralHighIVEntry:
 
         if iv_level != IVLevel.HIGH.value and iv_level != IVLevel.EXTREME.value:
             return None
+
+        # Check portfolio budget (if available)
+        budget = market_data.get("remaining_budget")
+        if budget and isinstance(budget, GreeksBudget):
+            # Iron condor or short straddle estimated Greeks
+            # Conservative estimate: 0.5 delta, 0.1 gamma per contract
+            if not budget.can_afford(position_delta=0.5, position_gamma=0.1):
+                logger.debug(
+                    f"[{symbol}] Skipping neutral entry: Insufficient budget "
+                    f"(Delta_rem={budget.remaining_delta:.2f}, Gamma_rem={budget.remaining_gamma:.2f})"
+                )
+                return None
 
         # Enhanced checks
         volatility_20d = market_data.get("volatility_20d", 0.2)
@@ -356,6 +396,7 @@ class EnhancedBullishLowIVEntry:
     - Confirms cheap options (all IV ranks < 50)
     - Checks for IV mean reversion potential
     - Uses put/call ratio for entry timing
+    - Checks portfolio budget before recommending entry
 
     **Priority:** 4
     """
@@ -382,6 +423,18 @@ class EnhancedBullishLowIVEntry:
 
         if iv_level != IVLevel.LOW.value:
             return None
+
+        # Check portfolio budget (if available)
+        budget = market_data.get("remaining_budget")
+        if budget and isinstance(budget, GreeksBudget):
+            # Bull put spread estimated Greeks
+            # Conservative estimate: 0.3 delta, 0.05 gamma per contract
+            if not budget.can_afford(position_delta=0.3, position_gamma=0.05):
+                logger.debug(
+                    f"[{symbol}] Skipping low IV bullish entry: Insufficient budget "
+                    f"(Delta_rem={budget.remaining_delta:.2f}, Gamma_rem={budget.remaining_gamma:.2f})"
+                )
+                return None
 
         # Enhanced checks
         iv_rank_30d = market_data.get("iv_rank_30d", 50.0)
@@ -439,12 +492,25 @@ class EnhancedBearishLowIVEntry:
         outlook = market_data.get("outlook")
         iv_level = market_data.get("iv_level")
         confidence = market_data.get("confidence", 0.5)
+        symbol = market_data.get("symbol", "UNKNOWN")
 
         if outlook != MarketOutlook.BEARISH.value:
             return None
 
         if iv_level != IVLevel.LOW.value:
             return None
+
+        # Check portfolio budget (if available)
+        budget = market_data.get("remaining_budget")
+        if budget and isinstance(budget, GreeksBudget):
+            # Bear call spread estimated Greeks
+            # Conservative estimate: 0.3 delta, 0.05 gamma per contract
+            if not budget.can_afford(position_delta=0.3, position_gamma=0.05):
+                logger.debug(
+                    f"[{symbol}] Skipping low IV bearish entry: Insufficient budget "
+                    f"(Delta_rem={budget.remaining_delta:.2f}, Gamma_rem={budget.remaining_gamma:.2f})"
+                )
+                return None
 
         if confidence < 0.5:
             return None
@@ -491,12 +557,25 @@ class EnhancedNeutralLowIVEntry:
         iv_level = market_data.get("iv_level")
         derived_regime = market_data.get("derived_regime")
         confidence = market_data.get("confidence", 0.5)
+        symbol = market_data.get("symbol", "UNKNOWN")
 
         if outlook != MarketOutlook.NEUTRAL.value:
             return None
 
         if iv_level != IVLevel.LOW.value:
             return None
+
+        # Check portfolio budget (if available)
+        budget = market_data.get("remaining_budget")
+        if budget and isinstance(budget, GreeksBudget):
+            # Iron condor estimated Greeks
+            # Conservative estimate: 0.3 delta, 0.05 gamma per contract
+            if not budget.can_afford(position_delta=0.3, position_gamma=0.05):
+                logger.debug(
+                    f"[{symbol}] Skipping low IV neutral entry: Insufficient budget "
+                    f"(Delta_rem={budget.remaining_delta:.2f}, Gamma_rem={budget.remaining_gamma:.2f})"
+                )
+                return None
 
         # Confirm range-bound regime
         if derived_regime != "range_bound" and derived_regime != "low_vol":

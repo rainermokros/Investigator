@@ -30,6 +30,8 @@ Intraday Momentum Detection:
     momentum = await detector.detect_momentum(symbol="SPY", ...)
 """
 
+from typing import Optional
+
 # Export all rule classes and DecisionEngine
 from v6.strategy_builder.decision_engine.engine import DecisionEngine
 from v6.strategy_builder.decision_engine.catastrophe import CatastropheProtection
@@ -47,6 +49,19 @@ from v6.strategy_builder.decision_engine.market_stress_gatekeeper import (
     StressLevel,
     MarketMode,
     create_market_stress_gatekeeper,
+)
+# Scoring & Ranking Engine
+from v6.strategy_builder.decision_engine.scoring_engine import (
+    ScoringEngine,
+    ScoredCandidate,
+    RankedDecision,
+)
+from v6.strategy_builder.decision_engine.scoring_functions import (
+    calculate_expected_value,
+    calculate_portfolio_fit,
+    calculate_regime_alignment,
+    calculate_risk_adjusted_return,
+    calculate_composite_score,
 )
 
 __all__ = [
@@ -66,6 +81,16 @@ __all__ = [
     "StressLevel",
     "MarketMode",
     "create_market_stress_gatekeeper",
+    # Scoring Engine
+    "ScoringEngine",
+    "ScoredCandidate",
+    "RankedDecision",
+    "calculate_expected_value",
+    "calculate_portfolio_fit",
+    "calculate_regime_alignment",
+    "calculate_risk_adjusted_return",
+    "calculate_composite_score",
+    "create_scoring_engine",
 ]
 
 
@@ -151,3 +176,61 @@ def create_decision_engine() -> DecisionEngine:
     engine = DecisionEngine()
     register_all_rules(engine)
     return engine
+
+
+def create_scoring_engine(
+    rules: Optional[list] = None,
+    portfolio_risk_calc=None,
+    use_first_wins: bool = False,
+) -> ScoringEngine:
+    """
+    Create a ScoringEngine for strategy selection with ranking.
+
+    **Factory function** - This is the RECOMMENDED way to create a ScoringEngine
+    for entry strategy selection. It evaluates ALL applicable rules and selects
+    the highest-scoring strategy, replacing first-wins semantics.
+
+    Args:
+        rules: Optional list of entry rules to evaluate.
+               If None, uses default entry rules.
+        portfolio_risk_calc: Optional PortfolioRiskCalculator for portfolio fit scoring
+        use_first_wins: If True, maintains backward compatibility with first-wins
+
+    Returns:
+        ScoringEngine configured for strategy selection
+
+    Example:
+        >>> from v6.strategy_builder.decision_engine import create_scoring_engine
+        >>> from v6.strategy_builder.decision_engine.portfolio_risk import PortfolioRiskCalculator
+        >>>
+        >>> portfolio_calc = PortfolioRiskCalculator()
+        >>> engine = create_scoring_engine(portfolio_risk_calc=portfolio_calc)
+        >>>
+        >>> ranked = await engine.evaluate_and_rank(snapshot, market_data)
+        >>> if ranked.selected:
+        >>>     print(f"Selected {ranked.selected.rule_name} with score {ranked.selected.score:.2f}")
+    """
+    from v6.strategy_builder.decision_engine.entry_rules import (
+        BullishHighIVEntry,
+        BullishLowIVEntry,
+        BearishHighIVEntry,
+        BearishLowIVEntry,
+        NeutralHighIVEntry,
+        NeutralLowIVEntry,
+    )
+
+    if rules is None:
+        # Default entry rules for strategy selection
+        rules = [
+            BullishHighIVEntry(),   # Priority 1
+            BullishLowIVEntry(),    # Priority 2
+            BearishHighIVEntry(),   # Priority 3
+            BearishLowIVEntry(),    # Priority 4
+            NeutralHighIVEntry(),   # Priority 5
+            NeutralLowIVEntry(),    # Priority 6
+        ]
+
+    return ScoringEngine(
+        rules=rules,
+        portfolio_risk_calc=portfolio_risk_calc,
+    )
