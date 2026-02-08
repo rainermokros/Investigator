@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Optional
 
+import polars as pl
 from loguru import logger
 
 
@@ -168,22 +169,36 @@ class ParameterTuner:
             )
 
         # Calculate statistics
+        # First calculate intermediate stats
+        fill_rate = len(df.filter(pl.col('filled'))) / len(df)
+        fill_rate_limit = len(df.filter(pl.col('filled_at_limit'))) / len(df)
+        fill_rate_mid = len(df.filter(pl.col('filled_at_or_better_mid'))) / len(df)
+        avg_slippage_pct = df['slippage_pct'].mean()
+        p90_slippage_pct = df['slippage_pct'].quantile(0.9)
+        max_slippage_pct = df['slippage_pct'].max()
+        avg_fill_time_sec = df['fill_time_sec'].mean()
+
+        # Calculate optimal tolerances
+        recommended_limit_tolerance = self._calculate_tolerance_from_data(
+            fill_rate_mid, p90_slippage_pct
+        )
+        recommended_min_fill_rate = self._calculate_min_fill_rate_from_data(fill_rate)
+
+        # Now create the stats object with all values
         stats = ExecutionStats(
             symbol=symbol,
             strategy_type=strategy_type or "ALL",
             sample_count=len(df),
-            fill_rate=len(df[df['filled']]) / len(df),
-            fill_rate_limit=len(df[df['filled_at_limit']]) / len(df),
-            fill_rate_mid=len(df[df['filled_at_or_better_mid']]) / len(df),
-            avg_slippage_pct=df['slippage_pct'].mean(),
-            p90_slippage_pct=df['slippage_pct'].quantile(0.9),
-            max_slippage_pct=df['slippage_pct'].max(),
-            avg_fill_time_sec=df['fill_time_sec'].mean(),
+            fill_rate=fill_rate,
+            fill_rate_limit=fill_rate_limit,
+            fill_rate_mid=fill_rate_mid,
+            avg_slippage_pct=avg_slippage_pct,
+            p90_slippage_pct=p90_slippage_pct,
+            max_slippage_pct=max_slippage_pct,
+            avg_fill_time_sec=avg_fill_time_sec,
+            recommended_limit_tolerance=recommended_limit_tolerance,
+            recommended_min_fill_rate=recommended_min_fill_rate,
         )
-
-        # Calculate optimal tolerances
-        stats.recommended_limit_tolerance = self._calculate_tolerance(stats)
-        stats.recommended_min_fill_rate = self._calculate_min_fill_rate(stats)
 
         self.logger.info(
             f"Analyzed {symbol}: {stats.sample_count} samples, "
@@ -193,6 +208,60 @@ class ParameterTuner:
         )
 
         return stats
+
+    def _calculate_tolerance_from_data(
+        self,
+        fill_rate_mid: float,
+        p90_slippage_pct: float
+    ) -> float:
+        """
+        Calculate optimal limit price tolerance from raw data.
+
+        Logic:
+        - If high slippage (>0.2%), tighten tolerance to avoid bad fills
+        - If low slippage (<0.1%), relax tolerance for faster fills
+        - Target 80% fill rate at mid or better
+
+        Args:
+            fill_rate_mid: Fill rate at midpoint or better
+            p90_slippage_pct: 90th percentile slippage
+
+        Returns:
+            Recommended tolerance as percentage (0.15 = 15%)
+        """
+        # Start with P90 slippage as baseline
+        base_tolerance = p90_slippage_pct
+
+        # Adjust based on fill quality
+        if fill_rate_mid < 0.7:
+            # Poor fill quality - tighten tolerance
+            return base_tolerance * 0.8
+        elif fill_rate_mid > 0.9:
+            # Excellent fill quality - relax tolerance
+            return base_tolerance * 1.2
+        else:
+            return base_tolerance
+
+    def _calculate_min_fill_rate_from_data(self, fill_rate: float) -> float:
+        """
+        Calculate minimum acceptable fill rate from raw data.
+
+        Logic:
+        - If fill rate is consistently high (>95%), set high threshold
+        - If fill rate is volatile, set lower threshold to avoid false rejects
+
+        Args:
+            fill_rate: Overall fill rate
+
+        Returns:
+            Minimum fill rate threshold (0.0-1.0)
+        """
+        if fill_rate > 0.98:
+            return 0.95
+        elif fill_rate > 0.90:
+            return 0.85
+        else:
+            return 0.75  # Conservative
 
     def _calculate_tolerance(self, stats: ExecutionStats) -> float:
         """
