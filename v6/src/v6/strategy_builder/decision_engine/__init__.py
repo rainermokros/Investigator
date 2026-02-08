@@ -41,6 +41,13 @@ from v6.strategy_builder.decision_engine.intraday_momentum import (
 )
 from v6.strategy_builder.decision_engine.protection_rules import IVCrushDelta
 from v6.strategy_builder.decision_engine.roll_rules import DTERoll, TimeExit
+from v6.strategy_builder.decision_engine.market_stress_gatekeeper import (
+    MarketStressGatekeeper,
+    MarketStressState,
+    StressLevel,
+    MarketMode,
+    create_market_stress_gatekeeper,
+)
 
 __all__ = [
     "DecisionEngine",
@@ -54,6 +61,11 @@ __all__ = [
     "IntradayMomentumDetector",
     "MomentumSignal",
     "integrate_momentum_with_regime",
+    "MarketStressGatekeeper",
+    "MarketStressState",
+    "StressLevel",
+    "MarketMode",
+    "create_market_stress_gatekeeper",
 ]
 
 

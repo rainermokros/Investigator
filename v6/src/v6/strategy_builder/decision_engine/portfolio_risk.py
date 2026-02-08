@@ -25,6 +25,8 @@ import polars as pl
 from deltalake import DeltaTable
 from loguru import logger
 
+from v6.strategy_builder.decision_engine.models import GreeksBudget
+
 
 @dataclass(slots=True)
 class PortfolioGreeks:
@@ -258,21 +260,33 @@ class PortfolioRiskCalculator:
 
     Attributes:
         positions_path: Path to Delta Lake positions table
+        max_delta: Maximum portfolio delta limit (default: 50.0)
+        max_gamma: Maximum portfolio gamma limit (default: 2.0)
 
     Example:
         >>> calc = PortfolioRiskCalculator()
         >>> risk = await calc.calculate_portfolio_risk()
         >>> print(risk.greeks.delta)
         0.5
+        >>> budget = await calc.get_remaining_budget()
+        >>> print(budget.remaining_delta)
+        49.5
     """
 
-    def __init__(self, positions_path: str | None = None):
+    def __init__(
+        self,
+        positions_path: str | None = None,
+        max_delta: float = 50.0,
+        max_gamma: float = 2.0,
+    ):
         """
         Initialize the portfolio risk calculator.
 
         Args:
             positions_path: Path to Delta Lake positions table
                            (default: data/lake/positions)
+            max_delta: Maximum portfolio delta limit (default: 50.0)
+            max_gamma: Maximum portfolio gamma limit (default: 2.0)
         """
         if positions_path is None:
             # Default path to positions table
@@ -280,6 +294,8 @@ class PortfolioRiskCalculator:
             positions_path = project_root / "data" / "lake" / "positions"
 
         self.positions_path = Path(positions_path)
+        self.max_delta = max_delta
+        self.max_gamma = max_gamma
         self.logger = logger.bind(component="PortfolioRiskCalculator")
 
     async def calculate_portfolio_risk(self, account_id: Optional[int] = None) -> PortfolioRisk:
@@ -607,3 +623,63 @@ class PortfolioRiskCalculator:
                 over_limit.append(f"sector:{sector}")
 
         return over_limit
+
+    async def get_remaining_budget(self) -> GreeksBudget:
+        """
+        Get remaining Greeks budget for new positions.
+
+        Calculates remaining capacity for delta and gamma before hitting
+        portfolio limits. This enables pre-filtering of strategies before
+        expensive construction.
+
+        Returns:
+            GreeksBudget with remaining capacity and utilization percentages:
+            - remaining_delta: max_delta - current_delta
+            - remaining_gamma: max_gamma - current_gamma
+            - utilization_delta: current_delta / max_delta (0-1)
+            - utilization_gamma: current_gamma / max_gamma (0-1)
+
+        Example:
+            >>> budget = await calc.get_remaining_budget()
+            >>> if budget.can_afford(position_delta=5.0, position_gamma=0.1):
+            ...     print("Can enter position")
+            >>> affordable_qty = budget.get_affordable_quantity(
+            ...     position_delta=5.0,
+            ...     position_gamma=0.1,
+            ...     max_quantity=5
+            ... )
+        """
+        current_risk = await self.calculate_portfolio_risk()
+
+        remaining_delta = self.max_delta - abs(current_risk.greeks.delta)
+        remaining_gamma = self.max_gamma - abs(current_risk.greeks.gamma)
+
+        # Calculate utilization (bounded at 1.0 for display)
+        utilization_delta = min(
+            abs(current_risk.greeks.delta) / self.max_delta if self.max_delta > 0 else 0,
+            1.0
+        )
+        utilization_gamma = min(
+            abs(current_risk.greeks.gamma) / self.max_gamma if self.max_gamma > 0 else 0,
+            1.0
+        )
+
+        budget = GreeksBudget(
+            remaining_delta=max(0.0, remaining_delta),
+            remaining_gamma=max(0.0, remaining_gamma),
+            utilization_delta=utilization_delta,
+            utilization_gamma=utilization_gamma,
+            max_delta=self.max_delta,
+            max_gamma=self.max_gamma,
+        )
+
+        # Log alert if high utilization
+        alert = budget.get_utilization_alert()
+        if alert:
+            self.logger.warning(f"Portfolio budget: {alert}")
+
+        self.logger.debug(
+            f"Portfolio budget: {budget}"
+        )
+
+        return budget
