@@ -321,6 +321,42 @@ Additional enhancements based on validation results and backtesting analysis.
 
 ## Hotfixes
 
+### 2026-02-09: Futures Data Path Bug (CRITICAL) ✅ RESOLVED
+
+**Problem**: `collect_futures_snapshots.py` using relative path (`v6/data/lake/`) which fails when cron runs from different directory, causing v6 dashboard to show stale data (7+ hours old).
+
+**Root Cause**: Line 222 used relative path instead of absolute path:
+```python
+# Before (WRONG - relative):
+write_deltalake('v6/data/lake/futures_snapshots/', df, mode='append')
+
+# After (CORRECT - absolute):
+write_deltalake('/home/bigballs/project/bot/v6/data/lake/futures_snapshots/', df, mode='append')
+```
+
+**Impact**:
+- v6 Delta Lake had stale data (7+ hours old)
+- Dashboard components showed outdated futures prices
+- Scheduler couldn't see current market data
+
+**Fix Applied**:
+- Changed to absolute path for Delta Lake writes
+- Updated default client_id from 9981 to 501 (data_collection range)
+- Verified data now writing to correct location
+
+**Verification**:
+- Futures data now current (0.3 min ago)
+- ES: 6997.5, NQ: 25415.5, RTY: 2700.8
+- 7 records in v6 Delta Lake with latest data
+
+**Commit**: f28c792 "fix: futures collection path - use absolute path for Delta Lake"
+
+**Additional Issues Under Investigation**:
+- Iron Condor executions failing (timeout during strategy analysis)
+- Position sync showing market_price=NULL
+
+---
+
 ### 2026-02-09: Option Snapshots Collection Fixed (Client ID Conflict) ✅ RESOLVED
 
 **Problem**: Option snapshot collection stopped working for 6+ days due to IB Gateway Error 326 ("client id already in use"). This prevented collection of critical option data needed for strategy entry decisions.
