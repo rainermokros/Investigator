@@ -1,11 +1,11 @@
 {
-  "_comment": "Centralized client ID registry for v6 trading bot. Avoid conflicts by checking existing IDs before adding new ones.",
+  "_comment": "Centralized client ID registry for v6 trading bot. Avoid conflicts by checking existing IDs before adding new ones. HOTFIX 2026-02-09: Changed data_collection to 500-600 range, updated to avoid stuck client_id 500.",
   "_ranges": {
     "health_monitoring": [999, 999],
     "unified_monitor": [9950, 9950],
     "position_sync": [9960, 9960],
     "strategy_execution": [9971, 9979],
-    "data_collection": [9980, 9994],
+    "data_collection": [500, 600],
     "misc_scripts": [9995, 9999]
   },
   "assignments": {
@@ -17,9 +17,9 @@
     "execute_iron_condors": 9973,
     "execute_iron_condors_auto": 9974,
     "auto_strategy_builder_execute": 9975,
-    "collect_option_snapshots": 9980,
-    "backfill_option_snapshots": 9981,
-    "load_historical_data": 9982,
+    "collect_option_snapshots": 502,
+    "backfill_option_snapshots": 503,
+    "load_historical_data": 504,
     "simple_monitor": 9995,
     "verify_positions": 9996,
     "refresh_option_data": 9999

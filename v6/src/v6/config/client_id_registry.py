@@ -55,9 +55,9 @@ class ClientIDRegistry:
         "execute_iron_condors": 9973,
         "execute_iron_condors_auto": 9974,
         "auto_strategy_builder_execute": 9975,
-        "collect_option_snapshots": 500,
-        "backfill_option_snapshots": 501,
-        "load_historical_data": 502,
+        "collect_option_snapshots": 502,
+        "backfill_option_snapshots": 503,
+        "load_historical_data": 504,
     }
 
     def __init__(self, registry_file: Optional[Path] = None):

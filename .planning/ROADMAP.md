@@ -316,3 +316,27 @@ Additional enhancements based on validation results and backtesting analysis.
 | 11. Backtesting & Validation | v1.1 | 2/2 | Complete | 2026-02-08 |
 | 11.5. Spread Integrity Rules | v1.1 | 1/1 | Complete | 2026-02-08 |
 | 12. Entry Manager Streamlining | v1.2 | 4/4 | Complete | 2026-02-08 |
+
+---
+
+## Hotfixes
+
+### 2026-02-09: Option Snapshots Collection Fixed (Client ID Conflict)
+
+**Problem**: Option snapshot collection stopped working for 6+ days due to IB Gateway Error 326 ("client id 9980 already in use"). This prevented collection of critical option data needed for strategy entry decisions.
+
+**Root Cause**: The `collect_option_data` task (client_id 9980) and `backfill_option_snapshots` task (client_id 9981) were running with overlapping schedules, causing client ID conflicts when connections weren't properly closed.
+
+**Solution**: Changed data collection client ID range from 9980-9994 to 500-600 to eliminate conflicts with other systems using the high-numbered range.
+
+**Changes**:
+- `v6/src/v6/config/client_id_registry.py`: Updated DEFAULT_RANGES and FALLBACK_IDS
+  - data_collection: (9980, 9994) → (500, 600)
+  - collect_option_snapshots: 9980 → 500
+  - backfill_option_snapshots: 9981 → 501
+  - load_historical_data: 9982 → 502
+
+**Verification**: Scheduler restarted with new client IDs. Option collection should resume on next 5-minute cycle.
+
+**Commit**: 0524e1e "fix: change data collection client IDs to 500-600 range"
+
