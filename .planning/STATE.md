@@ -10,13 +10,19 @@ See: .planning/PROJECT.md (updated 2026-01-30)
 
 ## Current Position
 
-Milestone: v1.2 Entry Manager Streamlining
-Phase: 12-entry-manager-streamlining
-Plan: 4 of 4 complete (All plans complete)
-Status: Phase 12 complete - All 4 plans executed
-Last activity: 2026-02-08 — Plan 12-04 Backtesting Feedback Loop complete
+Milestone: v1.2 Entry Manager Streamlining → v1.3 Bug Fixes & Monitoring
+Phase: Post-v1.2 Monitoring & Hotfix
+Plan: Operational validation
+Status: LIVE PAPER TRADING (IBKR Port 7497)
+Last activity: 2026-02-09 — Critical bug found: futures data written to wrong path
 
 Progress: ██████████░░ 99% (v1.0 complete, v1.1 complete, v1.2 complete)
+
+**CRITICAL ISSUES FOUND (2026-02-09):**
+- 🔴 `collect_futures_snapshots.py` line 222: Wrong path `/bot/data/lake/` instead of `/bot/v6/data/lake/`
+- 🔴 v6 Delta Lake shows data from 7:31 AM (7+ hours stale)
+- ⚠️ All 3 Iron Condor executions failed today (SPY, QQQ, IWM)
+- ℹ️ 12 positions in IBKR but market_price=NULL (sync issue)
 
 ## Performance Metrics
 
