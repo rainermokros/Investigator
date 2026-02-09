@@ -76,8 +76,8 @@ def parse_args():
     parser.add_argument(
         "--client-id",
         type=int,
-        default=9981,
-        help="IB client ID (default: 9981)"
+        default=501,
+        help="IB client ID (default: 501)"
     )
     parser.add_argument(
         "--dry-run",
@@ -219,7 +219,7 @@ async def collect_futures(
                 'is_front_month': pl.Boolean,
                 'date': pl.Date
             })
-            write_deltalake('v6/data/lake/futures_snapshots/', df, mode='append')
+            write_deltalake('/home/bigballs/project/bot/v6/data/lake/futures_snapshots/', df, mode='append')
             logger.success(f"✓ Wrote {len(snapshots_data)} futures snapshots to Delta Lake")
         elif dry_run and snapshots_data:
             logger.info(f"[DRY RUN] Would write {len(snapshots_data)} futures snapshots")
