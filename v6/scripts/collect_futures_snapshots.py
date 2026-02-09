@@ -1,10 +1,9 @@
 #!/usr/bin/env python
 """
-Collect Futures Snapshots
+Collect Futures Snapshots - Fixed Version
 
-Cron-friendly script to collect futures data for ES, NQ, RTY.
-Designed to run every 5 minutes during market hours (9:30 AM - 4:00 PM ET).
-Uses unified IBConnectionManager for shared connection.
+Direct IB connection version to avoid "competing live session" errors.
+Uses specific contract expiry (YYYYMM format) to avoid ambiguous contracts.
 
 Usage:
     python scripts/collect_futures_snapshots.py [--symbols ES,NQ,RTY] [--dry-run]
@@ -18,18 +17,31 @@ Exit codes:
 import argparse
 import asyncio
 import sys
-from datetime import datetime
+from datetime import datetime, date
 from pathlib import Path
 
 from loguru import logger
+from ib_async import IB, Future
+import numpy as np
 
 # Add project root to path
 PROJECT_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from v6.core.futures_fetcher import FuturesFetcher
-from v6.data.futures_persistence import FuturesSnapshotsTable
-from v6.utils.ib_connection import IBConnectionManager
+# Futures contract expiry mapping (front month)
+# Use quarterly cycle: H (Mar), M (Jun), U (Sep), Z (Dec)
+FUTURES_EXPIRY = {
+    "ES": "202603",  # March 2026
+    "NQ": "202603",  # March 2026
+    "RTY": "202603",  # March 2026
+}
+
+# Contract specifications
+FUTURES_CONTRACTS = {
+    "ES": {"exchange": "CME", "currency": "USD", "multiplier": 50},
+    "NQ": {"exchange": "CME", "currency": "USD", "multiplier": 20},
+    "RTY": {"exchange": "CME", "currency": "USD", "multiplier": 5},
+}
 
 
 def parse_args():
@@ -46,8 +58,8 @@ def parse_args():
     parser.add_argument(
         "--timeout",
         type=int,
-        default=60,
-        help="Collection timeout in seconds (default: 60)"
+        default=30,
+        help="Collection timeout in seconds (default: 30)"
     )
     parser.add_argument(
         "--ib-host",
@@ -97,65 +109,128 @@ async def collect_futures(
 
     Returns:
         Number of futures snapshots collected
-
-    Raises:
-        Exception: If collection fails
     """
     logger.info(f"Connecting to IB Gateway at {ib_host}:{ib_port}")
 
-    # Use unified IBConnectionManager
-    ib_conn = IBConnectionManager(
-        host=ib_host,
-        port=ib_port,
-        client_id=client_id,
-        max_retries=3,
-        retry_delay=2.0,
-    )
+    ib = IB()
 
     try:
-        await ib_conn.connect()
-        await ib_conn.start_heartbeat()
+        await ib.connectAsync(host=ib_host, port=ib_port, clientId=client_id, timeout=10)
+        logger.success("✓ Connected to IB Gateway")
 
-        # Create futures table
-        futures_table = FuturesSnapshotsTable()
-
-        # Create fetcher
-        fetcher = FuturesFetcher(ib_conn=ib_conn, symbols=symbols)
-
-        collection_time = datetime.now()
         snapshots_data = []
+        collection_time = datetime.now()
 
         logger.info(f"Collecting futures for {', '.join(symbols)}...")
 
-        # Subscribe to futures and get snapshots
-        snapshots = await fetcher.subscribe_to_futures()
+        for symbol in symbols:
+            try:
+                # Get contract specification and expiry
+                if symbol not in FUTURES_EXPIRY:
+                    logger.warning(f"No expiry configured for {symbol}, skipping")
+                    continue
 
-        if not snapshots:
-            logger.warning("No snapshots collected (may be in maintenance window)")
-            return 0
+                contract_spec = FUTURES_CONTRACTS[symbol]
+                expiry = FUTURES_EXPIRY[symbol]
 
-        # Convert snapshots to dict format
-        for symbol, snapshot in snapshots.items():
-            snapshot_dict = snapshot.to_dict()
-            snapshots_data.append(snapshot_dict)
+                # Create contract with specific expiry
+                contract = Future(
+                    symbol=symbol,
+                    lastTradeDateOrContractMonth=expiry,
+                    exchange=contract_spec["exchange"],
+                    currency=contract_spec["currency"],
+                )
 
-            logger.info(
-                f"  ✓ {symbol}: {snapshot.last:.2f} "
-                f"(1h: {snapshot.change_1h:+.2f}%, 4h: {snapshot.change_4h:+.2f}%)"
-            )
+                # Qualify contract
+                qualified = await ib.qualifyContractsAsync(contract)
+                if not qualified:
+                    logger.warning(f"Could not qualify contract for {symbol}")
+                    continue
+
+                contract = qualified[0]
+                logger.info(f"✓ Qualified {symbol}: {contract.localSymbol} ({contract.lastTradeDateOrContractMonth})")
+
+                # Request market data (snapshot mode)
+                ticker = ib.reqMktData(contract, "", False, False)
+
+                # Wait for data to populate
+                await asyncio.sleep(2)
+
+                # Get price data
+                last_price = ticker.last
+                bid = ticker.bid
+                ask = ticker.ask
+                volume = ticker.volume if hasattr(ticker, 'volume') and ticker.volume else 0
+
+                if not last_price:
+                    logger.warning(f"No price data for {symbol}")
+                    ib.cancelMktData(contract)
+                    continue
+
+                # Create snapshot dict with all required fields
+                snapshot = {
+                    "symbol": symbol,
+                    "timestamp": collection_time,
+                    "bid": float(bid) if bid else np.nan,
+                    "ask": float(ask) if ask else np.nan,
+                    "last": float(last_price) if last_price else np.nan,
+                    "volume": int(volume) if volume else 0,
+                    "open_interest": 0,
+                    "implied_vol": np.nan,
+                    "change_1h": np.nan,
+                    "change_4h": np.nan,
+                    "change_overnight": np.nan,
+                    "change_daily": np.nan,
+                    "expiry": contract.lastTradeDateOrContractMonth,
+                    "is_front_month": True,
+                    "date": date.today()
+                }
+                snapshots_data.append(snapshot)
+
+                logger.info(f"  ✓ {symbol}: {last_price:.2f} (bid: {bid:.2f}, ask: {ask:.2f}, vol: {volume})")
+
+                # Cancel market data to free up slots
+                ib.cancelMktData(contract)
+
+            except Exception as e:
+                logger.error(f"Error collecting {symbol}: {e}")
+                continue
 
         # Write to Delta Lake (unless dry-run)
         if not dry_run and snapshots_data:
-            futures_table.write_snapshots(snapshots_data)
-            logger.info(f"✓ Wrote {len(snapshots_data)} futures snapshots to Delta Lake")
-        elif dry_run:
-            logger.info("[DRY RUN] Would write {len(snapshots_data)} futures snapshots")
+            import polars as pl
+            from deltalake import write_deltalake
+
+            # Define explicit schema to match FuturesSnapshotsTable
+            df = pl.DataFrame(snapshots_data, schema={
+                'timestamp': pl.Datetime,
+                'symbol': pl.String,
+                'bid': pl.Float64,
+                'ask': pl.Float64,
+                'last': pl.Float64,
+                'volume': pl.Int64,
+                'open_interest': pl.Int64,
+                'implied_vol': pl.Float64,
+                'change_1h': pl.Float64,
+                'change_4h': pl.Float64,
+                'change_overnight': pl.Float64,
+                'change_daily': pl.Float64,
+                'expiry': pl.String,
+                'is_front_month': pl.Boolean,
+                'date': pl.Date
+            })
+            write_deltalake('v6/data/lake/futures_snapshots/', df, mode='append')
+            logger.success(f"✓ Wrote {len(snapshots_data)} futures snapshots to Delta Lake")
+        elif dry_run and snapshots_data:
+            logger.info(f"[DRY RUN] Would write {len(snapshots_data)} futures snapshots")
 
         return len(snapshots_data)
 
     finally:
-        await ib_conn.stop_heartbeat()
-        await ib_conn.disconnect()
+        try:
+            ib.disconnect()
+        except:
+            pass
 
 
 async def main():

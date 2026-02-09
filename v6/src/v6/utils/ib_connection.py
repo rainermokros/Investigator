@@ -226,6 +226,9 @@ class IBConnectionManager:
             currency="USD"
         )
 
+        # Qualify contract to get conId before using it
+        await self.ib.qualifyContractsAsync(contract)
+
         # Request live data
         try:
             ticker = await self.ib.reqTickersAsync(contract)

@@ -179,6 +179,9 @@ class UnderlyingPriceService:
 
         # Request market data
         try:
+            # Qualify contract to get conId
+            await self.ib_conn.ib.qualifyContractsAsync(contract)
+
             ticker = await self.ib_conn.ib.reqTickersAsync(contract)
 
             if ticker and len(ticker) > 0:
@@ -248,10 +251,10 @@ class UnderlyingPriceService:
         )
 
         # Get calls and puts by strike
-        calls = recent_data.filter(pl.col("right") == "C").group_by("strike").agg(
+        calls = recent_data.filter(pl.col("right") == "CALL").group_by("strike").agg(
             pl.col("mid_price").mean().alias("call_price")
         )
-        puts = recent_data.filter(pl.col("right") == "P").group_by("strike").agg(
+        puts = recent_data.filter(pl.col("right") == "PUT").group_by("strike").agg(
             pl.col("mid_price").mean().alias("put_price")
         )
 

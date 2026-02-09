@@ -152,8 +152,9 @@ class FuturesFetcher:
         """
         Get the front-month futures contract for symbol.
 
-        Finds the contract with the nearest expiry that is > ROLLOVER_DAYS_THRESHOLD days away.
-        If all contracts are within rollover threshold, uses the furthest one.
+        Uses standard futures contract cycle (H, M, U, Z) to find the front month.
+        Tries contracts in chronological order and returns the first valid one
+        that's > ROLLOVER_DAYS_THRESHOLD days from expiry.
 
         Args:
             symbol: Futures symbol (ES, NQ, RTY)
@@ -165,39 +166,26 @@ class FuturesFetcher:
             await self.ib_conn.ensure_connected()
 
             contract_spec = FUTURES_CONTRACTS[symbol]
-
-            # Create base futures contract (without expiry for continuous)
-            base_contract = Future(
-                symbol=symbol,
-                exchange=contract_spec["exchange"],
-                currency=contract_spec["currency"],
-            )
-
-            # Qualify the contract
-            qualified = await self.ib_conn.ib.qualifyContractsAsync(base_contract)
-            if not qualified:
-                logger.warning(f"Could not qualify base contract for {symbol}")
-                return None
-
-            # For IBKR, we need to get available contract expirations
-            # Use reqSecDefOptParams to get available futures expirations
-            # For futures, we can use the conId to query
-            logger.debug(f"Getting contract expirations for {symbol}")
-
-            # Try to get futures contract with specific expiry
-            # Start with current month + 1 month
             now = datetime.now()
-            target_months = []
 
-            for month_offset in range(6):  # Look ahead 6 months
-                target_date = now + timedelta(days=month_offset * 30)
-                year_month = target_date.strftime("%Y%m")
-                target_months.append(year_month)
+            # Futures contracts follow quarterly cycle: H (Mar), M (Jun), U (Sep), Z (Dec)
+            # Try current quarter + next 3 quarters
+            year = now.year
+            month_codes = ['H', 'M', 'U', 'Z']  # Mar, Jun, Sep, Dec
+            current_month_idx = (now.month - 1) // 3  # 0=Q1, 1=Q2, 2=Q3, 3=Q4
 
-            # Try each month until we find a valid contract
-            for year_month in target_months:
+            # Try up to 4 quarters ahead
+            for offset in range(4):
+                quarter_idx = (current_month_idx + offset) % 4
+                year_offset = (current_month_idx + offset) // 4
+                contract_year = year + year_offset
+                month_code = month_codes[quarter_idx]
+
+                # IB format: YYYYMM (e.g., 202603 for March 2026)
+                month_num = {'H': '03', 'M': '06', 'U': '09', 'Z': '12'}[month_code]
+                year_month = f"{contract_year}{month_num}"
+
                 try:
-                    # Try creating contract with specific expiry
                     test_contract = Future(
                         symbol=symbol,
                         lastTradeDateOrContractMonth=year_month,
@@ -208,7 +196,6 @@ class FuturesFetcher:
                     qualified_test = await self.ib_conn.ib.qualifyContractsAsync(test_contract)
 
                     if qualified_test:
-                        # Check if this contract is far enough from expiry
                         contract = qualified_test[0]
                         expiry_str = contract.lastTradeDateOrContractMonth
 
@@ -217,9 +204,9 @@ class FuturesFetcher:
                                 expiry_date = datetime.strptime(expiry_str, "%Y%m%d").date()
                                 days_to_expiry = (expiry_date - now.date()).days
 
-                                logger.debug(f"Found {symbol} contract {expiry_str}, {days_to_expiry} DTE")
+                                logger.debug(f"Found {symbol} {year_month}: {expiry_str}, {days_to_expiry} DTE")
 
-                                # Use this contract if it's > 7 days to expiry, or if it's the furthest available
+                                # Use this contract if it's > 7 days to expiry
                                 if days_to_expiry > ROLLOVER_DAYS_THRESHOLD:
                                     logger.info(f"✓ Selected {symbol} front-month: {expiry_str} ({days_to_expiry} DTE)")
                                     return contract
@@ -232,9 +219,27 @@ class FuturesFetcher:
                     logger.debug(f"Error testing contract {year_month} for {symbol}: {e}")
                     continue
 
-            # Fallback: use continuous contract (no specific expiry)
-            logger.warning(f"No suitable contract found for {symbol}, using continuous")
-            return qualified[0]
+            # If no suitable contract found, try the next available month
+            logger.warning(f"No suitable contract >7 DTE found for {symbol}, using next available")
+            # Fallback: try raw month format
+            for offset in range(1, 7):
+                target_date = now + timedelta(days=offset * 30)
+                year_month = target_date.strftime("%Y%m")
+                try:
+                    test_contract = Future(
+                        symbol=symbol,
+                        lastTradeDateOrContractMonth=year_month,
+                        exchange=contract_spec["exchange"],
+                        currency=contract_spec["currency"],
+                    )
+                    qualified_test = await self.ib_conn.ib.qualifyContractsAsync(test_contract)
+                    if qualified_test:
+                        logger.info(f"✓ Selected {symbol} fallback: {qualified_test[0].lastTradeDateOrContractMonth}")
+                        return qualified_test[0]
+                except:
+                    continue
+
+            return None
 
         except Exception as e:
             logger.error(f"Error getting front-month contract for {symbol}: {e}")

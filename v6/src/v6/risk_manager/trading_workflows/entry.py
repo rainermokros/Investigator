@@ -449,7 +449,8 @@ class EntryWorkflow:
             # Get market context for regime detection
             iv_rank = params.get("iv_rank", 50.0)
             vix = params.get("vix", 18.0)
-            underlying_price = params.get("underlying_price", strategy.legs[0].underlying_price if strategy.legs else 0.0)
+            # Get underlying_price from params, or use 0 as fallback (legs don't have underlying_price attribute)
+            underlying_price = params.get("underlying_price", 0.0)
 
             adjusted_quantity = await self.regime_sizer.adjust_position_size(
                 symbol=symbol,
