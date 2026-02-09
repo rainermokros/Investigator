@@ -41,7 +41,7 @@ class ClientIDRegistry:
         "unified_monitor": (9950, 9950),
         "position_sync": (9960, 9960),
         "strategy_execution": (9971, 9979),
-        "data_collection": (9980, 9994),
+        "data_collection": (500, 600),
         "misc_scripts": (9995, 9999),
     }
 
@@ -55,9 +55,9 @@ class ClientIDRegistry:
         "execute_iron_condors": 9973,
         "execute_iron_condors_auto": 9974,
         "auto_strategy_builder_execute": 9975,
-        "collect_option_snapshots": 9980,
-        "backfill_option_snapshots": 9981,
-        "load_historical_data": 9982,
+        "collect_option_snapshots": 500,
+        "backfill_option_snapshots": 501,
+        "load_historical_data": 502,
     }
 
     def __init__(self, registry_file: Optional[Path] = None):
